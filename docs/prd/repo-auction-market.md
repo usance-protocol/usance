@@ -68,7 +68,7 @@ Phases, each bounded by ledger timestamps: Announced, Commit, Reveal, Clearable,
 
 ### 6.2 Sealed commitment
 
-`commitment = sha256(domain_tag ‖ network_id ‖ contract_address ‖ auction_id ‖ bidder ‖ side ‖ rate_tick ‖ salt)`, salt at least 128 bits.
+`commitment = sha256(domain_tag ‖ network_id ‖ contract_address ‖ auction_id ‖ bidder ‖ side ‖ rate_tick ‖ salt)`, salt 256 bits (see PQ-3).
 
 - Decision: unlike Term, whose hash is `keccak256(price, nonce)` only [V], we bind bidder, auction, contract and network so a commitment cannot be replayed or copied by another bidder.
 - `sha256` and `keccak256` are both available in soroban-sdk 30 and return a 32-byte hash [V].
@@ -261,7 +261,7 @@ What may be claimed in public: "works with quantum-safe accounts, and its admin 
 
 Open items
 
-- O-8. Whether OpenZeppelin's smart-account module at v0.8.0 includes an ML-DSA verifier, or whether we write the contract account ourselves on the host function.
+- O-8. Closed on 18 Dec 2026: OpenZeppelin `main` at `c7e9cc84` has no ML-DSA verifier, so we write the contract account ourselves on the host function.
 - O-9. Which signature the network still requires from the transaction's fee-paying source account when a contract account authorises the action, and what a forged fee-payer signature could and could not do.
 - O-10. Transaction size and cost with an ML-DSA-65 signature (3,309 bytes) in the authorisation entry.
 
@@ -306,7 +306,7 @@ Mainnet, audits, permissioned assets, substitution, private amounts, cross-chain
 
 ## 18. Open items to prove before or during build
 
-- O-1. Whether OpenZeppelin stellar-contracts v0.8.0 (pinned to soroban-sdk 28) builds and behaves correctly with soroban-sdk 30, or whether we pin SDK 28 or vendor specific modules. v0.9.0-rc.1 is unaudited.
+- O-1. Closed on 18 Dec 2026: v0.8.0 does not compile against soroban-sdk 30. Decision in `docs/adr/ADR-2026-12-18-contract-suite.md`.
 - O-2. Collateral on Testnet. Circle EURC exists on Testnet and Reflector's Testnet fiat feed lists EUR [V]. Etherfuse sandbox treasury tokens appear on Testnet, but access reportedly needs a request to Etherfuse and no Testnet NAV feed was found [S]. Until proven, the fully real pair is EURC collateral against USDC; a treasury series would use our own clearly labelled test token and NAV feed.
 - O-3. Reflector's behaviour when FX markets are closed at weekends: not documented, not yet observed.
 - O-4. Whether Circle's Testnet faucet issues EURC for Stellar, not only USDC.
