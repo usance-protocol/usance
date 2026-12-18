@@ -1,0 +1,12 @@
+[package]
+name = "usance-fenwick"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[features]
+testutils = []
+
+[dev-dependencies]
+proptest = { workspace = true }
+usance-fenwick = { path = ".", features = ["testutils"] }
