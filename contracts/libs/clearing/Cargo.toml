@@ -1,0 +1,13 @@
+[package]
+name = "usance-clearing"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+usance-fenwick = { workspace = true }
+usance-math = { workspace = true }
+
+[dev-dependencies]
+proptest = { workspace = true }
+usance-fenwick = { workspace = true, features = ["testutils"] }

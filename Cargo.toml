@@ -1,11 +1,17 @@
 [workspace]
 resolver = "2"
 members = [
-  "contracts/*",
+  "contracts/auction",
+  "contracts/libs/math",
+  "contracts/libs/fenwick",
+  "contracts/libs/clearing",
 ]
 
 [workspace.dependencies]
 soroban-sdk = "=30.0.0"
+proptest = "=1.12.0"
+usance-math = { path = "contracts/libs/math" }
+usance-fenwick = { path = "contracts/libs/fenwick" }
 
 [profile.release]
 opt-level = "z"
