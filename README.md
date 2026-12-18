@@ -8,12 +8,13 @@ In trade finance, usance is the agreed time allowed to pay a bill.
 
 ## What is built so far
 
-| Part                              | State       |
-| --------------------------------- | ----------- |
-| Repository, tooling and standards | Done        |
-| Contracts                         | Not started |
-| Keeper, indexer, API              | Not started |
-| Web app and docs site             | Not started |
+| Part                                                          | State        |
+| ------------------------------------------------------------- | ------------ |
+| Repository, tooling and standards                             | Done         |
+| Contract libraries: interest maths, order tree, clearing rule | Done, tested |
+| Contracts                                                     | Not started  |
+| Keeper, indexer, API                                          | Not started  |
+| Web app and docs site                                         | Not started  |
 
 This table is updated in the same change that moves a row.
 
@@ -38,7 +39,7 @@ pnpm build       # compile contracts to Wasm
 ## Layout
 
 ```
-contracts/   Soroban contracts (Cargo workspace)
+contracts/   Soroban contracts and pure Rust libraries (Cargo workspace)
 docs/        product requirements, architecture, standards, decision records
 scripts/     preflight and checks
 ```
