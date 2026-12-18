@@ -4,6 +4,7 @@ members = [
   "contracts/auction",
   "contracts/libs/math",
   "contracts/libs/fenwick",
+  "contracts/libs/clearing",
 ]
 
 [workspace.dependencies]
