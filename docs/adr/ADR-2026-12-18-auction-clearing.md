@@ -32,18 +32,20 @@ Option 2.
 
 **Ticks.** One tick is 1 basis point. Valid ticks are `0..=rate_cap_ticks`, and `rate_cap_ticks < 8192`.
 
-**Trees.** Two trees per auction, one per side, each node a persistent entry keyed by `(auction_id, side, node_index)`. Only touched nodes exist. A reveal adds the order amount at its tick: at most 13 node writes.
+**Trees.** Two trees per auction, one per side, each node a persistent entry keyed by `(auction_id, side, node_index)`. Only touched nodes exist. A reveal adds the order amount at its tick: at most 14 node writes.
 
-- Offer tree: amount stored at `tick + 1`, so `prefix(r + 1) = S(r)`, the offers willing to lend at `r` or below.
-- Bid tree: amount stored at `tick + 2`, so `prefix(r + 1)` is the bids with limit below `r`, and `D(r) = total_bids − prefix(r + 1)`.
+- Offer tree: amount stored at index `tick + 1`, so `prefix(r + 1) = S(r)`, the offers willing to lend at `r` or below.
+- Bid tree: amount stored at index `tick + 2`, so `prefix(r + 1)` is the bids with limit below `r`, and `D(r) = total_bids − prefix(r + 1)`. The highest valid tick is therefore 8190.
 
-**Finding the crossing.** `S(r) >= D(r)` is the same as `offer_prefix(r + 1) + bid_prefix(r + 1) >= total_bids`. The left side never decreases in `r`, so the lowest such tick `r1` is found by one descent over both trees together: 13 steps, one node read per tree per step. This replaces the PRD's "binary search with two prefix sums per step", which would read about 340 entries and break the 200-read limit.
+**Finding the crossing.** `S(r) >= D(r)` is the same as `offer_prefix(r + 1) + bid_prefix(r + 1) >= total_bids`. The left side never decreases in `r`, so the lowest such tick `r1` is found by one descent over both trees together: 14 steps, one node read per tree per step. This replaces the PRD's "binary search with two prefix sums per step", which would read about 340 entries and break the 200-read limit.
 
-**Matched volume.** `V* = max(D(r1), S(r1 − 1))`, with `S(−1) = 0`. If no tick crosses, `V* = S(rate_cap_ticks)`.
+**Matched volume.** `V* = max(D(r1), S(r1 − 1))`, with `S(−1) = 0`.
 
-**Clearing rate.** The ticks achieving `V*` form one range `[r_lo, r_hi]`, found by two more descents. The rate is `floor((r_lo + r_hi) / 2)`.
+**Marginal ticks.** The marginal offer tick is the lowest tick `m_o` with `S(m_o) >= V*`. The marginal bid tick is the highest tick `m_b` with `D(m_b) >= V*`. Each is one more descent. They are also the first and last tick that achieve `V*`.
 
-**Rationing.** At the clearing rate `r*`, the short side fills in full. On the long side, orders strictly better than `r*` fill in full and orders exactly at `r*` share what is left: `fill = floor(amount × remaining / total_at_tick)`. The contract stores `remaining` and `total_at_tick` once. Rounding dust stays unfilled and is refunded.
+**Clearing rate.** `floor((m_o + m_b) / 2)`: the midpoint of the marginal offer and the marginal bid, which is Term's rule.
+
+**Rationing.** Offers below `m_o` fill in full, offers above it do not fill, and offers at `m_o` share what is left: `fill = floor(amount × remaining / total_at_tick)`. Bids mirror this around `m_b`. The contract stores, per side, the marginal tick, `remaining` and `total_at_tick`. Rounding dust stays unfilled and is refunded. An offer can be better than the clearing rate and still not fill, when cheaper offers already cover the whole volume.
 
 **Failure.** `V* = 0` or `V* < min_funding` fails the auction; everything is refunded, bonds included.
 
