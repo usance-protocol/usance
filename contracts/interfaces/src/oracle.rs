@@ -23,3 +23,10 @@ pub enum OracleError {
 pub trait PriceOracle {
     fn price(env: Env, base: Address, quote: Address) -> Result<Price, OracleError>;
 }
+
+pub fn read_price(env: &Env, oracle: &Address, base: &Address, quote: &Address) -> Option<Price> {
+    match PriceOracleClient::new(env, oracle).try_price(base, quote) {
+        Ok(Ok(price)) if price.value > 0 => Some(price),
+        _ => None,
+    }
+}
