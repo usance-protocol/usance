@@ -7,15 +7,21 @@ use usance_clearing::{
     MAX_TICK,
 };
 use usance_fenwick::{prefix_sum, total};
-use usance_interfaces::oracle::PriceOracleClient;
-use usance_math::{bps_ceil, collateral_value, margin_requirement, MathError};
+use usance_interfaces::{
+    locker::{LockerClient, SeriesParams},
+    oracle::read_price,
+};
+use usance_math::{
+    bps_ceil, claim_face, collateral_value, margin_requirement, repurchase_price, simple_interest,
+    MathError, Rounding,
+};
 
 use crate::{
     commitment::commitment,
     errors::Error,
     events::{
         AuctionCancelled, AuctionCleared, AuctionCreated, AuctionFailed, CommitCancelled,
-        Committed, Refunded, ReserveWithdrawn, Revealed, Voided,
+        Committed, LockerSet, Refunded, ReserveWithdrawn, Revealed, Settled, Voided,
     },
     storage::{self, Tree},
     types::{
@@ -25,6 +31,7 @@ use crate::{
 
 const BPS: u32 = 10_000;
 const GUARDIAN: &str = "guardian";
+const DAY: u64 = 86_400;
 
 #[contract]
 pub struct AuctionContract;
@@ -36,10 +43,24 @@ impl AuctionContract {
         access_control::grant_role_no_auth(e, &guardian, &Symbol::new(e, GUARDIAN), &admin);
     }
 
+    /// Names the locker that holds settled loans. Admin only, once.
+    #[only_admin]
+    pub fn set_locker(e: &Env, locker: Address) -> Result<(), Error> {
+        if storage::get_locker(e).is_some() {
+            return Err(Error::LockerAlreadySet);
+        }
+        storage::set_locker(e, &locker);
+        LockerSet { locker }.publish(e);
+        Ok(())
+    }
+
     /// Opens a new auction with fixed parameters. Admin only.
     #[only_admin]
     #[when_not_paused]
     pub fn create_auction(e: &Env, config: AuctionConfig) -> Result<u32, Error> {
+        if storage::get_locker(e).is_none() {
+            return Err(Error::LockerNotSet);
+        }
         validate(e, &config)?;
         let auction = Auction {
             purchase_decimals: TokenClient::new(e, &config.purchase_token).decimals(),
@@ -75,6 +96,7 @@ impl AuctionContract {
             commitment,
             status: OrderStatus::Committed,
             rate_tick: 0,
+            tick_offset: 0,
         };
         Ok(accept(e, auction_id, auction, order))
     }
@@ -110,6 +132,7 @@ impl AuctionContract {
             commitment,
             status: OrderStatus::Committed,
             rate_tick: 0,
+            tick_offset: 0,
         };
         Ok(accept(e, auction_id, auction, order))
     }
@@ -170,6 +193,7 @@ impl AuctionContract {
         }
 
         let mut tree = Tree::new(e, auction_id, order.side);
+        order.tick_offset = revealed_at_tick(&tree, order.side, rate_tick)?;
         match order.side {
             Side::Offer => add_offer(&mut tree, rate_tick, order.amount)?,
             Side::Bid => add_bid(&mut tree, rate_tick, order.amount)?,
@@ -219,6 +243,7 @@ impl AuctionContract {
                     bid_total: clearing.bids.total,
                 };
                 storage::set_result(e, auction_id, &result);
+                open_series(e, auction_id, &auction)?;
                 AuctionCleared {
                     auction_id,
                     rate_tick: clearing.rate_tick,
@@ -229,6 +254,72 @@ impl AuctionContract {
         }
         storage::set_auction(e, auction_id, &auction);
         Ok(auction.status)
+    }
+
+    /// Turns a matched order into a claim or a debt and returns the rest. Anyone may call. Never pausable.
+    pub fn settle(e: &Env, auction_id: u32, order_id: u32) -> Result<i128, Error> {
+        let auction = Self::auction(e, auction_id)?;
+        let mut order = Self::order(e, auction_id, order_id)?;
+        let result = storage::get_result(e, auction_id).ok_or(Error::WrongPhase)?;
+        if order.status != OrderStatus::Revealed {
+            return Err(Error::WrongOrderStatus);
+        }
+        let fill = filled_amount(&result, &order)?;
+        order.status = OrderStatus::Settled;
+        storage::set_order(e, auction_id, order_id, &order);
+
+        let config = &auction.config;
+        let contract = e.current_contract_address();
+        let purchase = TokenClient::new(e, &config.purchase_token);
+        let locker = LockerClient::new(e, &storage::get_locker(e).ok_or(Error::LockerNotSet)?);
+        let (obligation, fee) = match order.side {
+            Side::Offer => {
+                let face = claim_face(fill, result.rate_tick, config.term_days)?;
+                if face > 0 {
+                    locker.mint_claim(&auction_id, &order.owner, &face);
+                }
+                let returned = order.amount - fill + order.bond;
+                if returned > 0 {
+                    purchase.transfer(&contract, &order.owner, &returned);
+                }
+                (face, 0)
+            }
+            Side::Bid if fill == 0 => {
+                pay_out(e, config, &order, order.bond);
+                (0, 0)
+            }
+            Side::Bid => {
+                let debt = repurchase_price(fill, result.rate_tick, config.term_days)?;
+                let fee = simple_interest(
+                    fill,
+                    config.servicing_fee_bps,
+                    config.term_days,
+                    Rounding::Up,
+                )?
+                .min(fill);
+                let token = &config.purchase_token;
+                storage::set_reserve(e, token, storage::get_reserve(e, token) + fee);
+                TokenClient::new(e, &config.collateral_token).transfer(
+                    &contract,
+                    &locker.address,
+                    &order.collateral,
+                );
+                locker.open_obligation(&auction_id, &order.owner, &debt, &order.collateral);
+                purchase.transfer(&contract, &order.owner, &(fill - fee + order.bond));
+                (debt, fee)
+            }
+        };
+        Settled {
+            auction_id,
+            owner: order.owner,
+            order_id,
+            side: order.side,
+            fill,
+            obligation,
+            fee,
+        }
+        .publish(e);
+        Ok(fill)
     }
 
     /// Returns an order that can no longer trade to its owner. Anyone may call. Never pausable.
@@ -272,12 +363,12 @@ impl AuctionContract {
         Ok(())
     }
 
-    /// Returns the forfeited bonds held for a token.
+    /// Returns the forfeited bonds and servicing fees held for a token.
     pub fn reserve(e: &Env, token: Address) -> i128 {
         storage::get_reserve(e, &token)
     }
 
-    /// Sends forfeited bonds to a treasury address. Admin only.
+    /// Sends reserve funds to a treasury address. Admin only.
     #[only_admin]
     pub fn withdraw_reserve(
         e: &Env,
@@ -322,14 +413,12 @@ impl AuctionContract {
         if rate_tick > MAX_TICK {
             return Err(Error::RateAboveCap);
         }
-        let index = match side {
-            Side::Offer => rate_tick + 1,
-            Side::Bid => rate_tick + 2,
-        };
-        let tree = Tree::new(e, auction_id, side);
-        let upto = prefix_sum(&tree, index).map_err(ClearingError::from)?;
-        let below = prefix_sum(&tree, index - 1).map_err(ClearingError::from)?;
-        Ok(upto - below)
+        revealed_at_tick(&Tree::new(e, auction_id, side), side, rate_tick)
+    }
+
+    /// Returns the locker, once set.
+    pub fn locker(e: &Env) -> Option<Address> {
+        storage::get_locker(e)
     }
 
     /// Returns an order.
@@ -373,7 +462,7 @@ fn validate(e: &Env, config: &AuctionConfig) -> Result<(), Error> {
     let scheduled = config.commit_start < config.commit_end
         && config.commit_end < config.reveal_end
         && config.commit_end > e.ledger().timestamp();
-    if !scheduled {
+    if !scheduled || window_end(config).is_none() {
         return Err(Error::InvalidSchedule);
     }
     if config.rate_cap_ticks > MAX_TICK {
@@ -388,13 +477,55 @@ fn validate(e: &Env, config: &AuctionConfig) -> Result<(), Error> {
     if config.bond_bps > BPS {
         return Err(Error::InvalidBond);
     }
-    if config.initial_margin_bps < BPS {
+    let maintenance = config.maintenance_margin_bps;
+    if maintenance < BPS || maintenance > config.initial_margin_bps {
         return Err(Error::InvalidMargin);
+    }
+    if config.servicing_fee_bps > BPS {
+        return Err(Error::InvalidFee);
     }
     if config.purchase_token == config.collateral_token {
         return Err(Error::SameToken);
     }
     Ok(())
+}
+
+fn maturity(config: &AuctionConfig) -> Option<u64> {
+    config
+        .reveal_end
+        .checked_add(u64::from(config.term_days) * DAY)
+}
+
+fn window_end(config: &AuctionConfig) -> Option<u64> {
+    maturity(config)?.checked_add(config.repurchase_window)
+}
+
+fn open_series(e: &Env, auction_id: u32, auction: &Auction) -> Result<(), Error> {
+    let config = &auction.config;
+    let params = SeriesParams {
+        purchase_token: config.purchase_token.clone(),
+        collateral_token: config.collateral_token.clone(),
+        oracle: config.oracle.clone(),
+        purchase_decimals: auction.purchase_decimals,
+        collateral_decimals: auction.collateral_decimals,
+        maturity: maturity(config).ok_or(Error::Arithmetic)?,
+        window_end: window_end(config).ok_or(Error::Arithmetic)?,
+        initial_margin_bps: config.initial_margin_bps,
+        maintenance_margin_bps: config.maintenance_margin_bps,
+    };
+    let locker = storage::get_locker(e).ok_or(Error::LockerNotSet)?;
+    LockerClient::new(e, &locker).open_series(&auction_id, &params);
+    Ok(())
+}
+
+fn revealed_at_tick(tree: &Tree, side: Side, rate_tick: u32) -> Result<i128, Error> {
+    let index = match side {
+        Side::Offer => rate_tick + 1,
+        Side::Bid => rate_tick + 2,
+    };
+    let upto = prefix_sum(tree, index).map_err(ClearingError::from)?;
+    let below = prefix_sum(tree, index - 1).map_err(ClearingError::from)?;
+    Ok(upto - below)
 }
 
 pub(crate) fn phase_of(auction: &Auction, now: u64) -> Phase {
@@ -422,7 +553,7 @@ impl From<ClearingError> for Error {
 }
 
 pub(crate) fn filled_amount(result: &ClearingResult, order: &Order) -> Result<i128, Error> {
-    if order.status != OrderStatus::Revealed {
+    if !matches!(order.status, OrderStatus::Revealed | OrderStatus::Settled) {
         return Ok(0);
     }
     let clearing = Clearing {
@@ -440,8 +571,8 @@ pub(crate) fn filled_amount(result: &ClearingResult, order: &Order) -> Result<i1
         },
     };
     Ok(match order.side {
-        Side::Offer => offer_fill(&clearing, order.rate_tick, order.amount)?,
-        Side::Bid => bid_fill(&clearing, order.rate_tick, order.amount)?,
+        Side::Offer => offer_fill(&clearing, order.rate_tick, order.tick_offset, order.amount)?,
+        Side::Bid => bid_fill(&clearing, order.rate_tick, order.tick_offset, order.amount)?,
     })
 }
 
@@ -526,12 +657,13 @@ fn pay_out(e: &Env, config: &AuctionConfig, order: &Order, bond_returned: i128) 
 
 fn value_of(e: &Env, auction: &Auction, collateral: i128) -> Result<i128, Error> {
     let config = &auction.config;
-    let price = match PriceOracleClient::new(e, &config.oracle)
-        .try_price(&config.collateral_token, &config.purchase_token)
-    {
-        Ok(Ok(price)) if price.value > 0 => price,
-        _ => return Err(Error::OracleFailed),
-    };
+    let price = read_price(
+        e,
+        &config.oracle,
+        &config.collateral_token,
+        &config.purchase_token,
+    )
+    .ok_or(Error::OracleFailed)?;
     Ok(collateral_value(
         collateral,
         price.value,

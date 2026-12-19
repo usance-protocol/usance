@@ -16,12 +16,21 @@ enum DataKey {
     Node(u32, Side, u32),
     Result(u32),
     Reserve(Address),
+    Locker,
 }
 
 pub fn extend_instance(env: &Env) {
     env.storage()
         .instance()
         .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
+}
+
+pub fn get_locker(env: &Env) -> Option<Address> {
+    env.storage().instance().get(&DataKey::Locker)
+}
+
+pub fn set_locker(env: &Env, locker: &Address) {
+    env.storage().instance().set(&DataKey::Locker, locker);
 }
 
 pub fn take_auction_id(env: &Env) -> u32 {

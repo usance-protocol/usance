@@ -23,4 +23,7 @@ pub enum Error {
     CommitmentMismatch = 17,
     NotRefundable = 18,
     InsufficientReserve = 19,
+    InvalidFee = 20,
+    LockerNotSet = 21,
+    LockerAlreadySet = 22,
 }

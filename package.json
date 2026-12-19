@@ -9,8 +9,9 @@
     "format": "prettier --write . && cargo fmt --all",
     "format:check": "prettier --check . && cargo fmt --all -- --check",
     "comments:check": "node scripts/check-comments.mjs",
-    "lint": "cargo clippy --workspace --all-targets -- -D warnings",
-    "test": "cargo test --workspace",
+    "wasm:claim": "stellar contract build --package usance-claim-token",
+    "lint": "pnpm -s wasm:claim && cargo clippy --workspace --all-targets -- -D warnings",
+    "test": "pnpm -s wasm:claim && cargo test --workspace",
     "build": "stellar contract build",
     "preflight": "./scripts/preflight.sh"
   },

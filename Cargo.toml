@@ -2,6 +2,8 @@
 resolver = "2"
 members = [
   "contracts/auction",
+  "contracts/claim_token",
+  "contracts/locker",
   "contracts/interfaces",
   "contracts/libs/math",
   "contracts/libs/fenwick",
@@ -13,9 +15,11 @@ soroban-sdk = "=30.0.0"
 proptest = "=1.12.0"
 stellar-access = { git = "https://github.com/OpenZeppelin/stellar-contracts", rev = "c7e9cc845ccffc21a4caf24fca02eb84727db66f" }
 stellar-contract-utils = { git = "https://github.com/OpenZeppelin/stellar-contracts", rev = "c7e9cc845ccffc21a4caf24fca02eb84727db66f" }
+stellar-tokens = { git = "https://github.com/OpenZeppelin/stellar-contracts", rev = "c7e9cc845ccffc21a4caf24fca02eb84727db66f" }
 stellar-macros = { git = "https://github.com/OpenZeppelin/stellar-contracts", rev = "c7e9cc845ccffc21a4caf24fca02eb84727db66f" }
 usance-clearing = { path = "contracts/libs/clearing" }
 usance-interfaces = { path = "contracts/interfaces" }
+usance-locker = { path = "contracts/locker" }
 usance-math = { path = "contracts/libs/math" }
 usance-fenwick = { path = "contracts/libs/fenwick" }
 

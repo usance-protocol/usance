@@ -96,5 +96,6 @@ Few and whole, as agreed: a full loan from auction to redemption at par; conserv
 
 ## Open items
 
-- Measure the cost of `clear` with the token deployment inside it.
+- Measured in the test environment: `clear` with the token deployment reads 46 entries, writes 4 and uses 19.7 million instructions with 240 orders (4.8 million with 8). Still to measure on Testnet itself.
+- Soroban SDK 30 refuses to build a contract without the Stellar CLI, so CI now installs it with the official `stellar/stellar-cli@v30.0.1` action, and the tests build the claim token Wasm before they run.
 - Confirm by test that a contract cannot be re-entered during a token transfer on Soroban; state changes are written before transfers in any case.
