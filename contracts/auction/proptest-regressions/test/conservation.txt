@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc ef881fc5c6d425f2f425bb7412907dca5b9cbfe8d4e6ca0d03448c4264a234c0 # shrinks to orders = [(false, 100, 0, Reveal)], feed = Steady
+cc 3a7b13f274d18d83cf32448d6b08c28e8749c719cffc695159b6bdd14beff08d # shrinks to orders = [(false, 100, 0, StaySilent), (false, 1000, 9, Reveal), (true, 1000, 0, Reveal)], feed = Steady

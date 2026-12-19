@@ -1,14 +1,20 @@
 #![no_std]
-use soroban_sdk::{contract, contractimpl, vec, Env, String, Vec};
 
-#[contract]
-pub struct Contract;
+mod commitment;
+mod contract;
+mod errors;
+mod events;
+mod storage;
+mod types;
 
-#[contractimpl]
-impl Contract {
-    pub fn hello(env: Env, to: String) -> Vec<String> {
-        vec![&env, String::from_str(&env, "Hello"), to]
-    }
-}
+#[cfg(test)]
+extern crate std;
 
+#[cfg(test)]
 mod test;
+
+pub use contract::{AuctionContract, AuctionContractClient};
+pub use errors::Error;
+pub use types::{
+    Auction, AuctionConfig, AuctionStatus, ClearingResult, Order, OrderStatus, Phase, Side,
+};
