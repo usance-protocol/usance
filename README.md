@@ -8,13 +8,14 @@ In trade finance, usance is the agreed time allowed to pay a bill.
 
 ## What is built so far
 
-| Part                                                          | State        |
-| ------------------------------------------------------------- | ------------ |
-| Repository, tooling and standards                             | Done         |
-| Contract libraries: interest maths, order tree, clearing rule | Done, tested |
-| Contracts                                                     | Not started  |
-| Keeper, indexer, API                                          | Not started  |
-| Web app and docs site                                         | Not started  |
+| Part                                                          | State                      |
+| ------------------------------------------------------------- | -------------------------- |
+| Repository, tooling and standards                             | Done                       |
+| Contract libraries: interest maths, order tree, clearing rule | Done, tested               |
+| Auction contract: commit, reveal, clear, refund               | Done, tested; not deployed |
+| Settlement, claim token, locker, oracle guard, rate feed      | Not started                |
+| Keeper, indexer, API                                          | Not started                |
+| Web app and docs site                                         | Not started                |
 
 This table is updated in the same change that moves a row.
 
