@@ -100,3 +100,24 @@ pub struct ReserveWithdrawn {
     pub to: Address,
     pub amount: i128,
 }
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct LockerSet {
+    pub locker: Address,
+}
+
+// `obligation` is the claim face minted for an offer, or the debt opened for a bid.
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Settled {
+    #[topic]
+    pub auction_id: u32,
+    #[topic]
+    pub owner: Address,
+    pub order_id: u32,
+    pub side: Side,
+    pub fill: i128,
+    pub obligation: i128,
+    pub fee: i128,
+}

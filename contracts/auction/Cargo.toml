@@ -19,5 +19,6 @@ usance-interfaces = { workspace = true }
 usance-math = { workspace = true }
 
 [dev-dependencies]
+usance-locker = { workspace = true }
 proptest = { workspace = true }
 soroban-sdk = { workspace = true, features = ["testutils"] }

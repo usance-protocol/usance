@@ -17,7 +17,7 @@ pnpm install          # installs tooling and the git hooks
 pnpm test
 ```
 
-Rust and the `wasm32v1-none` target install themselves from `rust-toolchain.toml` on first use. Install the Stellar CLI at the version in the README.
+Rust and the `wasm32v1-none` target install themselves from `rust-toolchain.toml` on first use. Install the Stellar CLI at the version in the README. The tests need it: they deploy the claim token from its built Wasm, so `pnpm test` and `pnpm lint` build that contract first.
 
 ## Making a change
 

@@ -1,7 +1,8 @@
 use proptest::prelude::*;
+use soroban_sdk::Address;
 use std::vec::Vec;
 
-use super::setup::{Fixture, EUR_USD, UNIT};
+use super::setup::{Fixture, EUR_USD, UNIT, WINDOW_END};
 use crate::{AuctionStatus, OrderStatus, Side};
 
 #[derive(Clone, Copy, Debug)]
@@ -27,36 +28,44 @@ fn action() -> impl Strategy<Value = Action> {
 }
 
 fn feed() -> impl Strategy<Value = Feed> {
-    prop_oneof![Just(Feed::Steady), Just(Feed::Falls), Just(Feed::Fails)]
+    prop_oneof![4 => Just(Feed::Steady), 1 => Just(Feed::Falls), 1 => Just(Feed::Fails)]
 }
 
 fn orders() -> impl Strategy<Value = Vec<(bool, i128, u32, Action)>> {
-    prop::collection::vec((any::<bool>(), 100..3_000_i128, 0..12_u32, action()), 1..14)
+    let amount = prop_oneof![100..3_000_i128, Just(1_000_i128)];
+    prop::collection::vec((any::<bool>(), amount, 0..4_u32, action()), 1..14)
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(48))]
+    #![proptest_config(ProptestConfig::with_cases(64))]
 
-    // Whatever people do, the contract holds exactly what it still owes and nothing else.
+    // Whatever people do, every token is in one known place and debts cover claims.
     #[test]
-    fn the_contract_always_holds_exactly_what_it_owes(orders in orders(), feed in feed()) {
+    fn no_token_is_created_lost_or_left_unowned(
+        orders in orders(),
+        feed in feed(),
+        settle_backwards in any::<bool>(),
+        repaid_percent in prop_oneof![Just(0_i128), Just(37), Just(100)],
+    ) {
         let fixture = Fixture::new();
         let id = fixture.in_commit_phase();
         let mut placed = Vec::new();
         for (is_offer, units, step, action) in orders {
             let tick = 300 + step * 50;
-            let order = if is_offer {
-                fixture.offer(id, units * UNIT, tick).1
+            let amount = units * UNIT + i128::from(step);
+            let (owner, order) = if is_offer {
+                fixture.offer(id, amount, tick)
             } else {
-                fixture.bid(id, units * UNIT, tick).1
+                fixture.bid(id, amount, tick)
             };
-            placed.push((order, tick, action));
+            placed.push((owner, order, tick, action));
         }
-        for (order, _, action) in &placed {
+        for (_, order, _, action) in &placed {
             if matches!(action, Action::Cancel) {
                 fixture.client.cancel_commit(&id, order);
             }
         }
+        placed.retain(|(_, _, _, action)| !matches!(action, Action::Cancel));
 
         fixture.in_reveal_phase();
         match feed {
@@ -64,44 +73,90 @@ proptest! {
             Feed::Falls => fixture.oracle.set_price(&(EUR_USD * 85 / 100)),
             Feed::Fails => fixture.oracle.set_failing(&true),
         }
-        for (order, tick, action) in &placed {
+        for (_, order, tick, action) in &placed {
             if matches!(action, Action::Reveal) {
                 fixture.reveal(id, *order, *tick);
             }
         }
+        fixture.oracle.set_failing(&false);
         fixture.after_reveal();
         let status = fixture.client.clear(&id);
+        if settle_backwards {
+            placed.reverse();
+        }
 
-        let mut owed_usdc = 0;
-        let mut owed_eurc = 0;
+        let mut lent = 0;
+        let mut borrowed = 0;
         let mut forfeited = 0;
-        for (order, _, action) in &placed {
-            if matches!(action, Action::Cancel) {
-                continue;
-            }
+        let mut lenders: Vec<Address> = Vec::new();
+        let mut borrowers: Vec<Address> = Vec::new();
+        for (owner, order, _, _) in &placed {
             let before = fixture.client.order(&id, order);
-            match fixture.client.try_refund(&id, order) {
-                Ok(Ok(bond)) => {
-                    forfeited += bond;
-                    prop_assert!(bond == 0 || before.status == OrderStatus::Committed);
+            if status == AuctionStatus::Cleared && before.status == OrderStatus::Revealed {
+                let fill = fixture.client.settle(&id, order);
+                prop_assert!(fill >= 0 && fill <= before.amount);
+                match before.side {
+                    Side::Offer => lent += fill,
+                    Side::Bid => borrowed += fill,
                 }
-                _ => {
-                    prop_assert_eq!(status, AuctionStatus::Cleared);
-                    prop_assert_eq!(before.status, OrderStatus::Revealed);
-                    owed_usdc += before.bond;
+                if fill > 0 {
                     match before.side {
-                        Side::Offer => owed_usdc += before.amount,
-                        Side::Bid => owed_eurc += before.collateral,
+                        Side::Offer => lenders.push(owner.clone()),
+                        Side::Bid => borrowers.push(owner.clone()),
                     }
                 }
+            } else {
+                forfeited += fixture.client.refund(&id, order);
             }
         }
 
-        prop_assert_eq!(fixture.client.reserve(&fixture.usdc), forfeited);
-        prop_assert_eq!(fixture.usdc_of(&fixture.client.address), owed_usdc + forfeited);
-        prop_assert_eq!(fixture.eurc_of(&fixture.client.address), owed_eurc);
+        let reserve = fixture.client.reserve(&fixture.usdc);
+        prop_assert_eq!(fixture.usdc_of(&fixture.client.address), reserve);
+        prop_assert_eq!(fixture.eurc_of(&fixture.client.address), 0);
+        prop_assert!(reserve >= forfeited);
         if status != AuctionStatus::Cleared {
-            prop_assert_eq!(owed_usdc + owed_eurc + forfeited, 0);
+            prop_assert_eq!(reserve, 0);
+            prop_assert_eq!(fixture.eurc_of(&fixture.locker.address), 0);
+            return Ok(());
         }
+
+        let matched = fixture.client.result(&id).unwrap().matched;
+        prop_assert_eq!(lent, matched);
+        prop_assert_eq!(borrowed, matched);
+        let locker = &fixture.locker;
+        let series = locker.series(&id);
+        let claims: i128 = lenders.iter().map(|lender| fixture.claims_of(id, lender)).sum();
+        let debts: Vec<i128> = borrowers.iter().map(|b| locker.obligation(&id, b).debt).collect();
+        let collateral: i128 = borrowers.iter().map(|b| locker.obligation(&id, b).collateral).sum();
+        prop_assert_eq!(series.claims, claims);
+        prop_assert_eq!(series.debt, debts.iter().sum::<i128>());
+        prop_assert!(series.debt >= series.claims);
+        prop_assert!(series.claims >= matched);
+        prop_assert_eq!(fixture.eurc_of(&locker.address), collateral);
+        prop_assert_eq!(fixture.usdc_of(&locker.address), 0);
+
+        for (borrower, debt) in borrowers.iter().zip(&debts) {
+            let amount = debt * repaid_percent / 100;
+            if amount > 0 {
+                locker.repay(&id, borrower, borrower, &amount);
+            }
+        }
+        let collected = locker.series(&id).collected;
+        prop_assert_eq!(fixture.usdc_of(&locker.address), collected);
+        prop_assert_eq!(collected + locker.series(&id).debt, series.debt);
+
+        fixture.set_time(WINDOW_END);
+        for lender in &lenders {
+            let held = fixture.claims_of(id, lender);
+            let redeemed = locker.try_redeem(&id, lender, &held).is_ok();
+            prop_assert_eq!(redeemed, repaid_percent == 100);
+        }
+        let after = locker.series(&id);
+        if repaid_percent == 100 {
+            prop_assert_eq!((after.debt, after.claims), (0, 0));
+            prop_assert_eq!(after.collected, series.debt - series.claims);
+            prop_assert_eq!(fixture.eurc_of(&locker.address), 0);
+        }
+        prop_assert_eq!(fixture.usdc_of(&locker.address), after.collected);
     }
 }

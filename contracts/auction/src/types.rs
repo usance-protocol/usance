@@ -15,6 +15,9 @@ pub struct AuctionConfig {
     pub min_order: i128,
     pub bond_bps: u32,
     pub initial_margin_bps: u32,
+    pub maintenance_margin_bps: u32,
+    pub servicing_fee_bps: u32,
+    pub repurchase_window: u64,
 }
 
 #[contracttype]
@@ -77,6 +80,7 @@ pub enum OrderStatus {
     Revealed,
     Voided,
     Refunded,
+    Settled,
 }
 
 #[contracttype]

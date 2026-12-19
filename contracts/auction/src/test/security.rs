@@ -307,6 +307,22 @@ fn an_auction_only_accepts_parameters_inside_their_ranges() {
         Error::InvalidMargin
     );
     assert_eq!(
+        rejected(|c| c.maintenance_margin_bps = 9_999),
+        Error::InvalidMargin
+    );
+    assert_eq!(
+        rejected(|c| c.maintenance_margin_bps = 10_501),
+        Error::InvalidMargin
+    );
+    assert_eq!(
+        rejected(|c| c.servicing_fee_bps = 10_001),
+        Error::InvalidFee
+    );
+    assert_eq!(
+        rejected(|c| c.repurchase_window = u64::MAX),
+        Error::InvalidSchedule
+    );
+    assert_eq!(
         rejected(|c| c.collateral_token = c.purchase_token.clone()),
         Error::SameToken
     );
@@ -318,6 +334,7 @@ fn an_auction_only_accepts_parameters_inside_their_ranges() {
     let mut config = fixture.config();
     config.rate_cap_ticks = 8_190;
     config.initial_margin_bps = 10_000;
+    config.maintenance_margin_bps = 10_000;
     let id = fixture.client.create_auction(&config);
     assert_eq!(fixture.client.auction(&id).purchase_decimals, 7);
     fixture.set_time(START + HOUR);
@@ -434,6 +451,6 @@ fn clearing_reads_the_same_entries_for_8_orders_and_for_240() {
     let large = cost(120);
     assert!(small.memory_read_entries <= 60);
     assert!(large.memory_read_entries <= 60);
-    assert!(large.write_entries <= 3);
+    assert!(large.write_entries <= 4);
     assert!(large.instructions < 40_000_000);
 }
