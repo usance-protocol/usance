@@ -2101,6 +2101,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "stellar-governance"
+version = "0.8.0"
+source = "git+https://github.com/OpenZeppelin/stellar-contracts?rev=c7e9cc845ccffc21a4caf24fca02eb84727db66f#c7e9cc845ccffc21a4caf24fca02eb84727db66f"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
 name = "stellar-macros"
 version = "0.8.0"
 source = "git+https://github.com/OpenZeppelin/stellar-contracts?rev=c7e9cc845ccffc21a4caf24fca02eb84727db66f#c7e9cc845ccffc21a4caf24fca02eb84727db66f"
@@ -2120,6 +2128,16 @@ dependencies = [
  "data-encoding",
  "heapless",
  "zeroize",
+]
+
+[[package]]
+name = "stellar-tokens"
+version = "0.8.0"
+source = "git+https://github.com/OpenZeppelin/stellar-contracts?rev=c7e9cc845ccffc21a4caf24fca02eb84727db66f#c7e9cc845ccffc21a4caf24fca02eb84727db66f"
+dependencies = [
+ "soroban-sdk",
+ "stellar-contract-utils",
+ "stellar-governance",
 ]
 
 [[package]]
@@ -2305,6 +2323,14 @@ dependencies = [
  "usance-fenwick",
  "usance-interfaces",
  "usance-math",
+]
+
+[[package]]
+name = "usance-claim-token"
+version = "0.0.0"
+dependencies = [
+ "soroban-sdk",
+ "stellar-tokens",
 ]
 
 [[package]]
