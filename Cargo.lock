@@ -182,13 +182,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "47a64a0fd06e123e9e3cf3ad01432af17dcab8185e8023edcf184fe696f9675d"
 
 [[package]]
-name = "auction"
-version = "0.0.0"
-dependencies = [
- "soroban-sdk",
-]
-
-[[package]]
 name = "autocfg"
 version = "1.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2092,6 +2085,32 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 
 [[package]]
+name = "stellar-access"
+version = "0.8.0"
+source = "git+https://github.com/OpenZeppelin/stellar-contracts?rev=c7e9cc845ccffc21a4caf24fca02eb84727db66f#c7e9cc845ccffc21a4caf24fca02eb84727db66f"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
+name = "stellar-contract-utils"
+version = "0.8.0"
+source = "git+https://github.com/OpenZeppelin/stellar-contracts?rev=c7e9cc845ccffc21a4caf24fca02eb84727db66f#c7e9cc845ccffc21a4caf24fca02eb84727db66f"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
+name = "stellar-macros"
+version = "0.8.0"
+source = "git+https://github.com/OpenZeppelin/stellar-contracts?rev=c7e9cc845ccffc21a4caf24fca02eb84727db66f#c7e9cc845ccffc21a4caf24fca02eb84727db66f"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "stellar-strkey"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2274,6 +2293,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 
 [[package]]
+name = "usance-auction"
+version = "0.0.0"
+dependencies = [
+ "proptest",
+ "soroban-sdk",
+ "stellar-access",
+ "stellar-contract-utils",
+ "stellar-macros",
+ "usance-clearing",
+ "usance-fenwick",
+ "usance-interfaces",
+ "usance-math",
+]
+
+[[package]]
 name = "usance-clearing"
 version = "0.0.0"
 dependencies = [
@@ -2288,6 +2322,13 @@ version = "0.0.0"
 dependencies = [
  "proptest",
  "usance-fenwick",
+]
+
+[[package]]
+name = "usance-interfaces"
+version = "0.0.0"
+dependencies = [
+ "soroban-sdk",
 ]
 
 [[package]]

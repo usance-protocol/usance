@@ -113,33 +113,42 @@ mod tests {
     use super::*;
 
     #[test]
-    fn an_empty_tree_sums_to_zero() {
-        let store = MemStore::new();
-        assert_eq!(prefix_sum(&store, SIZE), Ok(0));
-        assert_eq!(total(&store), 0);
-    }
-
-    #[test]
-    fn a_prefix_includes_its_own_index_and_nothing_above() {
+    fn sums_and_searches_cover_the_first_and_last_index() {
         let mut store = MemStore::new();
-        add(&mut store, 5, 70).unwrap();
-        assert_eq!(prefix_sum(&store, 4), Ok(0));
-        assert_eq!(prefix_sum(&store, 5), Ok(70));
-        assert_eq!(prefix_sum(&store, SIZE), Ok(70));
-    }
+        assert_eq!((prefix_sum(&store, SIZE), total(&store)), (Ok(0), 0));
+        assert_eq!(lower_bound(&[&store], 1), None);
 
-    #[test]
-    fn the_first_and_last_index_are_usable() {
-        let mut store = MemStore::new();
         add(&mut store, 1, 3).unwrap();
+        add(&mut store, 10, 50).unwrap();
         add(&mut store, SIZE, 4).unwrap();
+        assert_eq!(prefix_sum(&store, 0), Ok(0));
         assert_eq!(prefix_sum(&store, 1), Ok(3));
-        assert_eq!(prefix_sum(&store, SIZE - 1), Ok(3));
-        assert_eq!(total(&store), 7);
+        assert_eq!(prefix_sum(&store, 9), Ok(3));
+        assert_eq!(prefix_sum(&store, 10), Ok(53));
+        assert_eq!(prefix_sum(&store, SIZE - 1), Ok(53));
+        assert_eq!(total(&store), 57);
+
+        assert_eq!(lower_bound(&[&store], 0), Some(1));
+        assert_eq!(lower_bound(&[&store], 3), Some(1));
+        assert_eq!(lower_bound(&[&store], 4), Some(10));
+        assert_eq!(lower_bound(&[&store], 53), Some(10));
+        assert_eq!(lower_bound(&[&store], 54), Some(SIZE));
+        assert_eq!(lower_bound(&[&store], 58), None);
     }
 
     #[test]
-    fn indices_outside_the_tree_are_rejected() {
+    fn a_search_over_two_trees_adds_their_prefixes() {
+        let mut first = MemStore::new();
+        let mut second = MemStore::new();
+        add(&mut first, 100, 30).unwrap();
+        add(&mut second, 200, 30).unwrap();
+        assert_eq!(lower_bound(&[&first, &second], 30), Some(100));
+        assert_eq!(lower_bound(&[&first, &second], 31), Some(200));
+        assert_eq!(lower_bound(&[&first, &second], 61), None);
+    }
+
+    #[test]
+    fn bad_input_is_rejected_and_an_overflow_changes_nothing() {
         let mut store = MemStore::new();
         assert_eq!(add(&mut store, 0, 1), Err(FenwickError::IndexOutOfRange));
         assert_eq!(
@@ -150,51 +159,12 @@ mod tests {
             prefix_sum(&store, SIZE + 1),
             Err(FenwickError::IndexOutOfRange)
         );
-    }
-
-    #[test]
-    fn amounts_must_be_positive() {
-        let mut store = MemStore::new();
         assert_eq!(add(&mut store, 1, 0), Err(FenwickError::AmountNotPositive));
         assert_eq!(add(&mut store, 1, -1), Err(FenwickError::AmountNotPositive));
-    }
 
-    #[test]
-    fn an_overflowing_add_changes_nothing() {
-        let mut store = MemStore::new();
         add(&mut store, 9, i128::MAX).unwrap();
         assert_eq!(add(&mut store, 3, 1), Err(FenwickError::Overflow));
         assert_eq!(prefix_sum(&store, 8), Ok(0));
         assert_eq!(total(&store), i128::MAX);
-    }
-
-    #[test]
-    fn lower_bound_finds_the_index_where_the_sum_is_reached() {
-        let mut store = MemStore::new();
-        add(&mut store, 10, 50).unwrap();
-        add(&mut store, 20, 50).unwrap();
-        assert_eq!(lower_bound(&[&store], 1), Some(10));
-        assert_eq!(lower_bound(&[&store], 50), Some(10));
-        assert_eq!(lower_bound(&[&store], 51), Some(20));
-        assert_eq!(lower_bound(&[&store], 100), Some(20));
-    }
-
-    #[test]
-    fn lower_bound_is_none_when_the_total_is_too_small() {
-        let mut store = MemStore::new();
-        add(&mut store, SIZE, 5).unwrap();
-        assert_eq!(lower_bound(&[&store], 5), Some(SIZE));
-        assert_eq!(lower_bound(&[&store], 6), None);
-    }
-
-    #[test]
-    fn lower_bound_adds_prefixes_across_stores() {
-        let mut first = MemStore::new();
-        let mut second = MemStore::new();
-        add(&mut first, 100, 30).unwrap();
-        add(&mut second, 200, 30).unwrap();
-        assert_eq!(lower_bound(&[&first, &second], 30), Some(100));
-        assert_eq!(lower_bound(&[&first, &second], 31), Some(200));
-        assert_eq!(lower_bound(&[&first, &second], 61), None);
     }
 }

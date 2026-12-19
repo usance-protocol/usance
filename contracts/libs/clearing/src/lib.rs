@@ -143,7 +143,9 @@ mod tests {
     use super::*;
     use usance_fenwick::MemStore;
 
-    fn book(offers: &[(u32, i128)], bids: &[(u32, i128)]) -> (MemStore, MemStore) {
+    type Orders<'a> = &'a [(u32, i128)];
+
+    fn outcome(offers: Orders, bids: Orders, min_funding: i128) -> Outcome {
         let mut offer_store = MemStore::new();
         let mut bid_store = MemStore::new();
         for (tick, amount) in offers {
@@ -152,117 +154,85 @@ mod tests {
         for (tick, amount) in bids {
             add_bid(&mut bid_store, *tick, *amount).unwrap();
         }
-        (offer_store, bid_store)
+        clear(&offer_store, &bid_store, min_funding).unwrap()
     }
 
-    fn cleared(offers: &[(u32, i128)], bids: &[(u32, i128)]) -> Clearing {
-        let (offer_store, bid_store) = book(offers, bids);
-        match clear(&offer_store, &bid_store, 0).unwrap() {
+    fn cleared(offers: Orders, bids: Orders) -> Clearing {
+        match outcome(offers, bids, 0) {
             Outcome::Cleared(clearing) => clearing,
             Outcome::Failed { matched } => panic!("failed with {matched}"),
         }
     }
 
     #[test]
-    fn an_empty_side_fails() {
-        let (offers, bids) = book(&[(100, 50)], &[]);
-        assert_eq!(clear(&offers, &bids, 0), Ok(Outcome::Failed { matched: 0 }));
-        let (offers, bids) = book(&[], &[(100, 50)]);
-        assert_eq!(clear(&offers, &bids, 0), Ok(Outcome::Failed { matched: 0 }));
+    fn an_auction_fails_without_a_cross_or_below_minimum_funding() {
+        let failed = |matched| Outcome::Failed { matched };
+        assert_eq!(outcome(&[(100, 50)], &[], 0), failed(0));
+        assert_eq!(outcome(&[], &[(100, 50)], 0), failed(0));
+        assert_eq!(outcome(&[(500, 50)], &[(499, 50)], 0), failed(0));
+        assert_eq!(outcome(&[(100, 50)], &[(100, 80)], 51), failed(50));
+        assert!(matches!(
+            outcome(&[(100, 50)], &[(100, 80)], 50),
+            Outcome::Cleared(_)
+        ));
     }
 
     #[test]
-    fn rates_that_do_not_cross_fail() {
-        let (offers, bids) = book(&[(500, 50)], &[(499, 50)]);
-        assert_eq!(clear(&offers, &bids, 0), Ok(Outcome::Failed { matched: 0 }));
-    }
+    fn the_rate_is_the_midpoint_and_each_side_is_cut_at_its_own_marginal_tick() {
+        let level = cleared(&[(400, 100)], &[(400, 100)]);
+        assert_eq!((level.rate_tick, level.matched), (400, 100));
+        assert_eq!(offer_fill(&level, 400, 100), Ok(100));
+        assert_eq!(bid_fill(&level, 400, 100), Ok(100));
 
-    #[test]
-    fn volume_below_the_minimum_fails_and_reports_it() {
-        let (offers, bids) = book(&[(100, 50)], &[(100, 80)]);
+        let long_offers = cleared(&[(100, 60), (200, 100), (200, 300)], &[(300, 160)]);
+        assert_eq!(long_offers.matched, 160);
         assert_eq!(
-            clear(&offers, &bids, 51),
-            Ok(Outcome::Failed { matched: 50 })
-        );
-    }
-
-    #[test]
-    fn one_bid_and_one_offer_at_the_same_rate_clear_there() {
-        let clearing = cleared(&[(400, 100)], &[(400, 100)]);
-        assert_eq!(clearing.rate_tick, 400);
-        assert_eq!(clearing.matched, 100);
-        assert_eq!(offer_fill(&clearing, 400, 100), Ok(100));
-        assert_eq!(bid_fill(&clearing, 400, 100), Ok(100));
-    }
-
-    #[test]
-    fn the_rate_is_the_midpoint_of_the_marginal_offer_and_bid() {
-        let clearing = cleared(&[(100, 100)], &[(501, 100)]);
-        assert_eq!(clearing.rate_tick, 300);
-    }
-
-    #[test]
-    fn excess_offers_at_the_marginal_rate_are_cut_pro_rata() {
-        let clearing = cleared(&[(100, 60), (200, 100), (200, 300)], &[(300, 160)]);
-        assert_eq!(clearing.matched, 160);
-        assert_eq!(
-            clearing.offers,
+            long_offers.offers,
             Marginal {
                 tick: 200,
                 fill: 100,
                 total: 400
             }
         );
-        assert_eq!(offer_fill(&clearing, 100, 60), Ok(60));
-        assert_eq!(offer_fill(&clearing, 200, 100), Ok(25));
-        assert_eq!(offer_fill(&clearing, 200, 300), Ok(75));
-        assert_eq!(bid_fill(&clearing, 300, 160), Ok(160));
-    }
+        assert_eq!(long_offers.rate_tick, 250);
+        assert_eq!(offer_fill(&long_offers, 100, 60), Ok(60));
+        assert_eq!(offer_fill(&long_offers, 200, 100), Ok(25));
+        assert_eq!(offer_fill(&long_offers, 200, 300), Ok(75));
+        assert_eq!(bid_fill(&long_offers, 300, 160), Ok(160));
 
-    #[test]
-    fn excess_bids_at_the_marginal_rate_are_cut_pro_rata() {
-        let clearing = cleared(&[(100, 90)], &[(400, 30), (300, 90), (300, 30)]);
-        assert_eq!(clearing.matched, 90);
+        let long_bids = cleared(&[(100, 90)], &[(400, 30), (300, 90), (300, 30)]);
         assert_eq!(
-            clearing.bids,
+            long_bids.bids,
             Marginal {
                 tick: 300,
                 fill: 60,
                 total: 120
             }
         );
-        assert_eq!(bid_fill(&clearing, 400, 30), Ok(30));
-        assert_eq!(bid_fill(&clearing, 300, 90), Ok(45));
-        assert_eq!(bid_fill(&clearing, 300, 30), Ok(15));
+        assert_eq!(long_bids.rate_tick, 200);
+        assert_eq!(bid_fill(&long_bids, 400, 30), Ok(30));
+        assert_eq!(bid_fill(&long_bids, 300, 90), Ok(45));
+        assert_eq!(bid_fill(&long_bids, 300, 30), Ok(15));
+
+        let gap = cleared(&[(100, 100), (150, 100)], &[(500, 100)]);
+        assert_eq!(gap.rate_tick, 300);
+        assert_eq!(offer_fill(&gap, 100, 100), Ok(100));
+        assert_eq!(offer_fill(&gap, 150, 100), Ok(0));
     }
 
     #[test]
-    fn an_offer_better_than_the_rate_but_past_the_volume_gets_nothing() {
-        let clearing = cleared(&[(100, 100), (150, 100)], &[(500, 100)]);
-        assert_eq!(clearing.rate_tick, 300);
-        assert_eq!(offer_fill(&clearing, 100, 100), Ok(100));
-        assert_eq!(offer_fill(&clearing, 150, 100), Ok(0));
-    }
+    fn the_lowest_and_highest_ticks_clear_and_anything_above_is_rejected() {
+        assert_eq!(cleared(&[(0, 10)], &[(0, 10)]).rate_tick, 0);
+        let top = cleared(&[(MAX_TICK, 10)], &[(MAX_TICK, 10)]);
+        assert_eq!((top.rate_tick, top.matched), (MAX_TICK, 10));
 
-    #[test]
-    fn the_lowest_and_highest_ticks_clear() {
-        let clearing = cleared(&[(0, 10)], &[(0, 10)]);
-        assert_eq!(clearing.rate_tick, 0);
-        let clearing = cleared(&[(MAX_TICK, 10)], &[(MAX_TICK, 10)]);
-        assert_eq!(clearing.rate_tick, MAX_TICK);
-        assert_eq!(clearing.matched, 10);
-    }
-
-    #[test]
-    fn ticks_above_the_maximum_are_rejected() {
         let mut store = MemStore::new();
+        let out_of_range = Err(ClearingError::TickOutOfRange);
+        assert_eq!(add_offer(&mut store, MAX_TICK + 1, 1), out_of_range);
+        assert_eq!(add_bid(&mut store, MAX_TICK + 1, 1), out_of_range);
         assert_eq!(
-            add_offer(&mut store, MAX_TICK + 1, 1),
-            Err(ClearingError::TickOutOfRange)
-        );
-        assert_eq!(
-            add_bid(&mut store, MAX_TICK + 1, 1),
-            Err(ClearingError::TickOutOfRange)
+            add_bid(&mut store, 1, 0),
+            Err(ClearingError::Tree(FenwickError::AmountNotPositive))
         );
     }
 }
