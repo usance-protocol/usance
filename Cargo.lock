@@ -2358,6 +2358,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "usance-locker"
+version = "0.0.0"
+dependencies = [
+ "soroban-sdk",
+ "usance-interfaces",
+ "usance-math",
+]
+
+[[package]]
 name = "usance-math"
 version = "0.0.0"
 dependencies = [
