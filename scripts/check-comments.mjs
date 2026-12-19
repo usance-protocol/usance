@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 
 const MAX_LINES = 2;
@@ -37,7 +37,7 @@ function filesToCheck() {
       : execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], {
           encoding: "utf8",
         }).split("\n");
-  return files.filter((file) => CHECKED.test(file));
+  return files.filter((file) => CHECKED.test(file) && existsSync(file));
 }
 
 function commentGroups(source) {
