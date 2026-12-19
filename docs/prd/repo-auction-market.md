@@ -308,7 +308,7 @@ Mainnet, audits, permissioned assets, substitution, private amounts, cross-chain
 
 - O-1. Closed on 18 Dec 2026: v0.8.0 does not compile against soroban-sdk 30. Decision in `docs/adr/ADR-2026-12-18-contract-suite.md`.
 - O-2. Collateral on Testnet. Circle EURC exists on Testnet and Reflector's Testnet fiat feed lists EUR [V]. Etherfuse sandbox treasury tokens appear on Testnet, but access reportedly needs a request to Etherfuse and no Testnet NAV feed was found [S]. Until proven, the fully real pair is EURC collateral against USDC; a treasury series would use our own clearly labelled test token and NAV feed.
-- O-3. Reflector's behaviour when FX markets are closed at weekends: not documented, not yet observed.
+- O-3. Reflector's behaviour when FX markets are closed at weekends: not documented. Observed once on Saturday 19 Dec 2026 on the Testnet fiat feed: a fresh timestamp every 300 seconds with an unchanged EUR price. See `docs/adr/ADR-2026-12-19-liquidation-oracle-guard.md`.
 - O-4. Whether Circle's Testnet faucet issues EURC for Stellar, not only USDC.
 - O-5. Measured instruction and storage cost of reveal and clear at the maximum order count.
 - O-6. RPC event retention figure, to size the indexer's catch-up logic.
