@@ -75,6 +75,7 @@ impl AuctionContract {
             commitment,
             status: OrderStatus::Committed,
             rate_tick: 0,
+            tick_offset: 0,
         };
         Ok(accept(e, auction_id, auction, order))
     }
@@ -110,6 +111,7 @@ impl AuctionContract {
             commitment,
             status: OrderStatus::Committed,
             rate_tick: 0,
+            tick_offset: 0,
         };
         Ok(accept(e, auction_id, auction, order))
     }
@@ -170,6 +172,7 @@ impl AuctionContract {
         }
 
         let mut tree = Tree::new(e, auction_id, order.side);
+        order.tick_offset = revealed_at_tick(&tree, order.side, rate_tick)?;
         match order.side {
             Side::Offer => add_offer(&mut tree, rate_tick, order.amount)?,
             Side::Bid => add_bid(&mut tree, rate_tick, order.amount)?,
@@ -322,14 +325,7 @@ impl AuctionContract {
         if rate_tick > MAX_TICK {
             return Err(Error::RateAboveCap);
         }
-        let index = match side {
-            Side::Offer => rate_tick + 1,
-            Side::Bid => rate_tick + 2,
-        };
-        let tree = Tree::new(e, auction_id, side);
-        let upto = prefix_sum(&tree, index).map_err(ClearingError::from)?;
-        let below = prefix_sum(&tree, index - 1).map_err(ClearingError::from)?;
-        Ok(upto - below)
+        revealed_at_tick(&Tree::new(e, auction_id, side), side, rate_tick)
     }
 
     /// Returns an order.
@@ -397,6 +393,16 @@ fn validate(e: &Env, config: &AuctionConfig) -> Result<(), Error> {
     Ok(())
 }
 
+fn revealed_at_tick(tree: &Tree, side: Side, rate_tick: u32) -> Result<i128, Error> {
+    let index = match side {
+        Side::Offer => rate_tick + 1,
+        Side::Bid => rate_tick + 2,
+    };
+    let upto = prefix_sum(tree, index).map_err(ClearingError::from)?;
+    let below = prefix_sum(tree, index - 1).map_err(ClearingError::from)?;
+    Ok(upto - below)
+}
+
 pub(crate) fn phase_of(auction: &Auction, now: u64) -> Phase {
     match auction.status {
         AuctionStatus::Cleared => Phase::Cleared,
@@ -440,8 +446,8 @@ pub(crate) fn filled_amount(result: &ClearingResult, order: &Order) -> Result<i1
         },
     };
     Ok(match order.side {
-        Side::Offer => offer_fill(&clearing, order.rate_tick, order.amount)?,
-        Side::Bid => bid_fill(&clearing, order.rate_tick, order.amount)?,
+        Side::Offer => offer_fill(&clearing, order.rate_tick, order.tick_offset, order.amount)?,
+        Side::Bid => bid_fill(&clearing, order.rate_tick, order.tick_offset, order.amount)?,
     })
 }
 

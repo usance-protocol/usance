@@ -116,26 +116,45 @@ pub fn clear<S: NodeStore>(
     }))
 }
 
-pub fn offer_fill(clearing: &Clearing, tick: u32, amount: i128) -> Result<i128, ClearingError> {
+// `offset` is the amount revealed at the order's tick before it. Fills at the
+// marginal tick telescope, so each side adds up to the matched volume exactly.
+pub fn offer_fill(
+    clearing: &Clearing,
+    tick: u32,
+    offset: i128,
+    amount: i128,
+) -> Result<i128, ClearingError> {
     let marginal = &clearing.offers;
     if tick < marginal.tick {
         Ok(amount)
     } else if tick == marginal.tick {
-        Ok(pro_rata(amount, marginal.fill, marginal.total)?)
+        marginal_fill(marginal, offset, amount)
     } else {
         Ok(0)
     }
 }
 
-pub fn bid_fill(clearing: &Clearing, tick: u32, amount: i128) -> Result<i128, ClearingError> {
+pub fn bid_fill(
+    clearing: &Clearing,
+    tick: u32,
+    offset: i128,
+    amount: i128,
+) -> Result<i128, ClearingError> {
     let marginal = &clearing.bids;
     if tick > marginal.tick {
         Ok(amount)
     } else if tick == marginal.tick {
-        Ok(pro_rata(amount, marginal.fill, marginal.total)?)
+        marginal_fill(marginal, offset, amount)
     } else {
         Ok(0)
     }
+}
+
+fn marginal_fill(marginal: &Marginal, offset: i128, amount: i128) -> Result<i128, ClearingError> {
+    let end = offset.checked_add(amount).ok_or(MathError::Overflow)?;
+    let upto = pro_rata(end, marginal.fill, marginal.total)?;
+    let before = pro_rata(offset, marginal.fill, marginal.total)?;
+    Ok(upto - before)
 }
 
 #[cfg(test)]
@@ -181,8 +200,8 @@ mod tests {
     fn the_rate_is_the_midpoint_and_each_side_is_cut_at_its_own_marginal_tick() {
         let level = cleared(&[(400, 100)], &[(400, 100)]);
         assert_eq!((level.rate_tick, level.matched), (400, 100));
-        assert_eq!(offer_fill(&level, 400, 100), Ok(100));
-        assert_eq!(bid_fill(&level, 400, 100), Ok(100));
+        assert_eq!(offer_fill(&level, 400, 0, 100), Ok(100));
+        assert_eq!(bid_fill(&level, 400, 0, 100), Ok(100));
 
         let long_offers = cleared(&[(100, 60), (200, 100), (200, 300)], &[(300, 160)]);
         assert_eq!(long_offers.matched, 160);
@@ -195,10 +214,10 @@ mod tests {
             }
         );
         assert_eq!(long_offers.rate_tick, 250);
-        assert_eq!(offer_fill(&long_offers, 100, 60), Ok(60));
-        assert_eq!(offer_fill(&long_offers, 200, 100), Ok(25));
-        assert_eq!(offer_fill(&long_offers, 200, 300), Ok(75));
-        assert_eq!(bid_fill(&long_offers, 300, 160), Ok(160));
+        assert_eq!(offer_fill(&long_offers, 100, 0, 60), Ok(60));
+        assert_eq!(offer_fill(&long_offers, 200, 0, 100), Ok(25));
+        assert_eq!(offer_fill(&long_offers, 200, 100, 300), Ok(75));
+        assert_eq!(bid_fill(&long_offers, 300, 0, 160), Ok(160));
 
         let long_bids = cleared(&[(100, 90)], &[(400, 30), (300, 90), (300, 30)]);
         assert_eq!(
@@ -210,14 +229,18 @@ mod tests {
             }
         );
         assert_eq!(long_bids.rate_tick, 200);
-        assert_eq!(bid_fill(&long_bids, 400, 30), Ok(30));
-        assert_eq!(bid_fill(&long_bids, 300, 90), Ok(45));
-        assert_eq!(bid_fill(&long_bids, 300, 30), Ok(15));
+        assert_eq!(bid_fill(&long_bids, 400, 0, 30), Ok(30));
+        assert_eq!(bid_fill(&long_bids, 300, 0, 90), Ok(45));
+        assert_eq!(bid_fill(&long_bids, 300, 90, 30), Ok(15));
 
         let gap = cleared(&[(100, 100), (150, 100)], &[(500, 100)]);
         assert_eq!(gap.rate_tick, 300);
-        assert_eq!(offer_fill(&gap, 100, 100), Ok(100));
-        assert_eq!(offer_fill(&gap, 150, 100), Ok(0));
+        assert_eq!(offer_fill(&gap, 100, 0, 100), Ok(100));
+        assert_eq!(offer_fill(&gap, 150, 0, 100), Ok(0));
+
+        let thirds = cleared(&[(100, 1), (100, 1), (100, 1)], &[(100, 2)]);
+        let fills = [0, 1, 2].map(|offset| offer_fill(&thirds, 100, offset, 1));
+        assert_eq!(fills, [Ok(0), Ok(1), Ok(1)]);
     }
 
     #[test]

@@ -90,4 +90,5 @@ pub struct Order {
     pub commitment: BytesN<32>,
     pub status: OrderStatus,
     pub rate_tick: u32,
+    pub tick_offset: i128,
 }

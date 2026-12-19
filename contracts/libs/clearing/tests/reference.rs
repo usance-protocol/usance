@@ -43,6 +43,20 @@ fn demand(bids: &Orders, rate: u32) -> i128 {
         .sum()
 }
 
+// Fills in reveal order, giving each order the amount revealed at its tick before it.
+fn fills(orders: &Orders, fill: impl Fn(u32, i128, i128) -> i128) -> Vec<i128> {
+    let mut revealed = std::collections::HashMap::new();
+    orders
+        .iter()
+        .map(|(tick, amount)| {
+            let offset = revealed.entry(*tick).or_insert(0_i128);
+            let filled = fill(*tick, *offset, *amount);
+            *offset += amount;
+            filled
+        })
+        .collect()
+}
+
 // Tries every tick. Returns the best volume and the first and last tick that reach it.
 fn brute_force(offers: &Orders, bids: &Orders) -> (i128, u32, u32) {
     let mut best = 0;
@@ -82,30 +96,44 @@ proptest! {
     }
 
     #[test]
-    fn both_sides_fill_the_matched_volume_less_rounding_dust(offers in orders(), bids in orders()) {
+    fn both_sides_fill_exactly_the_matched_volume(offers in orders(), bids in orders()) {
         if let Outcome::Cleared(clearing) = run(&offers, &bids, 0) {
-            let lent: i128 = offers.iter().map(|(t, a)| offer_fill(&clearing, *t, *a).unwrap()).sum();
-            let borrowed: i128 = bids.iter().map(|(t, a)| bid_fill(&clearing, *t, *a).unwrap()).sum();
-            let marginal_offers = offers.iter().filter(|(t, _)| *t == clearing.offers.tick).count() as i128;
-            let marginal_bids = bids.iter().filter(|(t, _)| *t == clearing.bids.tick).count() as i128;
-            prop_assert!(lent <= clearing.matched);
-            prop_assert!(borrowed <= clearing.matched);
-            prop_assert!(clearing.matched - lent < marginal_offers);
-            prop_assert!(clearing.matched - borrowed < marginal_bids);
+            let lent: i128 = fills(&offers, |t, o, a| offer_fill(&clearing, t, o, a).unwrap()).iter().sum();
+            let borrowed: i128 = fills(&bids, |t, o, a| bid_fill(&clearing, t, o, a).unwrap()).iter().sum();
+            prop_assert_eq!(lent, clearing.matched);
+            prop_assert_eq!(borrowed, clearing.matched);
+        }
+    }
+
+    #[test]
+    fn a_marginal_fill_is_within_one_unit_of_the_exact_share(offers in orders(), bids in orders()) {
+        if let Outcome::Cleared(clearing) = run(&offers, &bids, 0) {
+            let sides = [
+                (&offers, &clearing.offers, fills(&offers, |t, o, a| offer_fill(&clearing, t, o, a).unwrap())),
+                (&bids, &clearing.bids, fills(&bids, |t, o, a| bid_fill(&clearing, t, o, a).unwrap())),
+            ];
+            for (orders, marginal, filled) in sides {
+                for ((tick, amount), fill) in orders.iter().zip(filled) {
+                    if *tick == marginal.tick {
+                        let exact = amount * marginal.fill / marginal.total;
+                        prop_assert!(fill >= exact && fill <= exact + 1);
+                    }
+                }
+            }
         }
     }
 
     #[test]
     fn no_order_fills_at_a_rate_worse_than_its_limit(offers in orders(), bids in orders()) {
         if let Outcome::Cleared(clearing) = run(&offers, &bids, 0) {
-            for (tick, amount) in &offers {
-                let fill = offer_fill(&clearing, *tick, *amount).unwrap();
-                prop_assert!(fill <= *amount);
+            let lent = fills(&offers, |t, o, a| offer_fill(&clearing, t, o, a).unwrap());
+            for ((tick, amount), fill) in offers.iter().zip(lent) {
+                prop_assert!(fill >= 0 && fill <= *amount);
                 prop_assert!(fill == 0 || *tick <= clearing.rate_tick);
             }
-            for (tick, amount) in &bids {
-                let fill = bid_fill(&clearing, *tick, *amount).unwrap();
-                prop_assert!(fill <= *amount);
+            let borrowed = fills(&bids, |t, o, a| bid_fill(&clearing, t, o, a).unwrap());
+            for ((tick, amount), fill) in bids.iter().zip(borrowed) {
+                prop_assert!(fill >= 0 && fill <= *amount);
                 prop_assert!(fill == 0 || *tick >= clearing.rate_tick);
             }
         }

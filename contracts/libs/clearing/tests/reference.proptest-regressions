@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 90b9003a5a12b8481a5ce518cdff9497c0f3caebf4e3d11e289bc7fe4498074f # shrinks to offers = [(0, 1)], bids = [(8190, 1), (8190, 1)]
