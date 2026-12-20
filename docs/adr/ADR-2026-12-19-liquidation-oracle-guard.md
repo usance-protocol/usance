@@ -2,7 +2,7 @@
 
 - Status: Proposed
 - Date: 2026-12-19
-- Decided by:
+- Decided by: Signor1
 
 ## In plain words
 
@@ -53,7 +53,7 @@ What the errors do, with code that already exists: a new bid is refused; a bid b
 Differences from the PRD:
 
 - The drop breaker lifts by itself once the fall is older than the window. The PRD has it stay until someone reviews it. The guardian's pause covers the case that needs a human; an automatic latch would need a keeper to set it and a human to clear it.
-- A second, independent feed is not built. Only one EUR feed exists on Testnet, so it could not be tested against real data.
+- A second, independent feed is not built in this change; it gets its own record. This line first said that only one EUR feed exists on Testnet. That had not been checked and was wrong: on 20 Dec 2026 Chainlink and Reflector both price EURC there.
 - A capped price is returned, not raised as an error, as in Aave.
 
 ## Decision 2: liquidation
@@ -90,6 +90,22 @@ Differences from the PRD and from Maker:
 - Maker has a global cap across collaterals as well. Ours is per series only.
 - Maker keeps a list of active sales on chain. Ours are found from events, because the list is unbounded.
 - Maker rounds its power function half up. Ours rounds down, so the buyer's price is never above the curve.
+
+## Found while building (20 Dec 2026)
+
+Two flaws in the settlement code already on `main`, each reproduced by a failing test before it was fixed:
+
+1. **Early redemption.** `redeem` compared collected repayments with the claims minted so far. If a lender's matched order was not settled yet, its claim did not exist, so another holder could be paid at par and leave the late lender with the loss. With shortfalls it would be worse: an unsettled borrower has no debt on the ledger, so the loss ratio could be fixed too low. The locker now receives the matched principal when the series opens and counts the principal settled on each side. Nothing is redeemed until both sides equal it, which is exact because fills add up to the matched amount. Anyone can settle the missing orders.
+2. **Blocked settlement.** `settle` paid the owner directly. An owner who cannot receive the token, for example after removing their trustline, made it fail every time. Their order would stay unsettled, and after the fix above that would block the whole series. Payments to owners, borrowers and starters are now held for them when the transfer fails, and collected with `withdraw_held`. A caller cannot force this: Soroban aborts the whole call when a footprint or budget is too small.
+
+Changes to the decision above that follow from building it:
+
+- The sale cap does not apply when no other sale is open. Otherwise a single loan larger than the cap could never be sold.
+- An auction is refused when `buf x cusp` is one or more, because such a sale would restart before its price ever fell below the guarded price.
+- `set_feed` runs every check against the live feed and refuses a feed that fails one. This matters for the drop window: Reflector tracks only the last 256 updates (`oracle/src/prices.rs`), so a 300-second feed answers for about 21 hours, although `history_retention_period` says 24.
+- If the feed has no record exactly one window ago, the guard gives no price until it does.
+
+Guard run against the live feed: contract `CDHPY6I47WVGVZWKJOODRHIX545UQJQMBUJ2MFMKS7HUOULGVKKHKQXA` on Testnet, a throwaway deployment, 20 Dec 2026. It returned 107040000000000 with 14 decimals, equal to the feed, and refused a configuration with 7 decimals and one with a 23-hour window.
 
 ## Tests planned
 
