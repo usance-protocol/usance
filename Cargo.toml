@@ -5,6 +5,7 @@ members = [
   "contracts/claim_token",
   "contracts/locker",
   "contracts/oracle_guard",
+  "contracts/rate_feed",
   "contracts/interfaces",
   "contracts/libs/math",
   "contracts/libs/fenwick",
@@ -22,6 +23,7 @@ usance-clearing = { path = "contracts/libs/clearing" }
 usance-interfaces = { path = "contracts/interfaces" }
 usance-locker = { path = "contracts/locker" }
 usance-math = { path = "contracts/libs/math" }
+usance-rate-feed = { path = "contracts/rate_feed" }
 usance-fenwick = { path = "contracts/libs/fenwick" }
 
 [profile.release]
