@@ -13,13 +13,21 @@ pub struct SeriesParams {
     pub window_end: u64,
     pub initial_margin_bps: u32,
     pub maintenance_margin_bps: u32,
+    pub principal: i128,
 }
 
 #[contractclient(name = "LockerClient")]
 pub trait Locker {
     fn open_series(env: Env, series_id: u32, params: SeriesParams) -> Address;
 
-    fn open_obligation(env: Env, series_id: u32, borrower: Address, debt: i128, collateral: i128);
+    fn open_obligation(
+        env: Env,
+        series_id: u32,
+        borrower: Address,
+        principal: i128,
+        debt: i128,
+        collateral: i128,
+    );
 
-    fn mint_claim(env: Env, series_id: u32, to: Address, face: i128);
+    fn mint_claim(env: Env, series_id: u32, to: Address, principal: i128, face: i128);
 }

@@ -245,7 +245,7 @@ impl AuctionContract {
                     bid_total: clearing.bids.total,
                 };
                 storage::set_result(e, auction_id, &result);
-                open_series(e, auction_id, &auction)?;
+                open_series(e, auction_id, &auction, result.matched)?;
                 AuctionCleared {
                     auction_id,
                     rate_tick: clearing.rate_tick,
@@ -277,7 +277,7 @@ impl AuctionContract {
             Side::Offer => {
                 let face = claim_face(fill, result.rate_tick, config.term_days)?;
                 if face > 0 {
-                    locker.mint_claim(&auction_id, &order.owner, &face);
+                    locker.mint_claim(&auction_id, &order.owner, &fill, &face);
                 }
                 let returned = order.amount - fill + order.bond;
                 pay_or_hold(e, &config.purchase_token, &order.owner, returned);
@@ -303,7 +303,7 @@ impl AuctionContract {
                     &locker.address,
                     &order.collateral,
                 );
-                locker.open_obligation(&auction_id, &order.owner, &debt, &order.collateral);
+                locker.open_obligation(&auction_id, &order.owner, &fill, &debt, &order.collateral);
                 pay_or_hold(e, token, &order.owner, fill - fee + order.bond);
                 (debt, fee)
             }
@@ -528,7 +528,7 @@ fn window_end(config: &AuctionConfig) -> Option<u64> {
     maturity(config)?.checked_add(config.repurchase_window)
 }
 
-fn open_series(e: &Env, auction_id: u32, auction: &Auction) -> Result<(), Error> {
+fn open_series(e: &Env, auction_id: u32, auction: &Auction, principal: i128) -> Result<(), Error> {
     let config = &auction.config;
     let params = SeriesParams {
         purchase_token: config.purchase_token.clone(),
@@ -540,6 +540,7 @@ fn open_series(e: &Env, auction_id: u32, auction: &Auction) -> Result<(), Error>
         window_end: window_end(config).ok_or(Error::Arithmetic)?,
         initial_margin_bps: config.initial_margin_bps,
         maintenance_margin_bps: config.maintenance_margin_bps,
+        principal,
     };
     let locker = storage::get_locker(e).ok_or(Error::LockerNotSet)?;
     LockerClient::new(e, &locker).open_series(&auction_id, &params);

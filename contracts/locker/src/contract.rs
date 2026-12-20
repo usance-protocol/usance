@@ -157,7 +157,9 @@ impl LockerContract {
         if amount <= 0 || amount > series.claims {
             return Err(Error::InvalidAmount);
         }
-        if series.collected < series.claims {
+        let principal = series.params.principal;
+        let settled = series.lent == principal && series.borrowed == principal;
+        if !settled || series.collected < series.claims {
             return Err(Error::SeriesNotResolved);
         }
         series.claims -= amount;
@@ -228,6 +230,8 @@ impl Locker for LockerContract {
         let series = Series {
             params: params.clone(),
             claim_token: claim_token.clone(),
+            lent: 0,
+            borrowed: 0,
             debt: 0,
             collected: 0,
             claims: 0,
@@ -243,11 +247,18 @@ impl Locker for LockerContract {
         claim_token
     }
 
-    fn open_obligation(e: Env, series_id: u32, borrower: Address, debt: i128, collateral: i128) {
+    fn open_obligation(
+        e: Env,
+        series_id: u32,
+        borrower: Address,
+        principal: i128,
+        debt: i128,
+        collateral: i128,
+    ) {
         storage::auction(&e).require_auth();
         let result = (|| {
             let mut series = Self::series(&e, series_id)?;
-            if debt <= 0 || collateral < 0 {
+            if principal <= 0 || debt <= 0 || collateral < 0 {
                 return Err(Error::InvalidAmount);
             }
             let mut obligation =
@@ -261,6 +272,10 @@ impl Locker for LockerContract {
                 .checked_add(collateral)
                 .ok_or(Error::Arithmetic)?;
             series.debt = series.debt.checked_add(debt).ok_or(Error::Arithmetic)?;
+            series.borrowed = series
+                .borrowed
+                .checked_add(principal)
+                .ok_or(Error::Arithmetic)?;
             storage::set_obligation(&e, series_id, &borrower, &obligation);
             storage::set_series(&e, series_id, &series);
             Ok(())
@@ -277,14 +292,18 @@ impl Locker for LockerContract {
         .publish(&e);
     }
 
-    fn mint_claim(e: Env, series_id: u32, to: Address, face: i128) {
+    fn mint_claim(e: Env, series_id: u32, to: Address, principal: i128, face: i128) {
         storage::auction(&e).require_auth();
         let result = (|| {
             let mut series = Self::series(&e, series_id)?;
-            if face <= 0 {
+            if principal <= 0 || face <= 0 {
                 return Err(Error::InvalidAmount);
             }
             series.claims = series.claims.checked_add(face).ok_or(Error::Arithmetic)?;
+            series.lent = series
+                .lent
+                .checked_add(principal)
+                .ok_or(Error::Arithmetic)?;
             storage::set_series(&e, series_id, &series);
             Ok(series.claim_token)
         })();

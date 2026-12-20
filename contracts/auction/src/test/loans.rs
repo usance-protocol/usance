@@ -93,13 +93,16 @@ fn only_the_auction_can_open_series_debts_and_claims() {
         assert!(locker.try_open_series(&7, &series.params).is_err());
         sign(
             "open_obligation",
-            (loan.id, stranger.clone(), 1_i128, 0_i128).into_val(env),
+            (loan.id, stranger.clone(), 1_i128, 1_i128, 0_i128).into_val(env),
         );
         assert!(locker
-            .try_open_obligation(&loan.id, &stranger, &1, &0)
+            .try_open_obligation(&loan.id, &stranger, &1, &1, &0)
             .is_err());
-        sign("mint_claim", (loan.id, stranger.clone(), K).into_val(env));
-        assert!(locker.try_mint_claim(&loan.id, &stranger, &K).is_err());
+        sign(
+            "mint_claim",
+            (loan.id, stranger.clone(), K, K).into_val(env),
+        );
+        assert!(locker.try_mint_claim(&loan.id, &stranger, &1, &K).is_err());
         if let Some(signer) = signer {
             fixture.sign_only_at(
                 &claim.address,
@@ -120,13 +123,13 @@ fn only_the_auction_can_open_series_debts_and_claims() {
         .try_open_series(&loan.id, &series.params)
         == exists));
     assert!(as_auction(&|| locker
-        .try_open_obligation(&loan.id, &stranger, &0, &0)
+        .try_open_obligation(&loan.id, &stranger, &1, &0, &0)
         .is_err()));
     assert!(as_auction(&|| locker
-        .try_open_obligation(&9, &stranger, &1, &0)
+        .try_open_obligation(&9, &stranger, &1, &1, &0)
         .is_err()));
     assert!(as_auction(&|| locker
-        .try_mint_claim(&loan.id, &stranger, &0)
+        .try_mint_claim(&loan.id, &stranger, &1, &0)
         .is_err()));
 
     assert_eq!(locker.series(&loan.id), series);
@@ -282,6 +285,39 @@ fn a_holder_cannot_redeem_early_twice_or_from_an_unpaid_series() {
         assert_eq!((series.debt, series.claims, series.collected), (0, 0, 1));
         assert_eq!(fixture.usdc_of(&locker.address), 1);
         assert_eq!(fixture.eurc_of(borrower), COLLATERAL);
+    }
+}
+
+#[test]
+fn an_early_redeemer_cannot_be_paid_before_every_matched_order_is_settled() {
+    const LATE_OFFER: usize = 1;
+    const UNPAID_BID: usize = 3;
+    for missing in [LATE_OFFER, UNPAID_BID] {
+        let fixture = Fixture::new();
+        let id = fixture.in_commit_phase();
+        let (early, first_offer) = fixture.offer(id, K, 400);
+        let (_, late_offer) = fixture.offer(id, K, 400);
+        let (payer, paid_bid) = fixture.bid(id, K, 400);
+        let (_, unpaid_bid) = fixture.bid(id, K, 400);
+        let orders = [first_offer, late_offer, paid_bid, unpaid_bid];
+        fixture.in_reveal_phase();
+        for order in orders {
+            fixture.reveal(id, order, 400);
+        }
+        fixture.after_reveal();
+        fixture.client.clear(&id);
+        for (n, order) in orders.iter().enumerate() {
+            if n != missing {
+                fixture.client.settle(&id, order);
+            }
+        }
+        fixture.locker.repay(&id, &payer, &payer, &LOAN_DEBT);
+        fixture.set_time(WINDOW_END);
+
+        let redeem = || fixture.locker.try_redeem(&id, &early, &LOAN_FACE);
+        assert_eq!(redeem(), Err(Ok(LockerError::SeriesNotResolved)));
+        fixture.client.settle(&id, &orders[missing]);
+        assert_eq!(redeem(), Err(Ok(LockerError::SeriesNotResolved)));
     }
 }
 
