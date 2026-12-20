@@ -2380,6 +2380,7 @@ dependencies = [
 name = "usance-oracle-guard"
 version = "0.0.0"
 dependencies = [
+ "proptest",
  "soroban-sdk",
  "stellar-access",
  "stellar-macros",

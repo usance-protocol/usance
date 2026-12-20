@@ -21,7 +21,5 @@ pub trait PriceFeed {
 
     fn decimals(env: Env) -> u32;
 
-    fn price(env: Env, asset: Asset, timestamp: u64) -> Option<PriceData>;
-
     fn lastprice(env: Env, asset: Asset) -> Option<PriceData>;
 }

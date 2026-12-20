@@ -5,6 +5,7 @@ use soroban_sdk::contracterror;
 #[repr(u32)]
 pub enum Error {
     InvalidConfig = 10,
-    FeedUnusable = 11,
-    PriceAboveCap = 12,
+    SourceUnusable = 11,
+    SourcesDisagree = 12,
+    PriceAboveCap = 13,
 }

@@ -3,6 +3,7 @@
 mod contract;
 mod errors;
 mod events;
+mod median;
 mod storage;
 mod types;
 
@@ -14,4 +15,4 @@ mod test;
 
 pub use contract::{OracleGuard, OracleGuardClient};
 pub use errors::Error;
-pub use types::{Feed, FeedConfig};
+pub use types::{Feed, PriceConfig, PriceRecord, Source};
