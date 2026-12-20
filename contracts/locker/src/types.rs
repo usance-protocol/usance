@@ -20,6 +20,7 @@ pub struct Series {
     pub recovered_claims: i128,
 }
 
+// `collateral`, a sale's `lot` and held collateral are recorded units; see `Backing`.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Obligation {

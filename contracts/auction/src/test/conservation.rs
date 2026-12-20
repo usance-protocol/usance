@@ -31,6 +31,23 @@ fn feed() -> impl Strategy<Value = Feed> {
     prop_oneof![4 => Just(Feed::Steady), 1 => Just(Feed::Falls), 1 => Just(Feed::Fails)]
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Stage {
+    Bidding,
+    Lending,
+    Selling,
+}
+
+fn clawback() -> impl Strategy<Value = Option<(Stage, i128)>> {
+    let stage = prop_oneof![
+        Just(Stage::Bidding),
+        Just(Stage::Lending),
+        Just(Stage::Selling)
+    ];
+    let percent = prop_oneof![1..100_i128, Just(100)];
+    prop::option::of((stage, percent))
+}
+
 fn orders() -> impl Strategy<Value = Vec<(bool, i128, u32, Action)>> {
     let amount = prop_oneof![100..3_000_i128, Just(1_000_i128)];
     prop::collection::vec((any::<bool>(), amount, 0..4_u32, action()), 1..14)
@@ -47,8 +64,19 @@ proptest! {
         settle_backwards in any::<bool>(),
         repaid_percent in prop_oneof![Just(0_i128), Just(37), Just(100)],
         price_percent in 20_i128..120,
+        clawback in clawback(),
+        frozen in 0..14_usize,
     ) {
         let fixture = Fixture::new();
+        let collateral = fixture.eurc.clone();
+        let claw_at = |stage: Stage| {
+            if let Some((_, percent)) = clawback.filter(|(at, _)| *at == stage) {
+                let amount = fixture.eurc_of(&fixture.locker.address) * percent / 100;
+                if amount > 0 {
+                    fixture.claw_back(&fixture.locker.address, amount);
+                }
+            }
+        };
         let id = fixture.in_commit_phase();
         let mut placed = Vec::new();
         for (is_offer, units, step, action) in orders {
@@ -68,6 +96,19 @@ proptest! {
         }
         placed.retain(|(_, _, _, action)| !matches!(action, Action::Cancel));
 
+        if let Some((owner, ..)) = placed.get(frozen) {
+            fixture.freeze(&collateral, owner, true);
+        }
+        let owners: Vec<Address> = placed.iter().map(|(owner, ..)| owner.clone()).collect();
+        // Every recorded unit belongs to an open position or to one named owner.
+        let accounted = |open: i128| {
+            let backing = fixture.locker.backing(&collateral);
+            let held: i128 = owners.iter().map(|o| fixture.locker.held(&collateral, o)).sum();
+            let backed = if clawback.is_none() { backing.balance == backing.recorded } else { true };
+            backed && backing.recorded == open + held
+        };
+
+        claw_at(Stage::Bidding);
         fixture.in_reveal_phase();
         match feed {
             Feed::Steady => {}
@@ -117,7 +158,7 @@ proptest! {
         prop_assert!(reserve >= forfeited);
         if status != AuctionStatus::Cleared {
             prop_assert_eq!(reserve, 0);
-            prop_assert_eq!(fixture.eurc_of(&fixture.locker.address), 0);
+            prop_assert!(accounted(0));
             return Ok(());
         }
 
@@ -128,13 +169,14 @@ proptest! {
         let series = locker.series(&id);
         let claims: i128 = lenders.iter().map(|lender| fixture.claims_of(id, lender)).sum();
         let debts: Vec<i128> = borrowers.iter().map(|b| locker.obligation(&id, b).debt).collect();
-        let collateral: i128 = borrowers.iter().map(|b| locker.obligation(&id, b).collateral).sum();
+        let pledged: i128 = borrowers.iter().map(|b| locker.obligation(&id, b).collateral).sum();
         prop_assert_eq!(series.claims, claims);
         prop_assert_eq!(series.debt, debts.iter().sum::<i128>());
         prop_assert!(series.debt >= series.claims);
         prop_assert!(series.claims >= matched);
-        prop_assert_eq!(fixture.eurc_of(&locker.address), collateral);
+        prop_assert!(accounted(pledged));
         prop_assert_eq!(fixture.usdc_of(&locker.address), 0);
+        claw_at(Stage::Lending);
 
         for (borrower, debt) in borrowers.iter().zip(&debts) {
             let amount = debt * repaid_percent / 100;
@@ -149,25 +191,42 @@ proptest! {
         fixture.set_time(WINDOW_END);
         fixture.oracle.set_price(&(EUR_USD * price_percent / 100));
         let buyer = fixture.funded(1_000_000 * UNIT, 0);
+        let mut clawed = false;
         for (n, (borrower, debt)) in borrowers.iter().zip(&debts).enumerate() {
             if debt * repaid_percent / 100 == *debt {
                 continue;
             }
             let sale = locker.start_liquidation(&id, borrower, &buyer);
+            if !clawed {
+                claw_at(Stage::Selling);
+                clawed = true;
+            }
             fixture.set_time(WINDOW_END + 1_000 * (n as u64 + 1));
             let lot = locker.sale(&id, &sale).lot;
             let _ = locker.try_take(&id, &sale, &buyer, &(lot / 3), &i128::MAX);
             if locker.series(&id).open_sales > 0 {
                 let on_sale = locker.sale(&id, &sale).target;
                 prop_assert_eq!(locker.series(&id).on_sale, on_sale);
-                locker.take(&id, &sale, &buyer, &i128::MAX, &i128::MAX);
+                if locker.backed(&collateral, &locker.sale(&id, &sale).lot) == 0 {
+                    locker.write_off(&id, &sale);
+                } else {
+                    locker.take(&id, &sale, &buyer, &i128::MAX, &i128::MAX);
+                }
             }
         }
         let sold = locker.series(&id);
         let penalties = locker.reserve(&fixture.usdc);
         prop_assert_eq!((sold.debt, sold.on_sale, sold.open_sales), (0, 0, 0));
         prop_assert_eq!(fixture.usdc_of(&locker.address), sold.collected + penalties);
-        prop_assert_eq!(fixture.eurc_of(&locker.address), 0);
+        prop_assert!(accounted(0));
+        for owner in &owners {
+            fixture.freeze(&collateral, owner, false);
+            let _ = locker.try_withdraw_held(&collateral, owner, owner);
+        }
+        prop_assert!(accounted(0));
+        if clawback.is_none() {
+            prop_assert_eq!(locker.backing(&collateral).recorded, 0);
+        }
         prop_assert!(sold.collected <= series.debt);
 
         let par = sold.collected >= sold.claims;

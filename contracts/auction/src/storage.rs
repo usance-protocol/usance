@@ -18,6 +18,7 @@ enum DataKey {
     Reserve(Address),
     Locker,
     Held(Address, Address),
+    Role(Address),
 }
 
 pub fn extend_instance(env: &Env) {
@@ -32,6 +33,25 @@ pub fn get_locker(env: &Env) -> Option<Address> {
 
 pub fn set_locker(env: &Env, locker: &Address) {
     env.storage().instance().set(&DataKey::Locker, locker);
+}
+
+pub fn get_role(env: &Env, token: &Address) -> Option<Side> {
+    let key = DataKey::Role(token.clone());
+    let role = env.storage().persistent().get(&key);
+    if role.is_some() {
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+    }
+    role
+}
+
+pub fn set_role(env: &Env, token: &Address, role: Side) {
+    let key = DataKey::Role(token.clone());
+    env.storage().persistent().set(&key, &role);
+    env.storage()
+        .persistent()
+        .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
 }
 
 pub fn take_auction_id(env: &Env) -> u32 {

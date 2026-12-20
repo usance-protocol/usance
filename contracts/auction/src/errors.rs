@@ -28,4 +28,5 @@ pub enum Error {
     LockerAlreadySet = 22,
     InvalidLiquidation = 23,
     NothingOwed = 24,
+    TokenRoleTaken = 25,
 }

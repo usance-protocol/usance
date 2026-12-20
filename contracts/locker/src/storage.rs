@@ -17,6 +17,7 @@ enum DataKey {
     Sale(u32, u32),
     Held(Address, Address),
     Reserve(Address),
+    Recorded(Address),
 }
 
 fn get<T: TryFromVal<Env, Val>>(env: &Env, key: &DataKey) -> Option<T> {
@@ -117,6 +118,14 @@ pub fn get_held(env: &Env, token: &Address, owner: &Address) -> i128 {
 
 pub fn set_held(env: &Env, token: &Address, owner: &Address, amount: i128) {
     set(env, &DataKey::Held(token.clone(), owner.clone()), &amount);
+}
+
+pub fn get_recorded(env: &Env, token: &Address) -> i128 {
+    get(env, &DataKey::Recorded(token.clone())).unwrap_or(0)
+}
+
+pub fn set_recorded(env: &Env, token: &Address, amount: i128) {
+    set(env, &DataKey::Recorded(token.clone()), &amount);
 }
 
 pub fn get_reserve(env: &Env, token: &Address) -> i128 {
