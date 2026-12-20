@@ -122,12 +122,12 @@ Decision: a falling-price auction modelled on MakerDAO Liquidations 2.0, because
 
 Every price read passes through one guard contract.
 
-- Source: a SEP-40 feed. The interface is `lastprice(asset) -> Option<PriceData { price: i128, timestamp: u64 }>`, plus `price`, `prices`, `decimals`, `resolution`, `base`, `assets` [V: SEP-40].
-- Staleness: reject a price older than the feed's configured heartbeat.
-- Decimals: assert the feed's `decimals()` equals the stored value on every read. Lesson from Term's April 2025 incident, where a decimals mismatch after an oracle update caused wrongful liquidations [S].
+- Sources: two to five independent providers per token (Reflector, Chainlink, RedStone), combined by a median with a majority quorum and a limit on disagreement. See `docs/adr/ADR-2026-12-20-median-price.md`.
+- Quote: USDC is priced by its own sources, not assumed to be one dollar.
+- Staleness: leave out a source older than its own configured maximum age.
+- Decimals: where a provider reports its decimals, leave it out when they differ from the stored value, on every read. Lesson from Term's April 2025 incident, where a decimals mismatch after an oracle update caused wrongful liquidations [S].
 - Growth cap for yield-bearing tokens, taken from Aave's capped price adapter: `max_ratio = snapshot_ratio + max_growth_per_second × (now − snapshot_time)`; if the current ratio is above the cap, the cap is used. A snapshot must be older than a minimum delay [V: PriceCapAdapterBase.sol]. With this, a $1.06 to $107 move is clamped to the capped value.
-- Downward breaker: a fall larger than a set percentage inside one window pauses new auctions and margin liquidations for that collateral until the guardian or timelock reviews it. Repay, add collateral and redeem stay open.
-- Second source: where two independent feeds exist for an asset, a deviation above a threshold selects the more conservative price for new borrowing and pauses margin liquidations.
+- No downward breaker: the median absorbs one false crash, and in a real one it would stop liquidations when lenders need them. The guardian can still pause a token.
 
 ### 6.9 Reference term rate
 
@@ -162,7 +162,7 @@ Contracts (Rust, soroban-sdk 30)
 - FR-2 `auction`: `create_auction`, `commit_bid`, `commit_offer`, `cancel_commit` (commit phase only), `reveal`, `clear`, `settle`, `refund_unrevealed`, views for auction state, tick totals after reveal, and order status.
 - FR-3 `locker`: `repay`, `add_collateral`, `withdraw_collateral`, `elect_rollover`, `health`, `start_liquidation`, `take`, `redo`, `redeem`, views for obligations and series totals.
 - FR-4 `claim_token`: one SEP-41 token per series, minted only by settlement, burned on redemption. SEP-41 `transfer` takes a `MuxedAddress` as recipient [V].
-- FR-5 `oracle_guard`: `price(asset)` returning the guarded price or a typed error (stale, capped, deviated, paused).
+- FR-5 `oracle_guard`: `price(asset)` returning the guarded price or a typed error (unavailable, deviated, paused).
 - FR-6 `rate_feed`: `term_rate(tenor)`, `last_auction(tenor)`.
 - FR-7 Events for every state change, with enough data to rebuild all state off chain.
 - FR-8 Every amount is an integer in token base units. Decimals are read from the token and the feed, never hardcoded.
