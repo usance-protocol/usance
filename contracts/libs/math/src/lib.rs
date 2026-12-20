@@ -24,12 +24,48 @@ pub fn mul_div(x: i128, y: i128, denominator: i128, rounding: Rounding) -> Resul
     if denominator == 0 {
         return Err(MathError::DivisionByZero);
     }
-    let product = x.checked_mul(y).ok_or(MathError::Overflow)?;
-    let quotient = product / denominator;
-    if rounding == Rounding::Up && product % denominator != 0 {
+    let (quotient, remainder) = match x.checked_mul(y) {
+        Some(product) => (product / denominator, product % denominator),
+        None => wide_mul_div(x, y, denominator)?,
+    };
+    if rounding == Rounding::Up && remainder != 0 {
         return quotient.checked_add(1).ok_or(MathError::Overflow);
     }
     Ok(quotient)
+}
+
+// The same for a product above 128 bits. Inputs are not negative.
+fn wide_mul_div(x: i128, y: i128, denominator: i128) -> Result<(i128, i128), MathError> {
+    let divisor = denominator.unsigned_abs();
+    let (high, mut low) = wide_mul(x.unsigned_abs(), y.unsigned_abs());
+    if high >= divisor {
+        return Err(MathError::Overflow);
+    }
+    // Binary long division. `remainder` stays below 2^127, so the shift cannot overflow.
+    let (mut quotient, mut remainder) = (0_u128, high);
+    for _ in 0..u128::BITS {
+        remainder = (remainder << 1) | (low >> 127);
+        low <<= 1;
+        quotient <<= 1;
+        if remainder >= divisor {
+            remainder -= divisor;
+            quotient |= 1;
+        }
+    }
+    let signed = |value: u128| i128::try_from(value).map_err(|_| MathError::Overflow);
+    Ok((signed(quotient)?, signed(remainder)?))
+}
+
+// Schoolbook multiplication on 64-bit halves. Returns the high and low 128 bits.
+fn wide_mul(x: u128, y: u128) -> (u128, u128) {
+    let half = u128::from(u64::MAX);
+    let (x_high, x_low) = (x >> 64, x & half);
+    let (y_high, y_low) = (y >> 64, y & half);
+    let low = x_low * y_low;
+    let first = x_high * y_low + (low >> 64);
+    let second = x_low * y_high + (first & half);
+    let high = x_high * y_high + (first >> 64) + (second >> 64);
+    (high, (second << 64) | (low & half))
 }
 
 pub fn mul_div_floor(x: i128, y: i128, denominator: i128) -> Result<i128, MathError> {
@@ -257,11 +293,15 @@ mod tests {
             simple_interest(i128::MAX, 2, 1, Rounding::Down),
             Err(MathError::Overflow)
         );
+        let large = i128::MAX / 10_000;
         assert_eq!(
-            repurchase_price(i128::MAX / 10_000, 8_191, 360),
+            repurchase_price(large, 8_191, 360),
+            Ok(large + mul_div_ceil(large, 8_191, 10_000).unwrap())
+        );
+        assert_eq!(
+            repurchase_price(i128::MAX / 10_000 * 6_000, 8_191, 360),
             Err(MathError::Overflow)
         );
-        assert_eq!(bps_ceil(i128::MAX, 2), Err(MathError::Overflow));
         assert_eq!(
             collateral_value(i128::MAX, 2, 0, 0, 0),
             Err(MathError::Overflow)
@@ -309,6 +349,16 @@ mod tests {
             Ok(MAX_CLASSIC)
         );
         assert!(collateral_value(MAX_CLASSIC, 108_000_000_000_000, 14, 7, 7).is_ok());
+        let ten_million = 10_000_000 * 10_i128.pow(18);
+        let value = 10_000_000 * USDC;
+        assert_eq!(
+            collateral_value(ten_million, 108, 2, 18, 7),
+            Ok(value * 108 / 100)
+        );
+        assert_eq!(
+            collateral_value(ten_million, 108_000_000_000_000, 14, 18, 7),
+            Ok(value * 108 / 100)
+        );
         assert!(margin_requirement(MAX_CLASSIC, 8_190, 3_650, 20_000).is_ok());
     }
 
