@@ -10,5 +10,7 @@ doctest = false
 
 [dependencies]
 soroban-sdk = { workspace = true }
+stellar-access = { workspace = true }
+stellar-macros = { workspace = true }
 usance-interfaces = { workspace = true }
 usance-math = { workspace = true }

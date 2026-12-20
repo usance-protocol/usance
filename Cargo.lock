@@ -2363,6 +2363,8 @@ name = "usance-locker"
 version = "0.0.0"
 dependencies = [
  "soroban-sdk",
+ "stellar-access",
+ "stellar-macros",
  "usance-interfaces",
  "usance-math",
 ]

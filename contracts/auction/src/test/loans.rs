@@ -274,8 +274,8 @@ fn a_holder_cannot_redeem_early_twice_or_from_an_unpaid_series() {
         );
         assert!(redeem(lender, LOAN_FACE - sold + 1).is_err());
         assert!(redeem(&stranger, 1).is_err());
-        assert_eq!(redeem(&buyer, sold), Ok(Ok(())));
-        assert_eq!(redeem(lender, LOAN_FACE - sold), Ok(Ok(())));
+        assert_eq!(redeem(&buyer, sold), Ok(Ok(sold)));
+        assert_eq!(redeem(lender, LOAN_FACE - sold), Ok(Ok(LOAN_FACE - sold)));
         assert_eq!(redeem(lender, 1), Err(Ok(LockerError::InvalidAmount)));
         assert_eq!(redeem(&buyer, 1), Err(Ok(LockerError::InvalidAmount)));
 

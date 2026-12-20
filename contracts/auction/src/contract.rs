@@ -8,7 +8,7 @@ use usance_clearing::{
 };
 use usance_fenwick::{prefix_sum, total};
 use usance_interfaces::{
-    locker::{LockerClient, SeriesParams},
+    locker::{LiquidationParams, LockerClient, SeriesParams},
     oracle::read_price,
     token::try_pay,
 };
@@ -512,10 +512,34 @@ fn validate(e: &Env, config: &AuctionConfig) -> Result<(), Error> {
     if config.servicing_fee_bps > BPS {
         return Err(Error::InvalidFee);
     }
+    if !valid_liquidation(&config.liquidation) {
+        return Err(Error::InvalidLiquidation);
+    }
     if config.purchase_token == config.collateral_token {
         return Err(Error::SameToken);
     }
     Ok(())
+}
+
+// The last bound makes sure a sale can fall below the guarded price before it restarts.
+fn valid_liquidation(rules: &LiquidationParams) -> bool {
+    let (one, buf, cusp) = (
+        u64::from(BPS),
+        u64::from(rules.buf_bps),
+        u64::from(rules.cusp_bps),
+    );
+    rules.buf_bps >= BPS
+        && rules.cut_bps > 0
+        && rules.cut_bps < BPS
+        && rules.step > 0
+        && rules.tail >= rules.step
+        && rules.cusp_bps > 0
+        && rules.cusp_bps < BPS
+        && rules.penalty_bps <= BPS
+        && rules.starter_share_bps <= BPS
+        && rules.dust > 0
+        && rules.cap > 0
+        && buf * cusp < one * one
 }
 
 fn maturity(config: &AuctionConfig) -> Option<u64> {
@@ -541,6 +565,7 @@ fn open_series(e: &Env, auction_id: u32, auction: &Auction, principal: i128) -> 
         initial_margin_bps: config.initial_margin_bps,
         maintenance_margin_bps: config.maintenance_margin_bps,
         principal,
+        liquidation: config.liquidation.clone(),
     };
     let locker = storage::get_locker(e).ok_or(Error::LockerNotSet)?;
     LockerClient::new(e, &locker).open_series(&auction_id, &params);

@@ -4,6 +4,7 @@ use soroban_sdk::{
     token::{StellarAssetClient, TokenClient},
     Address, BytesN, Env, Val, Vec,
 };
+use usance_interfaces::locker::LiquidationParams;
 use usance_interfaces::oracle::{OracleError, Price, PriceOracle};
 use usance_locker::{LockerContract, LockerContractClient};
 
@@ -100,7 +101,10 @@ impl Fixture {
         let id = env.register(AuctionContract, (admin.clone(), guardian.clone()));
         let client = AuctionContractClient::new(&env, &id);
         let claim_wasm = env.deployer().upload_contract_wasm(claim_wasm::WASM);
-        let locker_id = env.register(LockerContract, (id.clone(), claim_wasm));
+        let locker_id = env.register(
+            LockerContract,
+            (admin.clone(), guardian.clone(), id.clone(), claim_wasm),
+        );
         let locker = LockerContractClient::new(&env, &locker_id);
         client.set_locker(&locker_id);
         Self {
@@ -132,6 +136,17 @@ impl Fixture {
             maintenance_margin_bps: 10_250,
             servicing_fee_bps: 30,
             repurchase_window: 24 * HOUR,
+            liquidation: LiquidationParams {
+                buf_bps: 12_000,
+                cut_bps: 9_900,
+                step: 60,
+                tail: 3_600,
+                cusp_bps: 6_000,
+                penalty_bps: 500,
+                starter_share_bps: 2_000,
+                dust: 50 * UNIT,
+                cap: 100_000 * UNIT,
+            },
         }
     }
 

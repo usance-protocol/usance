@@ -1,29 +1,48 @@
 use soroban_sdk::{
     contract, contractimpl, token::TokenClient, Address, BytesN, ContractExecutable, Env, String,
+    Symbol, Vec,
 };
+use stellar_access::access_control::{self as access_control, AccessControl};
+use stellar_macros::{only_admin, only_role};
 use usance_interfaces::{
     claim::ClaimTokenClient,
     locker::{Locker, SeriesParams},
-    oracle::read_price,
+    oracle::{read_price, Price},
+    token::try_pay,
 };
-use usance_math::{bps_ceil, collateral_value, MathError};
+use usance_math::{bps_ceil, collateral_value, mul_div_floor, pro_rata, MathError};
 
 use crate::{
     errors::Error,
     events::{
-        ClaimMinted, CollateralAdded, CollateralWithdrawn, ObligationOpened, Redeemed, Repaid,
-        SeriesOpened,
+        ClaimMinted, CollateralAdded, CollateralWithdrawn, HeldPaymentWithdrawn, ObligationOpened,
+        PaymentHeld, Redeemed, Repaid, ReserveWithdrawn, SaleBreakerSet, SaleClosed, SaleRestarted,
+        SaleStarted, SaleTaken, SeriesOpened,
     },
+    sale::{price_at, purchase},
     storage,
-    types::{Health, Obligation, Series},
+    types::{Health, Obligation, Purchase, Sale, SalePrice, Series},
 };
+
+const BPS: i128 = 10_000;
+const NO_STARTS: u32 = 1;
+const NO_RESTARTS: u32 = 2;
+const NO_PURCHASES: u32 = 3;
 
 #[contract]
 pub struct LockerContract;
 
 #[contractimpl]
 impl LockerContract {
-    pub fn __constructor(e: &Env, auction: Address, claim_wasm: BytesN<32>) {
+    pub fn __constructor(
+        e: &Env,
+        admin: Address,
+        guardian: Address,
+        auction: Address,
+        claim_wasm: BytesN<32>,
+    ) {
+        access_control::set_admin(e, &admin);
+        access_control::grant_role_no_auth(e, &guardian, &Symbol::new(e, "guardian"), &admin);
         storage::init(e, &auction, &claim_wasm);
     }
 
@@ -61,13 +80,12 @@ impl LockerContract {
         };
         let locker = e.current_contract_address();
         TokenClient::new(e, &series.params.purchase_token).transfer(&payer, &locker, &amount);
-        if collateral_returned > 0 {
-            TokenClient::new(e, &series.params.collateral_token).transfer(
-                &locker,
-                &borrower,
-                &collateral_returned,
-            );
-        }
+        pay_or_hold(
+            e,
+            &series.params.collateral_token,
+            &borrower,
+            collateral_returned,
+        );
         Repaid {
             series_id,
             borrower,
@@ -129,7 +147,8 @@ impl LockerContract {
         }
         obligation.collateral -= amount;
         let required = bps_ceil(obligation.debt, series.params.initial_margin_bps)?;
-        if value_of(e, &series.params, obligation.collateral)? < required {
+        let price = guarded_price(e, &series.params)?;
+        if value_at(&price, &series.params, obligation.collateral)? < required {
             return Err(Error::InsufficientCollateral);
         }
         storage::set_obligation(e, series_id, &borrower, &obligation);
@@ -147,8 +166,231 @@ impl LockerContract {
         Ok(())
     }
 
-    /// Burns claim tokens for USDC at par once the repurchase window has ended.
-    pub fn redeem(e: &Env, series_id: u32, holder: Address, amount: i128) -> Result<(), Error> {
+    /// Sells a borrower's collateral when margin fails or the window ends unpaid. Anyone may call.
+    pub fn start_liquidation(
+        e: &Env,
+        series_id: u32,
+        borrower: Address,
+        starter: Address,
+    ) -> Result<u32, Error> {
+        let mut series = Self::series(e, series_id)?;
+        let obligation = Self::obligation(e, series_id, borrower.clone())?;
+        if storage::breaker(e) >= NO_STARTS {
+            return Err(Error::SalesStopped);
+        }
+        let price = guarded_price(e, &series.params)?;
+        let rules = &series.params.liquidation;
+        let now = e.ledger().timestamp();
+        if now < series.params.window_end {
+            let required = bps_ceil(obligation.debt, series.params.maintenance_margin_bps)?;
+            if value_at(&price, &series.params, obligation.collateral)? >= required {
+                return Err(Error::Healthy);
+            }
+        }
+        let penalty = bps_ceil(obligation.debt, rules.penalty_bps)?;
+        let target = obligation
+            .debt
+            .checked_add(penalty)
+            .ok_or(Error::Arithmetic)?;
+        let on_sale = series
+            .on_sale
+            .checked_add(target)
+            .ok_or(Error::Arithmetic)?;
+        // A single loan above the cap must still be sellable.
+        if series.open_sales > 0 && on_sale > rules.cap {
+            return Err(Error::SaleCapReached);
+        }
+        let sale = Sale {
+            borrower: borrower.clone(),
+            starter: starter.clone(),
+            debt: obligation.debt,
+            target,
+            starter_share: mul_div_floor(penalty, i128::from(rules.starter_share_bps), BPS)?,
+            lot: obligation.collateral,
+            top: mul_div_floor(price.value, i128::from(rules.buf_bps), BPS)?,
+            price_decimals: price.decimals,
+            started: now,
+        };
+        let sale_id = series.next_sale_id;
+        series.next_sale_id += 1;
+        series.open_sales += 1;
+        series.on_sale = on_sale;
+        series.debt -= obligation.debt;
+        storage::set_series(e, series_id, &series);
+        storage::set_sale(e, series_id, sale_id, &sale);
+        storage::remove_obligation(e, series_id, &borrower);
+        SaleStarted {
+            series_id,
+            borrower,
+            sale_id,
+            starter,
+            debt: sale.debt,
+            target,
+            lot: sale.lot,
+            top: sale.top,
+        }
+        .publish(e);
+        Ok(sale_id)
+    }
+
+    /// Starts a sale's price again from a fresh guarded price once it has run out. Anyone may call.
+    pub fn restart_liquidation(e: &Env, series_id: u32, sale_id: u32) -> Result<(), Error> {
+        let series = Self::series(e, series_id)?;
+        let mut sale = Self::sale(e, series_id, sale_id)?;
+        if storage::breaker(e) >= NO_RESTARTS {
+            return Err(Error::SalesStopped);
+        }
+        let rules = &series.params.liquidation;
+        let now = e.ledger().timestamp();
+        if !price_at(&sale, rules, now)?.needs_restart {
+            return Err(Error::RestartNotNeeded);
+        }
+        let price = guarded_price(e, &series.params)?;
+        sale.top = mul_div_floor(price.value, i128::from(rules.buf_bps), BPS)?;
+        sale.price_decimals = price.decimals;
+        sale.started = now;
+        storage::set_sale(e, series_id, sale_id, &sale);
+        SaleRestarted {
+            series_id,
+            sale_id,
+            top: sale.top,
+        }
+        .publish(e);
+        Ok(())
+    }
+
+    /// Buys up to `max_amount` of a sale's collateral at its current price, if at most `max_price`.
+    pub fn take(
+        e: &Env,
+        series_id: u32,
+        sale_id: u32,
+        buyer: Address,
+        max_amount: i128,
+        max_price: i128,
+    ) -> Result<Purchase, Error> {
+        buyer.require_auth();
+        let mut series = Self::series(e, series_id)?;
+        let mut sale = Self::sale(e, series_id, sale_id)?;
+        if storage::breaker(e) >= NO_PURCHASES {
+            return Err(Error::SalesStopped);
+        }
+        let price = price_at(&sale, &series.params.liquidation, e.ledger().timestamp())?;
+        if price.needs_restart {
+            return Err(Error::RestartNeeded);
+        }
+        if price.value > max_price {
+            return Err(Error::PriceTooHigh);
+        }
+        let bought = purchase(&sale, &series.params, price.value, max_amount)?;
+
+        let to_lenders = bought.paid.min(sale.debt);
+        let to_starter = (bought.paid - to_lenders).min(sale.starter_share);
+        let to_reserve = bought.paid - to_lenders - to_starter;
+        sale.debt -= to_lenders;
+        sale.starter_share -= to_starter;
+        sale.target -= bought.paid;
+        sale.lot -= bought.collateral;
+        series.collected += to_lenders;
+        series.on_sale -= bought.paid;
+
+        let cash = series.params.purchase_token.clone();
+        let collateral = series.params.collateral_token.clone();
+        let closed = sale.target == 0 || sale.lot == 0;
+        if closed {
+            series.on_sale -= sale.target;
+            series.open_sales -= 1;
+            storage::remove_sale(e, series_id, sale_id);
+        } else {
+            storage::set_sale(e, series_id, sale_id, &sale);
+        }
+        storage::set_series(e, series_id, &series);
+        if to_reserve > 0 {
+            storage::set_reserve(e, &cash, storage::get_reserve(e, &cash) + to_reserve);
+        }
+
+        let locker = e.current_contract_address();
+        TokenClient::new(e, &cash).transfer(&buyer, &locker, &bought.paid);
+        TokenClient::new(e, &collateral).transfer(&locker, &buyer, &bought.collateral);
+        pay_or_hold(e, &cash, &sale.starter, to_starter);
+        SaleTaken {
+            series_id,
+            buyer,
+            sale_id,
+            collateral: bought.collateral,
+            paid: bought.paid,
+            target_left: sale.target,
+            lot_left: sale.lot,
+        }
+        .publish(e);
+        if closed {
+            pay_or_hold(e, &collateral, &sale.borrower, sale.lot);
+            SaleClosed {
+                series_id,
+                borrower: sale.borrower,
+                sale_id,
+                surplus: sale.lot,
+                shortfall: sale.debt,
+            }
+            .publish(e);
+        }
+        Ok(bought)
+    }
+
+    /// Stops sales: 0 nothing, 1 starts, 2 also restarts, 3 also purchases. Guardian only.
+    #[only_role(caller, "guardian")]
+    pub fn set_sale_breaker(e: &Env, level: u32, caller: Address) -> Result<(), Error> {
+        if level > NO_PURCHASES {
+            return Err(Error::InvalidLevel);
+        }
+        storage::set_breaker(e, level);
+        SaleBreakerSet { level }.publish(e);
+        Ok(())
+    }
+
+    /// Collects a payment the owner could not receive when it was made. Owner only.
+    pub fn withdraw_held(
+        e: &Env,
+        token: Address,
+        owner: Address,
+        to: Address,
+    ) -> Result<i128, Error> {
+        owner.require_auth();
+        let amount = storage::get_held(e, &token, &owner);
+        if amount == 0 {
+            return Err(Error::NothingOwed);
+        }
+        storage::set_held(e, &token, &owner, 0);
+        TokenClient::new(e, &token).transfer(&e.current_contract_address(), &to, &amount);
+        HeldPaymentWithdrawn {
+            token,
+            owner,
+            to,
+            amount,
+        }
+        .publish(e);
+        Ok(amount)
+    }
+
+    /// Sends liquidation penalties to a treasury address. Admin only.
+    #[only_admin]
+    pub fn withdraw_reserve(
+        e: &Env,
+        token: Address,
+        to: Address,
+        amount: i128,
+    ) -> Result<(), Error> {
+        let reserve = storage::get_reserve(e, &token);
+        if amount <= 0 || amount > reserve {
+            return Err(Error::InsufficientReserve);
+        }
+        storage::set_reserve(e, &token, reserve - amount);
+        TokenClient::new(e, &token).transfer(&e.current_contract_address(), &to, &amount);
+        ReserveWithdrawn { token, to, amount }.publish(e);
+        Ok(())
+    }
+
+    /// Burns claim tokens for USDC after the window: at par, or every holder's equal share of a shortfall.
+    pub fn redeem(e: &Env, series_id: u32, holder: Address, amount: i128) -> Result<i128, Error> {
         holder.require_auth();
         let mut series = Self::series(e, series_id)?;
         if e.ledger().timestamp() < series.params.window_end {
@@ -157,35 +399,35 @@ impl LockerContract {
         if amount <= 0 || amount > series.claims {
             return Err(Error::InvalidAmount);
         }
-        let principal = series.params.principal;
-        let settled = series.lent == principal && series.borrowed == principal;
-        if !settled || series.collected < series.claims {
-            return Err(Error::SeriesNotResolved);
-        }
+        let paid = redemption_value(&mut series, amount)?;
         series.claims -= amount;
-        series.collected -= amount;
+        series.collected -= paid;
         storage::set_series(e, series_id, &series);
         TokenClient::new(e, &series.claim_token).burn(&holder, &amount);
-        TokenClient::new(e, &series.params.purchase_token).transfer(
-            &e.current_contract_address(),
-            &holder,
-            &amount,
-        );
+        if paid > 0 {
+            TokenClient::new(e, &series.params.purchase_token).transfer(
+                &e.current_contract_address(),
+                &holder,
+                &paid,
+            );
+        }
         Redeemed {
             series_id,
             holder,
             amount,
+            paid,
         }
         .publish(e);
-        Ok(())
+        Ok(paid)
     }
 
     /// Returns a borrower's collateral value and the maintenance margin it must cover.
     pub fn health(e: &Env, series_id: u32, borrower: Address) -> Result<Health, Error> {
         let series = Self::series(e, series_id)?;
         let obligation = Self::obligation(e, series_id, borrower)?;
+        let price = guarded_price(e, &series.params)?;
         Ok(Health {
-            collateral_value: value_of(e, &series.params, obligation.collateral)?,
+            collateral_value: value_at(&price, &series.params, obligation.collateral)?,
             maintenance_required: bps_ceil(obligation.debt, series.params.maintenance_margin_bps)?,
         })
     }
@@ -198,6 +440,33 @@ impl LockerContract {
     /// Returns what a borrower owes and has locked in a series.
     pub fn obligation(e: &Env, series_id: u32, borrower: Address) -> Result<Obligation, Error> {
         storage::get_obligation(e, series_id, &borrower).ok_or(Error::ObligationNotFound)
+    }
+
+    /// Returns an open sale.
+    pub fn sale(e: &Env, series_id: u32, sale_id: u32) -> Result<Sale, Error> {
+        storage::get_sale(e, series_id, sale_id).ok_or(Error::SaleNotFound)
+    }
+
+    /// Returns a sale's price now and whether it must be restarted.
+    pub fn sale_price(e: &Env, series_id: u32, sale_id: u32) -> Result<SalePrice, Error> {
+        let series = Self::series(e, series_id)?;
+        let sale = Self::sale(e, series_id, sale_id)?;
+        price_at(&sale, &series.params.liquidation, e.ledger().timestamp())
+    }
+
+    /// Returns the sale breaker level.
+    pub fn sale_breaker(e: &Env) -> u32 {
+        storage::breaker(e)
+    }
+
+    /// Returns a payment waiting for an owner who could not receive it.
+    pub fn held(e: &Env, token: Address, owner: Address) -> i128 {
+        storage::get_held(e, &token, &owner)
+    }
+
+    /// Returns the liquidation penalties held for a token.
+    pub fn reserve(e: &Env, token: Address) -> i128 {
+        storage::get_reserve(e, &token)
     }
 
     /// Returns the only contract that can open series, debts and claims.
@@ -235,6 +504,11 @@ impl Locker for LockerContract {
             debt: 0,
             collected: 0,
             claims: 0,
+            on_sale: 0,
+            open_sales: 0,
+            next_sale_id: 0,
+            recovered_cash: 0,
+            recovered_claims: 0,
         };
         storage::set_series(&e, series_id, &series);
         storage::extend_instance(&e);
@@ -320,20 +594,26 @@ impl Locker for LockerContract {
     }
 }
 
+#[contractimpl(contracttrait)]
+impl AccessControl for LockerContract {}
+
 impl From<MathError> for Error {
     fn from(_: MathError) -> Self {
         Error::Arithmetic
     }
 }
 
-fn value_of(e: &Env, params: &SeriesParams, collateral: i128) -> Result<i128, Error> {
-    let price = read_price(
+fn guarded_price(e: &Env, params: &SeriesParams) -> Result<Price, Error> {
+    read_price(
         e,
         &params.oracle,
         &params.collateral_token,
         &params.purchase_token,
     )
-    .ok_or(Error::OracleFailed)?;
+    .ok_or(Error::OracleFailed)
+}
+
+fn value_at(price: &Price, params: &SeriesParams, collateral: i128) -> Result<i128, Error> {
     Ok(collateral_value(
         collateral,
         price.value,
@@ -341,6 +621,41 @@ fn value_of(e: &Env, params: &SeriesParams, collateral: i128) -> Result<i128, Er
         params.collateral_decimals,
         params.purchase_decimals,
     )?)
+}
+
+// Term's rule: par when enough was collected, else one ratio fixed once every debt is resolved.
+fn redemption_value(series: &mut Series, amount: i128) -> Result<i128, Error> {
+    let principal = series.params.principal;
+    if series.lent != principal || series.borrowed != principal {
+        return Err(Error::SeriesNotResolved);
+    }
+    if series.recovered_claims == 0 {
+        if series.collected >= series.claims {
+            return Ok(amount);
+        }
+        if series.debt > 0 || series.open_sales > 0 {
+            return Err(Error::SeriesNotResolved);
+        }
+        series.recovered_cash = series.collected;
+        series.recovered_claims = series.claims;
+    }
+    Ok(pro_rata(
+        amount,
+        series.recovered_cash,
+        series.recovered_claims,
+    )?)
+}
+
+fn pay_or_hold(e: &Env, token: &Address, to: &Address, amount: i128) {
+    if amount > 0 && !try_pay(e, token, to, amount) {
+        storage::set_held(e, token, to, storage::get_held(e, token, to) + amount);
+        PaymentHeld {
+            token: token.clone(),
+            owner: to.clone(),
+            amount,
+        }
+        .publish(e);
+    }
 }
 
 fn numbered(e: &Env, prefix: &[u8], number: u32) -> String {

@@ -1,4 +1,5 @@
 use soroban_sdk::{contracttype, Address, BytesN};
+use usance_interfaces::locker::LiquidationParams;
 
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -18,6 +19,7 @@ pub struct AuctionConfig {
     pub maintenance_margin_bps: u32,
     pub servicing_fee_bps: u32,
     pub repurchase_window: u64,
+    pub liquidation: LiquidationParams,
 }
 
 #[contracttype]

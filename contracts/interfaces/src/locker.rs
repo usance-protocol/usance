@@ -1,5 +1,21 @@
 use soroban_sdk::{contractclient, contracttype, Address, Env};
 
+// `buf` sets the start price over the guarded price, `cut` the fall per `step`
+// seconds. A sale restarts after `tail` seconds or below `cusp` of its start.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct LiquidationParams {
+    pub buf_bps: u32,
+    pub cut_bps: u32,
+    pub step: u64,
+    pub tail: u64,
+    pub cusp_bps: u32,
+    pub penalty_bps: u32,
+    pub starter_share_bps: u32,
+    pub dust: i128,
+    pub cap: i128,
+}
+
 // Fixed when the auction clears, so nothing can change under a live loan.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -14,6 +30,7 @@ pub struct SeriesParams {
     pub initial_margin_bps: u32,
     pub maintenance_margin_bps: u32,
     pub principal: i128,
+    pub liquidation: LiquidationParams,
 }
 
 #[contractclient(name = "LockerClient")]
