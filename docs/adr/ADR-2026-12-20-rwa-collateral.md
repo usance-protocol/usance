@@ -2,7 +2,7 @@
 
 - Status: Proposed
 - Date: 2026-12-20
-- Decided by:
+- Decided by: Signor1
 
 ## In plain words
 
