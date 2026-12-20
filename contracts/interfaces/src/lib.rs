@@ -1,7 +1,9 @@
 #![no_std]
 
+pub mod chainlink;
 pub mod claim;
 pub mod locker;
 pub mod oracle;
+pub mod redstone;
 pub mod sep40;
 pub mod token;

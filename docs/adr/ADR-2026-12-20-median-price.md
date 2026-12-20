@@ -123,15 +123,43 @@ The interface other contracts call does not change, so neither the auction nor t
 
 - Each price costs up to six source reads instead of three, inside `commit_bid`, `reveal`, `withdraw_collateral` and the start and restart of a sale.
 - The spread limit must be wider than the providers' own thresholds, or normal silence looks like disagreement.
+- A hacked provider that burns the compute budget fails the whole transaction, because Soroban does not let a caller recover from that. It can stop our price, not move it, until the admin removes it.
 - The different contract check stops an obvious mistake. It cannot prove two providers do not share an upstream exchange.
 
 ## Tests planned
 
 One test per row of the situation table, with the hacked source at both extremes; exact boundaries for age, spread and quorum; each provider's decimals and time unit, including an `I256` and a `U256` too large for `i128`; a source that traps; a USDC depeg; an even count on the USDC side, which must round the other way. A property test: with three sources and one arbitrary liar, the price never leaves the range of the two honest ones. Planted bugs as before. Then a Testnet run against the three live providers, for all five kinds of collateral.
 
+## Found while building (20 Dec 2026)
+
+Choices made in code that add to the decision above:
+
+- **Every source must work and agree when the list is set**, not only enough for a price. A mistyped key would otherwise be dropped silently on every read, and three sources would really be two. During a provider's outage the admin sets a list without it.
+- **The quorum must be more than half of the sources**, as well as at least two. With five sources and a quorum of two, two dishonest ones could form a price alone.
+- A list holds two to five sources for now. One source becomes possible with the value mode of the real-world assets record.
+- **USDC's price is rounded up** when converted to 14 decimals, not down, because it is divided by. The difference is at most one unit in the last place.
+- **The growth cap applies to the collateral only.** Capping USDC would make the collateral look more valuable.
+- A SEP-40 source must report `Other("USD")` as its base. Reflector's Mainnet exchange feed for Stellar assets reports the USDC token instead, so it is refused. Chainlink and RedStone's one-asset feeds have no base to check.
+- The errors `Stale` and `DecimalsChanged` are gone. A source that fails a check is left out, so the caller sees `Unavailable`. A new view, `readings`, shows what each source says, for the app and for monitoring.
+
+Guard run against the live providers: contract `CDUQJ34BM7KVXXYD5YYOMJLKOCCQL2I3ANTZZ4JVFHMDN7DJWTG5N6DH` on Testnet, a throwaway deployment, 20 Dec 2026. Prices in USDC:
+
+| Collateral | Reflector | Chainlink | RedStone  | Guard     |
+| ---------- | --------- | --------- | --------- | --------- |
+| XLM        | 0.11799   | 0.11788   | 0.11800   | 0.11800   |
+| BTC        | 46,842.05 | 46,878.99 | 46,744.37 | 46,845.99 |
+| ETH        | 1,552.37  | 1,554.85  | 1,553.50  | 1,553.63  |
+| Gold       | 3,689.46  | 3,683.01  | none      | 3,683.31  |
+| EURC       | 1.06657   | 1.06635   | none      | 1.06644   |
+
+USDC was 0.99992, 0.99995 and 0.99983, so the guard's figures are the dollar median divided by 0.99992. BTC, ETH and gold were priced for token addresses that are not deployed yet.
+
+The deployed contract refused, in simulation: wrong decimals for Reflector and for RedStone, an unknown Chainlink id, a quorum of one, the same contract twice, bitcoin among the XLM sources, and a cap below the price.
+
+Cost of one XLM price in USDC, six sources, from simulation: 11.5 million instructions of the 400 million a transaction may use, and 26 ledger entries of 400.
+
 ## Open items
 
 - Spread limit and maximum ages: proposed Testnet values are 2%, 15 minutes for Reflector and 25 hours for Chainlink and RedStone. Not a risk review.
-- Cost of a full read on Testnet, to be measured. If it is too high, the source list is shortened, not the checks.
 - Whether the three providers share upstream data has not been established. The gold prices suggest that at least two do for gold.
 - Margins per collateral. BTC, ETH and XLM move far more than EURC and need higher ones.

@@ -1,22 +1,13 @@
 use soroban_sdk::{contractevent, Address};
-use usance_interfaces::sep40::Asset;
 
-use crate::types::FeedConfig;
-
-#[contractevent]
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct FeedSet {
-    #[topic]
-    pub token: Address,
-    pub config: FeedConfig,
-}
+use crate::types::PriceConfig;
 
 #[contractevent]
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct QuoteSet {
+pub struct SourcesSet {
     #[topic]
     pub token: Address,
-    pub unit: Asset,
+    pub config: PriceConfig,
 }
 
 #[contractevent]

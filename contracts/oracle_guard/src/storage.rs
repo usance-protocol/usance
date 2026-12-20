@@ -1,7 +1,6 @@
 use soroban_sdk::{contracttype, Address, Env, IntoVal, TryFromVal, Val};
-use usance_interfaces::sep40::Asset;
 
-use crate::types::Feed;
+use crate::types::PriceRecord;
 
 const DAY_IN_LEDGERS: u32 = 17_280;
 const TTL_THRESHOLD: u32 = 120 * DAY_IN_LEDGERS;
@@ -10,8 +9,7 @@ const TTL_EXTEND_TO: u32 = 150 * DAY_IN_LEDGERS;
 #[contracttype]
 #[derive(Clone)]
 enum DataKey {
-    Feed(Address),
-    Quote(Address),
+    Record(Address),
     Paused(Address),
 }
 
@@ -38,20 +36,12 @@ pub fn extend_instance(env: &Env) {
         .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
 }
 
-pub fn get_feed(env: &Env, token: &Address) -> Option<Feed> {
-    get(env, &DataKey::Feed(token.clone()))
+pub fn get_record(env: &Env, token: &Address) -> Option<PriceRecord> {
+    get(env, &DataKey::Record(token.clone()))
 }
 
-pub fn set_feed(env: &Env, token: &Address, feed: &Feed) {
-    set(env, &DataKey::Feed(token.clone()), feed);
-}
-
-pub fn get_quote(env: &Env, token: &Address) -> Option<Asset> {
-    get(env, &DataKey::Quote(token.clone()))
-}
-
-pub fn set_quote(env: &Env, token: &Address, unit: &Asset) {
-    set(env, &DataKey::Quote(token.clone()), unit);
+pub fn set_record(env: &Env, token: &Address, record: &PriceRecord) {
+    set(env, &DataKey::Record(token.clone()), record);
 }
 
 pub fn is_paused(env: &Env, token: &Address) -> bool {

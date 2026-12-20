@@ -1,72 +1,96 @@
+use proptest::prelude::*;
 use soroban_sdk::testutils::{Address as _, Ledger as _, MockAuth, MockAuthInvoke};
-use soroban_sdk::{contract, contractimpl, contracttype, Address, Env, IntoVal, Symbol, Val, Vec};
-use usance_interfaces::oracle::{OracleError, Price, PriceOracleClient};
+use soroban_sdk::{
+    contract, contractimpl, contracttype, vec, Address, BytesN, Env, IntoVal, Symbol, TryFromVal,
+    Val, I256, U256,
+};
+use usance_interfaces::chainlink::{ChainlinkProxy, Round};
+use usance_interfaces::oracle::{OracleError, PriceOracleClient};
+use usance_interfaces::redstone::RedStoneFeed;
 use usance_interfaces::sep40::{Asset, PriceData, PriceFeed};
 
-use crate::{Error, FeedConfig, OracleGuard, OracleGuardClient};
+use crate::{Error, Feed, OracleGuard, OracleGuardClient, PriceConfig, Source};
 
 const NOW: u64 = 1_800_000_000;
 const DAY: u64 = 86_400;
-const EUR_USD: i128 = 107_040_000_000_000;
+const FAST: u64 = 900;
+const SLOW: u64 = 25 * 3_600;
+const CENT: i128 = 1_000_000_000_000;
+const DOLLAR: i128 = 100 * CENT;
 
 #[contracttype]
 enum Key {
+    Price,
+    Time,
     Decimals,
-    At(u64),
-    Last,
-    Broken,
+    Base,
+    Down,
+}
+
+fn stored<T: TryFromVal<Env, Val>>(e: &Env, key: Key) -> T {
+    assert!(!e.storage().instance().get(&Key::Down).unwrap_or(false));
+    e.storage().instance().get(&key).unwrap()
 }
 
 #[contract]
-pub struct MockFeed;
+struct Reflector;
 
 #[contractimpl]
-impl MockFeed {
-    pub fn set(e: Env, timestamp: u64, price: i128) {
-        e.storage().instance().set(&Key::At(timestamp), &price);
-        e.storage().instance().set(&Key::Last, &timestamp);
-    }
-
-    pub fn set_decimals(e: Env, decimals: u32) {
-        e.storage().instance().set(&Key::Decimals, &decimals);
-    }
-
-    pub fn set_broken(e: Env, broken: bool) {
-        e.storage().instance().set(&Key::Broken, &broken);
-    }
-}
-
-#[contractimpl]
-impl PriceFeed for MockFeed {
+impl PriceFeed for Reflector {
     fn base(e: Env) -> Asset {
-        Asset::Other(Symbol::new(&e, "USD"))
+        stored(&e, Key::Base)
     }
 
     fn decimals(e: Env) -> u32 {
-        e.storage().instance().get(&Key::Decimals).unwrap_or(14)
+        stored(&e, Key::Decimals)
     }
 
-    fn price(e: Env, _asset: Asset, timestamp: u64) -> Option<PriceData> {
-        let timestamp = timestamp / 300 * 300;
-        let price = e.storage().instance().get(&Key::At(timestamp))?;
-        Some(PriceData { price, timestamp })
+    fn lastprice(e: Env, _asset: Asset) -> Option<PriceData> {
+        Some(PriceData {
+            price: stored(&e, Key::Price),
+            timestamp: stored(&e, Key::Time),
+        })
+    }
+}
+
+#[contract]
+struct Chainlink;
+
+#[contractimpl]
+impl ChainlinkProxy for Chainlink {
+    fn latest_round(e: Env, _data_id: BytesN<32>, decimals: u32) -> Round {
+        assert_eq!(decimals, 18);
+        Round {
+            answer: stored(&e, Key::Price),
+            round_id: 1,
+            timestamp: stored(&e, Key::Time),
+        }
+    }
+}
+
+#[contract]
+struct RedStone;
+
+#[contractimpl]
+impl RedStoneFeed for RedStone {
+    fn decimals(e: Env) -> u64 {
+        stored(&e, Key::Decimals)
     }
 
-    fn lastprice(e: Env, asset: Asset) -> Option<PriceData> {
-        assert!(!e.storage().instance().get(&Key::Broken).unwrap_or(false));
-        let last = e.storage().instance().get(&Key::Last)?;
-        Self::price(e, asset, last)
+    fn read_price_and_timestamp(e: Env) -> (U256, u64) {
+        (stored(&e, Key::Price), stored(&e, Key::Time))
     }
 }
 
 struct Setup {
     env: Env,
     guard: OracleGuardClient<'static>,
-    feed: MockFeedClient<'static>,
     admin: Address,
     guardian: Address,
-    eurc: Address,
+    xlm: Address,
     usdc: Address,
+    xlm_feeds: [Address; 3],
+    usdc_feeds: [Address; 3],
 }
 
 impl Setup {
@@ -76,61 +100,100 @@ impl Setup {
         env.ledger().set_timestamp(NOW);
         let admin = Address::generate(&env);
         let guardian = Address::generate(&env);
-        let feed = MockFeedClient::new(&env, &env.register(MockFeed, ()));
         let guard = env.register(OracleGuard, (admin.clone(), guardian.clone()));
+        let feeds = || {
+            [
+                env.register(Reflector, ()),
+                env.register(Chainlink, ()),
+                env.register(RedStone, ()),
+            ]
+        };
         let setup = Self {
             guard: OracleGuardClient::new(&env, &guard),
-            eurc: Address::generate(&env),
+            xlm: Address::generate(&env),
             usdc: Address::generate(&env),
+            xlm_feeds: feeds(),
+            usdc_feeds: feeds(),
             env,
-            feed,
             admin,
             guardian,
         };
-        setup.feed.set(&(NOW - 3_600), &EUR_USD);
-        setup.feed.set(&NOW, &EUR_USD);
-        setup.guard.set_feed(&setup.eurc, &setup.config());
-        setup.guard.set_quote(&setup.usdc, &setup.unit("USD"));
+        for feeds in [&setup.xlm_feeds, &setup.usdc_feeds] {
+            setup.put(&feeds[0], Key::Decimals, 14_u32);
+            setup.put(&feeds[2], Key::Decimals, 8_u64);
+            let usd = Asset::Other(Symbol::new(&setup.env, "USD"));
+            setup.put(&feeds[0], Key::Base, usd);
+            setup.publish(feeds, [DOLLAR; 3]);
+        }
+        for (token, feeds) in [
+            (&setup.xlm, &setup.xlm_feeds),
+            (&setup.usdc, &setup.usdc_feeds),
+        ] {
+            setup.guard.set_sources(token, &setup.config(feeds));
+        }
         setup
     }
 
-    fn unit(&self, code: &str) -> Asset {
-        Asset::Other(Symbol::new(&self.env, code))
-    }
-
-    fn config(&self) -> FeedConfig {
-        FeedConfig {
-            feed: self.feed.address.clone(),
-            asset: self.unit("EUR"),
-            decimals: 14,
-            max_age: 900,
-            max_drop_bps: 1_000,
-            drop_window: 3_600,
-            cap_price: EUR_USD * 12 / 10,
+    fn config(&self, feeds: &[Address; 3]) -> PriceConfig {
+        let source = |contract: &Address, feed, decimals, max_age| Source {
+            contract: contract.clone(),
+            feed,
+            decimals,
+            max_age,
+        };
+        let asset = Asset::Other(Symbol::new(&self.env, "XLM"));
+        let data_id = BytesN::from_array(&self.env, &[7; 32]);
+        PriceConfig {
+            sources: vec![
+                &self.env,
+                source(&feeds[0], Feed::Sep40(asset), 14, FAST),
+                source(&feeds[1], Feed::Chainlink(data_id), 18, SLOW),
+                source(&feeds[2], Feed::RedStone, 8, SLOW),
+            ],
+            quorum: 2,
+            max_spread_bps: 200,
+            cap_price: 2 * DOLLAR,
             cap_growth_bps: 1_000,
         }
     }
 
-    // Publishes a steady price an hour ago and `price` now, at a new ledger time.
-    fn at(&self, now: u64, before: i128, price: i128) {
-        self.env.ledger().set_timestamp(now);
-        self.feed.set(&(now - 3_600), &before);
-        self.feed.set(&now, &price);
+    fn put<T: IntoVal<Env, Val>>(&self, feed: &Address, key: Key, value: T) {
+        self.env.as_contract(feed, || {
+            self.env.storage().instance().set(&key, &value);
+        });
+    }
+
+    // Publishes 14-decimal prices at the present time, each in its provider's own format.
+    fn publish(&self, feeds: &[Address; 3], prices: [i128; 3]) {
+        let now = self.env.ledger().timestamp();
+        let env = &self.env;
+        let scaled = I256::from_i128(env, prices[1]).mul(&I256::from_i128(env, 10_000));
+        self.put(&feeds[0], Key::Price, prices[0]);
+        self.put(&feeds[1], Key::Price, scaled);
+        let scaled = (prices[2].max(0) / 1_000_000).unsigned_abs();
+        self.put(&feeds[2], Key::Price, U256::from_u128(env, scaled));
+        self.put(&feeds[0], Key::Time, now);
+        self.put(&feeds[1], Key::Time, now);
+        self.put(&feeds[2], Key::Time, now * 1_000);
+    }
+
+    fn down(&self, feed: &Address, down: bool) {
+        self.put(feed, Key::Down, down);
     }
 
     fn read(&self) -> Result<i128, OracleError> {
         let client = PriceOracleClient::new(&self.env, &self.guard.address);
-        match client.try_price(&self.eurc, &self.usdc) {
+        match client.try_price(&self.xlm, &self.usdc) {
             Ok(price) => {
-                let Price { value, decimals } = price.unwrap();
-                assert_eq!(decimals, 14);
-                Ok(value)
+                let price = price.unwrap();
+                assert_eq!(price.decimals, 14);
+                Ok(price.value)
             }
             Err(error) => Err(error.unwrap()),
         }
     }
 
-    fn sign_only(&self, signer: &Address, fn_name: &str, args: Vec<Val>) {
+    fn sign_only(&self, signer: &Address, fn_name: &str, args: soroban_sdk::Vec<Val>) {
         self.env.mock_auths(&[MockAuth {
             address: signer,
             invoke: &MockAuthInvoke {
@@ -144,126 +207,260 @@ impl Setup {
 }
 
 #[test]
-fn a_stale_future_missing_or_crashing_feed_gives_no_price() {
+fn one_hacked_or_silent_provider_never_moves_the_price_outside_the_honest_two() {
     let setup = Setup::new();
-    assert_eq!(setup.read(), Ok(EUR_USD));
-    setup.env.ledger().set_timestamp(NOW + 900);
-    assert_eq!(setup.read(), Ok(EUR_USD));
-    setup.env.ledger().set_timestamp(NOW + 901);
-    assert_eq!(setup.read(), Err(OracleError::Stale));
-    setup.env.ledger().set_timestamp(NOW - 1);
-    assert_eq!(setup.read(), Err(OracleError::Stale));
-    setup.env.ledger().set_timestamp(NOW);
+    let honest = [DOLLAR, DOLLAR + CENT];
+    for liar in 0..3 {
+        for (lie, expected) in [
+            (1_000_000, honest[0]),
+            (DOLLAR / 2, honest[0]),
+            (DOLLAR * 1_000, honest[1]),
+        ] {
+            let mut prices = [honest[0], honest[0], honest[0]];
+            prices[(liar + 1) % 3] = honest[1];
+            prices[liar] = lie;
+            setup.publish(&setup.xlm_feeds, prices);
+            assert_eq!(setup.read(), Ok(expected));
+        }
 
-    for price in [0, -1] {
-        setup.feed.set(&NOW, &price);
+        let mut prices = [honest[0]; 3];
+        prices[(liar + 1) % 3] = honest[1];
+        setup.publish(&setup.xlm_feeds, prices);
+        setup.down(&setup.xlm_feeds[liar], true);
+        assert_eq!(setup.read(), Ok(honest[0]));
+        prices[(liar + 1) % 3] = DOLLAR * 1_000;
+        setup.publish(&setup.xlm_feeds, prices);
+        assert_eq!(setup.read(), Err(OracleError::Deviated));
+        setup.down(&setup.xlm_feeds[(liar + 1) % 3], true);
         assert_eq!(setup.read(), Err(OracleError::Unavailable));
+        setup.down(&setup.xlm_feeds[liar], false);
+        setup.down(&setup.xlm_feeds[(liar + 1) % 3], false);
     }
-    setup.feed.set(&NOW, &EUR_USD);
-    setup.feed.set_decimals(&7);
-    assert_eq!(setup.read(), Err(OracleError::DecimalsChanged));
-    setup.feed.set_decimals(&14);
-    setup.feed.set_broken(&true);
-    assert_eq!(setup.read(), Err(OracleError::Unavailable));
-    setup.feed.set_broken(&false);
-    setup.feed.set(&(NOW + 300), &EUR_USD);
-    setup.env.ledger().set_timestamp(NOW + 300);
-    assert_eq!(setup.read(), Err(OracleError::Unavailable));
 }
 
 #[test]
-fn a_crash_stops_prices_until_the_window_has_passed() {
+fn sources_agree_up_to_the_exact_spread_limit() {
     let setup = Setup::new();
-    setup.at(NOW + DAY, EUR_USD, EUR_USD * 9 / 10);
-    assert_eq!(setup.read(), Ok(EUR_USD * 9 / 10));
-    setup.at(NOW + DAY, EUR_USD, EUR_USD * 9 / 10 - 1);
+    setup.down(&setup.xlm_feeds[2], true);
+    setup.publish(&setup.xlm_feeds, [DOLLAR, DOLLAR + 2 * CENT, 0]);
+    assert_eq!(setup.read(), Ok(DOLLAR));
+    setup.publish(&setup.xlm_feeds, [DOLLAR, DOLLAR + 2 * CENT + 1, 0]);
     assert_eq!(setup.read(), Err(OracleError::Deviated));
-    setup.at(
-        NOW + DAY + 3_600,
-        EUR_USD * 9 / 10 - 1,
-        EUR_USD * 9 / 10 - 1,
-    );
-    assert_eq!(setup.read(), Ok(EUR_USD * 9 / 10 - 1));
 }
 
 #[test]
-fn a_spike_is_returned_as_the_cap_which_grows_by_its_yearly_rate() {
+fn a_source_that_fails_any_check_is_left_out() {
     let setup = Setup::new();
-    let cap = EUR_USD * 12 / 10;
-    setup.at(NOW, EUR_USD, cap);
-    assert_eq!(setup.read(), Ok(cap));
-    setup.at(NOW, EUR_USD, EUR_USD * 100);
-    assert_eq!(setup.read(), Ok(cap));
-    setup.at(NOW + 365 * DAY, EUR_USD, i128::MAX);
-    assert_eq!(setup.read(), Ok(cap * 11 / 10));
-}
+    let feeds = &setup.xlm_feeds;
+    let env = &setup.env;
+    let answers = || {
+        let readings = setup.guard.readings(&setup.xlm);
+        [0, 1, 2].map(|i| readings.get(i).unwrap())
+    };
+    let (good, none) = (Some(DOLLAR), None);
+    assert_eq!(answers(), [good; 3]);
 
-#[test]
-fn only_the_right_role_sets_feeds_quotes_and_pauses() {
-    let setup = Setup::new();
-    let stranger = Address::generate(&setup.env);
-    let (env, guard) = (&setup.env, &setup.guard);
-    for wrong in [&stranger, &setup.guardian] {
-        let config = setup.config();
-        setup.sign_only(
-            wrong,
-            "set_feed",
-            (setup.eurc.clone(), config.clone()).into_val(env),
-        );
-        assert!(guard.try_set_feed(&setup.eurc, &config).is_err());
-        let args = (setup.eurc.clone(), setup.unit("USD")).into_val(env);
-        setup.sign_only(wrong, "set_quote", args);
-        assert!(guard
-            .try_set_quote(&setup.eurc, &setup.unit("USD"))
-            .is_err());
+    env.ledger().set_timestamp(NOW + FAST);
+    assert_eq!(answers(), [good; 3]);
+    env.ledger().set_timestamp(NOW + FAST + 1);
+    assert_eq!(answers(), [none, good, good]);
+    env.ledger().set_timestamp(NOW + SLOW);
+    assert_eq!(answers(), [none, good, good]);
+    env.ledger().set_timestamp(NOW + SLOW + 1);
+    assert_eq!(answers(), [none; 3]);
+    env.ledger().set_timestamp(NOW - 1);
+    assert_eq!(answers(), [none; 3]);
+    env.ledger().set_timestamp(NOW);
+
+    for price in [0, -DOLLAR] {
+        setup.publish(feeds, [price; 3]);
+        assert_eq!(answers(), [none; 3]);
     }
+    setup.publish(feeds, [i128::MAX; 3]);
+    assert_eq!(answers()[0], Some(i128::MAX));
+    let beyond = U256::from_u128(env, u128::MAX).mul(&U256::from_u32(env, 2));
+    setup.put(&feeds[2], Key::Price, beyond);
+    assert_eq!(answers()[1..], [none; 2]);
+
+    setup.publish(feeds, [DOLLAR; 3]);
+    setup.put(&feeds[0], Key::Decimals, 7_u32);
+    setup.put(&feeds[2], Key::Decimals, 18_u64);
+    assert_eq!(answers(), [none, good, none]);
+    setup.put(&feeds[0], Key::Price, true);
+    setup.put(&feeds[1], Key::Price, true);
+    setup.put(&feeds[2], Key::Price, true);
+    assert_eq!(answers(), [none; 3]);
+    assert_eq!(setup.read(), Err(OracleError::Unavailable));
+}
+
+#[test]
+fn usdc_is_priced_too_and_every_doubt_lowers_the_collateral() {
+    let setup = Setup::new();
+    setup.publish(&setup.usdc_feeds, [DOLLAR / 2; 3]);
+    assert_eq!(setup.read(), Ok(2 * DOLLAR));
+
+    setup.down(&setup.usdc_feeds[2], true);
+    setup.publish(&setup.usdc_feeds, [DOLLAR, DOLLAR + CENT, 0]);
+    assert_eq!(setup.read(), Ok(DOLLAR * 100 / 101));
+    setup.publish(&setup.usdc_feeds, [DOLLAR + CENT, DOLLAR, 0]);
+    assert_eq!(setup.read(), Ok(DOLLAR * 100 / 101));
+
+    let dust = I256::from_i128(&setup.env, DOLLAR * 10_000 + 1);
+    setup.publish(&setup.usdc_feeds, [DOLLAR; 3]);
+    setup.put(&setup.usdc_feeds[1], Key::Price, dust.clone());
+    assert_eq!(setup.read(), Ok(DOLLAR - 1));
+    setup.publish(&setup.usdc_feeds, [DOLLAR; 3]);
+    setup.down(&setup.xlm_feeds[2], true);
+    setup.publish(&setup.xlm_feeds, [DOLLAR + 1, DOLLAR, 0]);
+    setup.put(&setup.xlm_feeds[1], Key::Price, dust);
+    assert_eq!(setup.read(), Ok(DOLLAR));
+
+    setup.down(&setup.usdc_feeds[1], true);
+    assert_eq!(setup.read(), Err(OracleError::Unavailable));
+}
+
+#[test]
+fn the_cap_holds_when_all_sources_spike_and_grows_by_its_yearly_rate() {
+    let setup = Setup::new();
+    let cap = 2 * DOLLAR;
+    setup.publish(&setup.xlm_feeds, [cap; 3]);
+    assert_eq!(setup.read(), Ok(cap));
+    setup.publish(&setup.xlm_feeds, [cap + CENT; 3]);
+    assert_eq!(setup.read(), Ok(cap));
+
+    setup.env.ledger().set_timestamp(NOW + 365 * DAY);
+    setup.publish(&setup.xlm_feeds, [1_000 * cap; 3]);
+    setup.publish(&setup.usdc_feeds, [DOLLAR; 3]);
+    assert_eq!(setup.read(), Ok(cap * 11 / 10));
+    setup.publish(&setup.usdc_feeds, [4 * DOLLAR; 3]);
+    assert_eq!(setup.read(), Ok(cap * 11 / 40));
+}
+
+#[test]
+fn only_the_right_role_sets_sources_and_pauses_either_side() {
+    let setup = Setup::new();
+    let (env, guard) = (&setup.env, &setup.guard);
+    let stranger = Address::generate(env);
+    let config = setup.config(&setup.xlm_feeds);
+    for wrong in [&stranger, &setup.guardian] {
+        let args = (setup.xlm.clone(), config.clone()).into_val(env);
+        setup.sign_only(wrong, "set_sources", args);
+        assert!(guard.try_set_sources(&setup.xlm, &config).is_err());
+    }
+    let args = (setup.xlm.clone(), true, setup.guardian.clone()).into_val(env);
+    setup.sign_only(&stranger, "set_paused", args);
+    assert!(guard
+        .try_set_paused(&setup.xlm, &true, &setup.guardian)
+        .is_err());
     env.mock_all_auths();
     for wrong in [&stranger, &setup.admin] {
-        assert!(guard.try_set_paused(&setup.eurc, &true, wrong).is_err());
+        assert!(guard.try_set_paused(&setup.xlm, &true, wrong).is_err());
     }
 
-    guard.set_paused(&setup.eurc, &true, &setup.guardian);
-    assert_eq!(setup.read(), Err(OracleError::Paused));
-    guard.set_paused(&setup.eurc, &false, &setup.guardian);
-    assert_eq!(setup.read(), Ok(EUR_USD));
-
-    guard.set_quote(&setup.usdc, &setup.unit("EUR"));
-    assert_eq!(setup.read(), Err(OracleError::Unavailable));
+    for token in [&setup.xlm, &setup.usdc] {
+        guard.set_paused(token, &true, &setup.guardian);
+        assert_eq!(setup.read(), Err(OracleError::Paused));
+        guard.set_paused(token, &false, &setup.guardian);
+        assert_eq!(setup.read(), Ok(DOLLAR));
+    }
     let client = PriceOracleClient::new(env, &guard.address);
-    assert!(client.try_price(&setup.usdc, &setup.eurc).is_err());
+    assert!(client.try_price(&stranger, &setup.usdc).is_err());
+    assert!(client.try_price(&setup.xlm, &stranger).is_err());
 }
 
 #[test]
-fn a_feed_that_cannot_pass_its_own_checks_is_refused() {
+fn a_source_list_that_is_unsafe_or_not_working_is_refused() {
     let setup = Setup::new();
-    let set = |change: fn(&mut FeedConfig)| {
-        let mut config = setup.config();
+    let good = setup.config(&setup.xlm_feeds);
+    let set = |change: &dyn Fn(&mut PriceConfig)| {
+        let mut config = good.clone();
         change(&mut config);
-        setup.guard.try_set_feed(&setup.eurc, &config)
+        setup.guard.try_set_sources(&setup.xlm, &config)
     };
     let refused = |error: Error| Err(Ok(error));
-    assert_eq!(set(|c| c.max_age = 0), refused(Error::InvalidConfig));
-    assert_eq!(set(|c| c.drop_window = 0), refused(Error::InvalidConfig));
-    assert_eq!(set(|c| c.max_drop_bps = 0), refused(Error::InvalidConfig));
+    let invalid = refused(Error::InvalidConfig);
+    assert_eq!(set(&|c| c.quorum = 1), invalid);
+    assert_eq!(set(&|c| c.quorum = 4), invalid);
+    assert_eq!(set(&|c| c.max_spread_bps = 10_000), invalid);
+    assert_eq!(set(&|c| c.cap_price = 0), invalid);
     assert_eq!(
-        set(|c| c.max_drop_bps = 10_000),
+        set(&|c| {
+            c.sources = c.sources.slice(0..1);
+            c.quorum = 1;
+        }),
         refused(Error::InvalidConfig)
     );
-    assert_eq!(set(|c| c.cap_price = 0), refused(Error::InvalidConfig));
+    let repeat = |c: &mut PriceConfig, times: u32| {
+        for _ in 0..times {
+            let mut source = c.sources.get_unchecked(0);
+            source.contract = setup.env.register(Reflector, ());
+            c.sources.push_back(source);
+        }
+    };
+    assert_eq!(set(&|c| repeat(c, 1)), invalid);
     assert_eq!(
-        set(|c| c.cap_price = EUR_USD - 1),
-        refused(Error::PriceAboveCap)
-    );
-    assert_eq!(set(|c| c.decimals = 7), refused(Error::FeedUnusable));
-    assert_eq!(set(|c| c.drop_window = DAY), refused(Error::FeedUnusable));
-    let mut config = setup.config();
-    config.feed = setup.eurc.clone();
-    assert_eq!(
-        setup.guard.try_set_feed(&setup.eurc, &config),
-        refused(Error::FeedUnusable)
+        set(&|c| {
+            repeat(c, 3);
+            c.quorum = 4;
+        }),
+        refused(Error::InvalidConfig)
     );
     assert_eq!(
-        setup.guard.feed(&setup.eurc).unwrap().config,
-        setup.config()
+        set(&|c| c.sources.set(1, c.sources.get_unchecked(0))),
+        refused(Error::InvalidConfig)
     );
+
+    let unusable = refused(Error::SourceUnusable);
+    let edit = |c: &mut PriceConfig, i: u32, change: &dyn Fn(&mut Source)| {
+        let mut source = c.sources.get_unchecked(i);
+        change(&mut source);
+        c.sources.set(i, source);
+    };
+    assert_eq!(set(&|c| edit(c, 0, &|s| s.decimals = 7)), unusable);
+    assert_eq!(set(&|c| edit(c, 2, &|s| s.decimals = 14)), unusable);
+    assert_eq!(
+        set(&|c| edit(c, 1, &|s| s.contract = setup.xlm.clone())),
+        refused(Error::SourceUnusable)
+    );
+    let eur = Asset::Other(Symbol::new(&setup.env, "EUR"));
+    let usd = Asset::Other(Symbol::new(&setup.env, "USD"));
+    setup.put(&setup.xlm_feeds[0], Key::Base, eur);
+    assert_eq!(set(&|_| {}), refused(Error::SourceUnusable));
+    setup.put(&setup.xlm_feeds[0], Key::Base, usd);
+
+    setup.publish(&setup.xlm_feeds, [DOLLAR, DOLLAR, DOLLAR * 2]);
+    assert_eq!(set(&|_| {}), refused(Error::SourcesDisagree));
+    setup.publish(&setup.xlm_feeds, [2 * DOLLAR + 1_000_000; 3]);
+    assert_eq!(set(&|_| {}), refused(Error::PriceAboveCap));
+    assert_eq!(setup.guard.sources(&setup.xlm).unwrap().config, good);
+}
+
+#[test]
+fn whatever_one_provider_says_the_price_stays_between_the_other_two() {
+    let setup = Setup::new();
+    let lie = prop_oneof![
+        any::<i128>(),
+        0..4 * DOLLAR,
+        DOLLAR * 95 / 100..DOLLAR * 105 / 100,
+    ];
+    let honest = DOLLAR / 1_000_000..=DOLLAR * 101 / 100_000_000;
+    let case = (0..3_usize, lie, honest.clone(), honest, any::<bool>());
+    proptest!(ProptestConfig::with_cases(512), |((liar, lie, a, b, on_usdc) in case)| {
+        let (a, b) = (a * 1_000_000, b * 1_000_000);
+        let mut prices = [a, b, a];
+        prices[(liar + 1) % 3] = a;
+        prices[(liar + 2) % 3] = b;
+        prices[liar] = lie;
+        setup.publish(&setup.xlm_feeds, [DOLLAR; 3]);
+        setup.publish(&setup.usdc_feeds, [DOLLAR; 3]);
+        let feeds = if on_usdc { &setup.usdc_feeds } else { &setup.xlm_feeds };
+        setup.publish(feeds, prices);
+        let price = setup.read().unwrap();
+        let (low, high) = (a.min(b), a.max(b));
+        if on_usdc {
+            prop_assert!(price >= DOLLAR * DOLLAR / high && price <= DOLLAR * DOLLAR / low);
+        } else {
+            prop_assert!(low <= price && price <= high);
+        }
+    });
 }

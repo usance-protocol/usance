@@ -13,8 +13,6 @@ pub struct Price {
 #[repr(u32)]
 pub enum OracleError {
     Unavailable = 1,
-    Stale = 2,
-    DecimalsChanged = 3,
     Deviated = 4,
     Paused = 5,
 }

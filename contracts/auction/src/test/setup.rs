@@ -52,7 +52,7 @@ impl PriceOracle for MockOracle {
             .get(&MockKey::Failing)
             .unwrap_or(false)
         {
-            return Err(OracleError::Stale);
+            return Err(OracleError::Unavailable);
         }
         Ok(Price {
             value: env.storage().instance().get(&MockKey::Price).unwrap_or(0),

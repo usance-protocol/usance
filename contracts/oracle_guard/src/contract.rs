@@ -2,19 +2,23 @@ use soroban_sdk::{contract, contractimpl, Address, Env, Symbol, Vec};
 use stellar_access::access_control::{self as access_control, AccessControl};
 use stellar_macros::{only_admin, only_role};
 use usance_interfaces::{
+    chainlink::ChainlinkProxyClient,
     oracle::{OracleError, Price, PriceOracle},
+    redstone::RedStoneFeedClient,
     sep40::{Asset, PriceFeedClient},
 };
-use usance_math::mul_div_floor;
+use usance_math::{mul_div_floor, rescale, Rounding, BPS};
 
 use crate::{
     errors::Error,
-    events::{FeedSet, PausedSet, QuoteSet},
+    events::{PausedSet, SourcesSet},
+    median::{median, MAX_SOURCES},
     storage,
-    types::{Feed, FeedConfig},
+    types::{Feed, PriceConfig, PriceRecord, Source},
 };
 
-const BPS: i128 = 10_000;
+const PRICE_DECIMALS: u32 = 14;
+const ONE: i128 = 10_i128.pow(PRICE_DECIMALS);
 const YEAR: i128 = 31_536_000;
 
 #[contract]
@@ -27,42 +31,32 @@ impl OracleGuard {
         access_control::grant_role_no_auth(e, &guardian, &Symbol::new(e, "guardian"), &admin);
     }
 
-    /// Sets the feed and limits for a token. The feed must answer every check now. Admin only.
+    /// Sets a token's price sources and limits. Every source must work and agree now. Admin only.
     #[only_admin]
-    pub fn set_feed(e: &Env, token: Address, config: FeedConfig) -> Result<(), Error> {
-        let valid = config.max_age > 0
-            && config.drop_window > 0
-            && config.max_drop_bps > 0
-            && i128::from(config.max_drop_bps) < BPS
-            && config.cap_price > 0;
-        if !valid {
+    pub fn set_sources(e: &Env, token: Address, config: PriceConfig) -> Result<(), Error> {
+        if !is_valid(&config) {
             return Err(Error::InvalidConfig);
         }
-        let Ok(Ok(base)) = PriceFeedClient::new(e, &config.feed).try_base() else {
-            return Err(Error::FeedUnusable);
-        };
-        let feed = Feed {
+        let readings = read_all(e, &config.sources, Rounding::Down);
+        let working = config.sources.iter().all(|s| prices_in_dollars(e, &s))
+            && readings.iter().all(|reading| reading.is_some());
+        if !working {
+            return Err(Error::SourceUnusable);
+        }
+        let all = config.sources.len();
+        let price = median(&readings, all, config.max_spread_bps, Rounding::Up)
+            .map_err(|_| Error::SourcesDisagree)?;
+        if price > config.cap_price {
+            return Err(Error::PriceAboveCap);
+        }
+        let record = PriceRecord {
             config: config.clone(),
-            base,
             cap_since: e.ledger().timestamp(),
         };
-        match checked_price(e, &feed) {
-            Ok(price) if price > config.cap_price => return Err(Error::PriceAboveCap),
-            Ok(_) => {}
-            Err(_) => return Err(Error::FeedUnusable),
-        }
-        storage::set_feed(e, &token, &feed);
+        storage::set_record(e, &token, &record);
         storage::extend_instance(e);
-        FeedSet { token, config }.publish(e);
+        SourcesSet { token, config }.publish(e);
         Ok(())
-    }
-
-    /// Treats a token as worth one unit of a feed's base, such as USDC for USD. Admin only.
-    #[only_admin]
-    pub fn set_quote(e: &Env, token: Address, unit: Asset) {
-        storage::set_quote(e, &token, &unit);
-        storage::extend_instance(e);
-        QuoteSet { token, unit }.publish(e);
     }
 
     /// Stops or resumes prices for a token. Guardian only.
@@ -73,14 +67,17 @@ impl OracleGuard {
         PausedSet { token, paused }.publish(e);
     }
 
-    /// Returns the feed and limits set for a token.
-    pub fn feed(e: &Env, token: Address) -> Option<Feed> {
-        storage::get_feed(e, &token)
+    /// Returns the sources and limits set for a token.
+    pub fn sources(e: &Env, token: Address) -> Option<PriceRecord> {
+        storage::get_record(e, &token)
     }
 
-    /// Returns the unit a quote token is treated as.
-    pub fn quote(e: &Env, token: Address) -> Option<Asset> {
-        storage::get_quote(e, &token)
+    /// Returns what each source says now, with 14 decimals, or nothing where it fails a check.
+    pub fn readings(e: &Env, token: Address) -> Vec<Option<i128>> {
+        match storage::get_record(e, &token) {
+            Some(record) => read_all(e, &record.config.sources, Rounding::Down),
+            None => Vec::new(e),
+        }
     }
 
     /// Returns whether prices for a token are stopped.
@@ -92,18 +89,14 @@ impl OracleGuard {
 #[contractimpl]
 impl PriceOracle for OracleGuard {
     fn price(e: Env, base: Address, quote: Address) -> Result<Price, OracleError> {
-        if storage::is_paused(&e, &base) {
-            return Err(OracleError::Paused);
-        }
-        let feed = storage::get_feed(&e, &base).ok_or(OracleError::Unavailable)?;
-        if storage::get_quote(&e, &quote).as_ref() != Some(&feed.base) {
-            return Err(OracleError::Unavailable);
-        }
-        let price = checked_price(&e, &feed)?;
-        let cap = cap_now(&e, &feed).ok_or(OracleError::Unavailable)?;
+        let (record, base_usd) = dollar_price(&e, &base, Rounding::Down)?;
+        let cap = cap_now(&e, &record).ok_or(OracleError::Unavailable)?;
+        let (_, quote_usd) = dollar_price(&e, &quote, Rounding::Up)?;
+        let value = mul_div_floor(base_usd.min(cap), ONE, quote_usd)
+            .map_err(|_| OracleError::Unavailable)?;
         Ok(Price {
-            value: price.min(cap),
-            decimals: feed.config.decimals,
+            value,
+            decimals: PRICE_DECIMALS,
         })
     }
 }
@@ -111,43 +104,99 @@ impl PriceOracle for OracleGuard {
 #[contractimpl(contracttrait)]
 impl AccessControl for OracleGuard {}
 
-fn checked_price(e: &Env, feed: &Feed) -> Result<i128, OracleError> {
-    let config = &feed.config;
-    let client = PriceFeedClient::new(e, &config.feed);
-    match client.try_decimals() {
-        Ok(Ok(decimals)) if decimals == config.decimals => {}
-        Ok(Ok(_)) => return Err(OracleError::DecimalsChanged),
-        _ => return Err(OracleError::Unavailable),
+// A majority quorum keeps a minority of sources from ever forming a price alone.
+fn is_valid(config: &PriceConfig) -> bool {
+    let count = config.sources.len();
+    let distinct = config.sources.iter().enumerate().all(|(i, source)| {
+        let mut others = config.sources.iter().skip(i + 1);
+        others.all(|other| other.contract != source.contract)
+    });
+    count <= MAX_SOURCES
+        && config.quorum >= 2
+        && config.quorum <= count
+        && config.quorum > count / 2
+        && distinct
+        && i128::from(config.max_spread_bps) < BPS
+        && config.cap_price > 0
+}
+
+// Rounding is down for collateral and up for the token that divides it.
+fn dollar_price(
+    e: &Env,
+    token: &Address,
+    rounding: Rounding,
+) -> Result<(PriceRecord, i128), OracleError> {
+    if storage::is_paused(e, token) {
+        return Err(OracleError::Paused);
     }
-    let Ok(Ok(Some(latest))) = client.try_lastprice(&config.asset) else {
-        return Err(OracleError::Unavailable);
-    };
-    if latest.price <= 0 {
-        return Err(OracleError::Unavailable);
+    let record = storage::get_record(e, token).ok_or(OracleError::Unavailable)?;
+    let config = &record.config;
+    let readings = read_all(e, &config.sources, rounding);
+    let price = median(&readings, config.quorum, config.max_spread_bps, rounding)?;
+    Ok((record, price))
+}
+
+// Every source must price in dollars. Only SEP-40 can be asked; the other two always do.
+fn prices_in_dollars(e: &Env, source: &Source) -> bool {
+    match source.feed {
+        Feed::Sep40(_) => {
+            let base = PriceFeedClient::new(e, &source.contract).try_base();
+            base == Ok(Ok(Asset::Other(Symbol::new(e, "USD"))))
+        }
+        Feed::Chainlink(_) | Feed::RedStone => true,
     }
-    let now = e.ledger().timestamp();
-    if latest.timestamp > now || now - latest.timestamp > config.max_age {
-        return Err(OracleError::Stale);
+}
+
+// The source's price with 14 decimals, or nothing if any check on it fails.
+fn read(e: &Env, source: &Source, rounding: Rounding) -> Option<i128> {
+    let (price, timestamp) = fetch(e, source)?;
+    let age = e.ledger().timestamp().checked_sub(timestamp)?;
+    if age > source.max_age {
+        return None;
     }
-    let earlier = latest.timestamp.saturating_sub(config.drop_window);
-    let Ok(Ok(Some(reference))) = client.try_price(&config.asset, &earlier) else {
-        return Err(OracleError::Unavailable);
-    };
-    if reference.price <= 0 {
-        return Err(OracleError::Unavailable);
+    rescale(price, source.decimals, PRICE_DECIMALS, rounding)
+        .ok()
+        .filter(|price| *price > 0)
+}
+
+fn read_all(e: &Env, sources: &Vec<Source>, rounding: Rounding) -> Vec<Option<i128>> {
+    let mut readings = Vec::new(e);
+    for source in sources {
+        readings.push_back(read(e, &source, rounding));
     }
-    let kept = BPS - i128::from(config.max_drop_bps);
-    let floor = mul_div_floor(reference.price, kept, BPS).map_err(|_| OracleError::Unavailable)?;
-    if latest.price < floor {
-        return Err(OracleError::Deviated);
+    readings
+}
+
+fn fetch(e: &Env, source: &Source) -> Option<(i128, u64)> {
+    match &source.feed {
+        Feed::Sep40(asset) => {
+            let client = PriceFeedClient::new(e, &source.contract);
+            let decimals = client.try_decimals().ok()?.ok()?;
+            let latest = client.try_lastprice(asset).ok()?.ok()??;
+            (decimals == source.decimals).then_some((latest.price, latest.timestamp))
+        }
+        Feed::Chainlink(data_id) => {
+            let client = ChainlinkProxyClient::new(e, &source.contract);
+            let round = client
+                .try_latest_round(data_id, &source.decimals)
+                .ok()?
+                .ok()?;
+            Some((round.answer.to_i128()?, round.timestamp))
+        }
+        Feed::RedStone => {
+            let client = RedStoneFeedClient::new(e, &source.contract);
+            let decimals = client.try_decimals().ok()?.ok()?;
+            let (price, milliseconds) = client.try_read_price_and_timestamp().ok()?.ok()?;
+            let price = i128::try_from(price.to_u128()?).ok()?;
+            (decimals == u64::from(source.decimals)).then_some((price, milliseconds / 1_000))
+        }
     }
-    Ok(latest.price)
 }
 
 // Aave's capped price adapter: the cap grows in a straight line from its snapshot.
-fn cap_now(e: &Env, feed: &Feed) -> Option<i128> {
-    let elapsed = i128::from(e.ledger().timestamp().saturating_sub(feed.cap_since));
-    let growth = i128::from(feed.config.cap_growth_bps).checked_mul(elapsed)?;
-    let added = mul_div_floor(feed.config.cap_price, growth, BPS * YEAR).ok()?;
-    feed.config.cap_price.checked_add(added)
+fn cap_now(e: &Env, record: &PriceRecord) -> Option<i128> {
+    let elapsed = i128::from(e.ledger().timestamp().saturating_sub(record.cap_since));
+    let growth = i128::from(record.config.cap_growth_bps).checked_mul(elapsed)?;
+    let added = mul_div_floor(record.config.cap_price, growth, BPS * YEAR).ok()?;
+    record.config.cap_price.checked_add(added)
 }
