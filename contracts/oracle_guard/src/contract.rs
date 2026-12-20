@@ -7,14 +7,14 @@ use usance_interfaces::{
     redstone::RedStoneFeedClient,
     sep40::{Asset, PriceFeedClient},
 };
-use usance_math::{mul_div_floor, rescale, Rounding, BPS};
+use usance_math::{mul_div_ceil, mul_div_floor, rescale, MathError, Rounding, BPS};
 
 use crate::{
     errors::Error,
     events::{PausedSet, SourcesSet},
     median::{median, MAX_SOURCES},
     storage,
-    types::{Feed, PriceConfig, PriceRecord, Source},
+    types::{Band, Feed, Limit, PriceConfig, PriceRecord, Source},
 };
 
 const PRICE_DECIMALS: u32 = 14;
@@ -46,12 +46,16 @@ impl OracleGuard {
         let all = config.sources.len();
         let price = median(&readings, all, config.max_spread_bps, Rounding::Up)
             .map_err(|_| Error::SourcesDisagree)?;
-        if price > config.cap_price {
-            return Err(Error::PriceAboveCap);
+        let within = match &config.limit {
+            Limit::Cap(cap) => price <= cap.price,
+            Limit::Band(band) => in_band(band, price, 0).unwrap_or(false),
+        };
+        if !within {
+            return Err(Error::PriceOutsideLimit);
         }
         let record = PriceRecord {
             config: config.clone(),
-            cap_since: e.ledger().timestamp(),
+            since: e.ledger().timestamp(),
         };
         storage::set_record(e, &token, &record);
         storage::extend_instance(e);
@@ -89,11 +93,10 @@ impl OracleGuard {
 #[contractimpl]
 impl PriceOracle for OracleGuard {
     fn price(e: Env, base: Address, quote: Address) -> Result<Price, OracleError> {
-        let (record, base_usd) = dollar_price(&e, &base, Rounding::Down)?;
-        let cap = cap_now(&e, &record).ok_or(OracleError::Unavailable)?;
-        let (_, quote_usd) = dollar_price(&e, &quote, Rounding::Up)?;
-        let value = mul_div_floor(base_usd.min(cap), ONE, quote_usd)
-            .map_err(|_| OracleError::Unavailable)?;
+        let base_usd = dollar_price(&e, &base, Rounding::Down)?;
+        let quote_usd = dollar_price(&e, &quote, Rounding::Up)?;
+        let value =
+            mul_div_floor(base_usd, ONE, quote_usd).map_err(|_| OracleError::Unavailable)?;
         Ok(Price {
             value,
             decimals: PRICE_DECIMALS,
@@ -104,28 +107,34 @@ impl PriceOracle for OracleGuard {
 #[contractimpl(contracttrait)]
 impl AccessControl for OracleGuard {}
 
-// A majority quorum keeps a minority of sources from ever forming a price alone.
+// A majority quorum keeps a minority of sources from ever forming a price alone. One
+// source is enough only for a fund's value, where the band stands in for the others.
 fn is_valid(config: &PriceConfig) -> bool {
     let count = config.sources.len();
     let distinct = config.sources.iter().enumerate().all(|(i, source)| {
         let mut others = config.sources.iter().skip(i + 1);
         others.all(|other| other.contract != source.contract)
     });
+    let below_one = |bps: u32| i128::from(bps) < BPS;
+    let (least, limit_is_valid) = match &config.limit {
+        Limit::Cap(cap) => (2, cap.price > 0),
+        Limit::Band(band) => (
+            1,
+            band.value > 0 && below_one(band.tolerance_bps) && below_one(band.discount_bps),
+        ),
+    };
     count <= MAX_SOURCES
-        && config.quorum >= 2
+        && config.quorum >= least
         && config.quorum <= count
         && config.quorum > count / 2
         && distinct
-        && i128::from(config.max_spread_bps) < BPS
-        && config.cap_price > 0
+        && below_one(config.max_spread_bps)
+        && limit_is_valid
 }
 
-// Rounding is down for collateral and up for the token that divides it.
-fn dollar_price(
-    e: &Env,
-    token: &Address,
-    rounding: Rounding,
-) -> Result<(PriceRecord, i128), OracleError> {
+// Rounding is down for collateral and up for the token that divides it. A cap is only for
+// collateral: on the dividing side it would raise the collateral's value.
+fn dollar_price(e: &Env, token: &Address, rounding: Rounding) -> Result<i128, OracleError> {
     if storage::is_paused(e, token) {
         return Err(OracleError::Paused);
     }
@@ -133,7 +142,16 @@ fn dollar_price(
     let config = &record.config;
     let readings = read_all(e, &config.sources, rounding);
     let price = median(&readings, config.quorum, config.max_spread_bps, rounding)?;
-    Ok((record, price))
+    let elapsed = e.ledger().timestamp().saturating_sub(record.since);
+    let unusable = |_: MathError| OracleError::Unavailable;
+    match &config.limit {
+        Limit::Cap(_) if rounding == Rounding::Up => Ok(price),
+        Limit::Cap(cap) => {
+            Ok(price.min(grown(cap.price, cap.growth_bps, elapsed).map_err(unusable)?))
+        }
+        Limit::Band(band) if in_band(band, price, elapsed).map_err(unusable)? => Ok(price),
+        Limit::Band(_) => Err(OracleError::Deviated),
+    }
 }
 
 // Every source must price in dollars. Only SEP-40 can be asked; the other two always do.
@@ -193,10 +211,17 @@ fn fetch(e: &Env, source: &Source) -> Option<(i128, u64)> {
     }
 }
 
-// Aave's capped price adapter: the cap grows in a straight line from its snapshot.
-fn cap_now(e: &Env, record: &PriceRecord) -> Option<i128> {
-    let elapsed = i128::from(e.ledger().timestamp().saturating_sub(record.cap_since));
-    let growth = i128::from(record.config.cap_growth_bps).checked_mul(elapsed)?;
-    let added = mul_div_floor(record.config.cap_price, growth, BPS * YEAR).ok()?;
-    record.config.cap_price.checked_add(added)
+// Aave's capped price adapter: the limit grows in a straight line from its snapshot.
+fn grown(value: i128, growth_bps: u32, elapsed: u64) -> Result<i128, MathError> {
+    let growth = i128::from(growth_bps) * i128::from(elapsed);
+    let added = mul_div_floor(value, growth, BPS * YEAR)?;
+    value.checked_add(added).ok_or(MathError::Overflow)
+}
+
+// The limits Aave Horizon's registry keeps for a fund: yearly growth, tolerance, discount.
+fn in_band(band: &Band, price: i128, elapsed: u64) -> Result<bool, MathError> {
+    let grown = grown(band.value, band.growth_bps, elapsed)?;
+    let highest = mul_div_floor(grown, BPS + i128::from(band.tolerance_bps), BPS)?;
+    let lowest = mul_div_ceil(band.value, BPS - i128::from(band.discount_bps), BPS)?;
+    Ok(lowest <= price && price <= highest)
 }
