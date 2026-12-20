@@ -100,7 +100,7 @@ impl AuctionContract {
             rate_tick: 0,
             tick_offset: 0,
         };
-        Ok(accept(e, auction_id, auction, order))
+        accept(e, auction_id, auction, order)
     }
 
     /// Locks collateral and a sealed maximum rate for a borrower.
@@ -136,7 +136,7 @@ impl AuctionContract {
             rate_tick: 0,
             tick_offset: 0,
         };
-        Ok(accept(e, auction_id, auction, order))
+        accept(e, auction_id, auction, order)
     }
 
     /// Withdraws an order during the commit phase and returns everything. Owner only.
@@ -656,7 +656,7 @@ fn open_for_commits(e: &Env, auction_id: u32, amount: i128) -> Result<Auction, E
     Ok(auction)
 }
 
-fn accept(e: &Env, auction_id: u32, mut auction: Auction, order: Order) -> u32 {
+fn accept(e: &Env, auction_id: u32, mut auction: Auction, order: Order) -> Result<u32, Error> {
     let order_id = auction.next_order_id;
     auction.next_order_id += 1;
     storage::set_auction(e, auction_id, &auction);
@@ -666,7 +666,13 @@ fn accept(e: &Env, auction_id: u32, mut auction: Auction, order: Order) -> u32 {
     let contract = e.current_contract_address();
     let purchase = TokenClient::new(e, &auction.config.purchase_token);
     match order.side {
-        Side::Offer => purchase.transfer(&order.owner, &contract, &(order.amount + order.bond)),
+        Side::Offer => {
+            let cash = order
+                .amount
+                .checked_add(order.bond)
+                .ok_or(Error::Arithmetic)?;
+            purchase.transfer(&order.owner, &contract, &cash);
+        }
         Side::Bid => {
             TokenClient::new(e, &auction.config.collateral_token).transfer(
                 &order.owner,
@@ -688,7 +694,7 @@ fn accept(e: &Env, auction_id: u32, mut auction: Auction, order: Order) -> u32 {
         bond: order.bond,
     }
     .publish(e);
-    order_id
+    Ok(order_id)
 }
 
 fn pay_out(e: &Env, config: &AuctionConfig, order: &Order, bond_returned: i128) {
