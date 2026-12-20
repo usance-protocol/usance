@@ -64,6 +64,8 @@ impl AuctionContract {
             return Err(Error::LockerNotSet);
         }
         validate(e, &config)?;
+        claim_role(e, &config.purchase_token, Side::Offer)?;
+        claim_role(e, &config.collateral_token, Side::Bid)?;
         let auction = Auction {
             purchase_decimals: TokenClient::new(e, &config.purchase_token).decimals(),
             collateral_decimals: TokenClient::new(e, &config.collateral_token).decimals(),
@@ -100,7 +102,7 @@ impl AuctionContract {
             rate_tick: 0,
             tick_offset: 0,
         };
-        Ok(accept(e, auction_id, auction, order))
+        accept(e, auction_id, auction, order)
     }
 
     /// Locks collateral and a sealed maximum rate for a borrower.
@@ -136,7 +138,7 @@ impl AuctionContract {
             rate_tick: 0,
             tick_offset: 0,
         };
-        Ok(accept(e, auction_id, auction, order))
+        accept(e, auction_id, auction, order)
     }
 
     /// Withdraws an order during the commit phase and returns everything. Owner only.
@@ -148,7 +150,7 @@ impl AuctionContract {
             return Err(Error::WrongPhase);
         }
         storage::remove_order(e, auction_id, order_id);
-        pay_out(e, &auction.config, &order, order.bond);
+        pay_out(e, &auction.config, &order, order.bond)?;
         CommitCancelled {
             auction_id,
             owner: order.owner,
@@ -182,7 +184,7 @@ impl AuctionContract {
             return Err(Error::CommitmentMismatch);
         }
 
-        if order.side == Side::Bid && !covers_margin(e, &auction, &order, rate_tick) {
+        if order.side == Side::Bid && !covers_margin(e, &auction, &order, rate_tick)? {
             order.status = OrderStatus::Voided;
             storage::set_order(e, auction_id, order_id, &order);
             Voided {
@@ -271,8 +273,7 @@ impl AuctionContract {
         storage::set_order(e, auction_id, order_id, &order);
 
         let config = &auction.config;
-        let contract = e.current_contract_address();
-        let locker = LockerClient::new(e, &storage::get_locker(e).ok_or(Error::LockerNotSet)?);
+        let locker = locker(e)?;
         let (obligation, fee) = match order.side {
             Side::Offer => {
                 let face = claim_face(fill, result.rate_tick, config.term_days)?;
@@ -284,7 +285,7 @@ impl AuctionContract {
                 (face, 0)
             }
             Side::Bid if fill == 0 => {
-                pay_out(e, config, &order, order.bond);
+                pay_out(e, config, &order, order.bond)?;
                 (0, 0)
             }
             Side::Bid => {
@@ -298,11 +299,6 @@ impl AuctionContract {
                 .min(fill);
                 let token = &config.purchase_token;
                 storage::set_reserve(e, token, storage::get_reserve(e, token) + fee);
-                TokenClient::new(e, &config.collateral_token).transfer(
-                    &contract,
-                    &locker.address,
-                    &order.collateral,
-                );
                 locker.open_obligation(&auction_id, &order.owner, &fill, &debt, &order.collateral);
                 pay_or_hold(e, token, &order.owner, fill - fee + order.bond);
                 (debt, fee)
@@ -338,7 +334,7 @@ impl AuctionContract {
             let token = &auction.config.purchase_token;
             storage::set_reserve(e, token, storage::get_reserve(e, token) + bond_forfeited);
         }
-        pay_out(e, &auction.config, &order, order.bond - bond_forfeited);
+        pay_out(e, &auction.config, &order, order.bond - bond_forfeited)?;
         Refunded {
             auction_id,
             owner: order.owner,
@@ -567,9 +563,24 @@ fn open_series(e: &Env, auction_id: u32, auction: &Auction, principal: i128) -> 
         principal,
         liquidation: config.liquidation.clone(),
     };
-    let locker = storage::get_locker(e).ok_or(Error::LockerNotSet)?;
-    LockerClient::new(e, &locker).open_series(&auction_id, &params);
+    locker(e)?.open_series(&auction_id, &params);
     Ok(())
+}
+
+fn locker(e: &Env) -> Result<LockerClient<'_>, Error> {
+    let address = storage::get_locker(e).ok_or(Error::LockerNotSet)?;
+    Ok(LockerClient::new(e, &address))
+}
+
+// A token is either lent or pledged, so lenders' cash can never hide missing collateral.
+fn claim_role(e: &Env, token: &Address, role: Side) -> Result<(), Error> {
+    match storage::get_role(e, token) {
+        Some(taken) if taken != role => Err(Error::TokenRoleTaken),
+        _ => {
+            storage::set_role(e, token, role);
+            Ok(())
+        }
+    }
 }
 
 fn revealed_at_tick(tree: &Tree, side: Side, rate_tick: u32) -> Result<i128, Error> {
@@ -630,19 +641,20 @@ pub(crate) fn filled_amount(result: &ClearingResult, order: &Order) -> Result<i1
     })
 }
 
-// A bid stays in only if its collateral covers initial margin at its own rate, now.
-fn covers_margin(e: &Env, auction: &Auction, order: &Order, rate_tick: u32) -> bool {
+// A bid stays in only if what is left of its collateral covers initial margin at its rate, now.
+fn covers_margin(e: &Env, auction: &Auction, order: &Order, rate_tick: u32) -> Result<bool, Error> {
     let config = &auction.config;
+    let collateral = locker(e)?.backed(&config.collateral_token, &order.collateral);
     let required = margin_requirement(
         order.amount,
         rate_tick,
         config.term_days,
         config.initial_margin_bps,
     );
-    match (value_of(e, auction, order.collateral), required) {
+    Ok(match (value_of(e, auction, collateral), required) {
         (Ok(value), Ok(required)) => value >= required,
         _ => false,
-    }
+    })
 }
 
 fn open_for_commits(e: &Env, auction_id: u32, amount: i128) -> Result<Auction, Error> {
@@ -656,7 +668,7 @@ fn open_for_commits(e: &Env, auction_id: u32, amount: i128) -> Result<Auction, E
     Ok(auction)
 }
 
-fn accept(e: &Env, auction_id: u32, mut auction: Auction, order: Order) -> u32 {
+fn accept(e: &Env, auction_id: u32, mut auction: Auction, order: Order) -> Result<u32, Error> {
     let order_id = auction.next_order_id;
     auction.next_order_id += 1;
     storage::set_auction(e, auction_id, &auction);
@@ -666,13 +678,16 @@ fn accept(e: &Env, auction_id: u32, mut auction: Auction, order: Order) -> u32 {
     let contract = e.current_contract_address();
     let purchase = TokenClient::new(e, &auction.config.purchase_token);
     match order.side {
-        Side::Offer => purchase.transfer(&order.owner, &contract, &(order.amount + order.bond)),
+        Side::Offer => {
+            let cash = order
+                .amount
+                .checked_add(order.bond)
+                .ok_or(Error::Arithmetic)?;
+            purchase.transfer(&order.owner, &contract, &cash);
+        }
         Side::Bid => {
-            TokenClient::new(e, &auction.config.collateral_token).transfer(
-                &order.owner,
-                &contract,
-                &order.collateral,
-            );
+            let token = &auction.config.collateral_token;
+            locker(e)?.lock_collateral(token, &order.owner, &order.collateral);
             if order.bond > 0 {
                 purchase.transfer(&order.owner, &contract, &order.bond);
             }
@@ -688,16 +703,24 @@ fn accept(e: &Env, auction_id: u32, mut auction: Auction, order: Order) -> u32 {
         bond: order.bond,
     }
     .publish(e);
-    order_id
+    Ok(order_id)
 }
 
-fn pay_out(e: &Env, config: &AuctionConfig, order: &Order, bond_returned: i128) {
+fn pay_out(
+    e: &Env,
+    config: &AuctionConfig,
+    order: &Order,
+    bond_returned: i128,
+) -> Result<(), Error> {
     let cash = match order.side {
         Side::Offer => order.amount + bond_returned,
         Side::Bid => bond_returned,
     };
     pay_or_hold(e, &config.purchase_token, &order.owner, cash);
-    pay_or_hold(e, &config.collateral_token, &order.owner, order.collateral);
+    if order.side == Side::Bid {
+        locker(e)?.release_collateral(&config.collateral_token, &order.owner, &order.collateral);
+    }
+    Ok(())
 }
 
 // One account that cannot receive a token must not stop an auction from settling.

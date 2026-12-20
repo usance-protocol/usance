@@ -23,6 +23,7 @@ pub fn price_at(sale: &Sale, params: &LiquidationParams, now: u64) -> Result<Sal
 pub fn purchase(
     sale: &Sale,
     params: &SeriesParams,
+    lot: i128,
     price: i128,
     max_amount: i128,
 ) -> Result<Purchase, Error> {
@@ -37,7 +38,7 @@ pub fn purchase(
         )
     };
     let dust = params.liquidation.dust;
-    let mut collateral = sale.lot.min(max_amount);
+    let mut collateral = lot.min(max_amount);
     let mut paid = collateral_cost(
         collateral,
         price,
@@ -48,7 +49,7 @@ pub fn purchase(
     if paid > sale.target {
         paid = sale.target;
         collateral = buys(paid, Rounding::Up)?;
-    } else if collateral < sale.lot && paid < sale.target && sale.target - paid < dust {
+    } else if collateral < lot && paid < sale.target && sale.target - paid < dust {
         if sale.target <= dust {
             return Err(Error::LeavesDust);
         }

@@ -26,4 +26,6 @@ pub enum Error {
     InvalidLevel = 20,
     NothingOwed = 21,
     InsufficientReserve = 22,
+    CollateralShort = 23,
+    CollateralLeft = 24,
 }

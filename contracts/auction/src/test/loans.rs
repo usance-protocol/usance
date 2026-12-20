@@ -1,4 +1,4 @@
-use soroban_sdk::testutils::Address as _;
+use soroban_sdk::testutils::{Address as _, MockAuth, MockAuthInvoke};
 use soroban_sdk::token::{StellarAssetClient, TokenClient};
 use soroban_sdk::{Address, Error as HostError, IntoVal};
 use usance_interfaces::claim::ClaimTokenClient;
@@ -103,6 +103,39 @@ fn only_the_auction_can_open_series_debts_and_claims() {
             (loan.id, stranger.clone(), K, K).into_val(env),
         );
         assert!(locker.try_mint_claim(&loan.id, &stranger, &1, &K).is_err());
+        let move_collateral = (fixture.eurc.clone(), stranger.clone(), 1_i128);
+        if let Some(signer) = signer {
+            let gift = (stranger.clone(), locker.address.clone(), 1_i128).into_val(env);
+            let transfer = MockAuthInvoke {
+                contract: &fixture.eurc,
+                fn_name: "transfer",
+                args: gift,
+                sub_invokes: &[],
+            };
+            let lock = MockAuthInvoke {
+                contract: &locker.address,
+                fn_name: "lock_collateral",
+                args: move_collateral.clone().into_val(env),
+                sub_invokes: &[],
+            };
+            env.mock_auths(&[
+                MockAuth {
+                    address: signer,
+                    invoke: &lock,
+                },
+                MockAuth {
+                    address: &stranger,
+                    invoke: &transfer,
+                },
+            ]);
+        }
+        assert!(locker
+            .try_lock_collateral(&fixture.eurc, &stranger, &1)
+            .is_err());
+        sign("release_collateral", move_collateral.into_val(env));
+        assert!(locker
+            .try_release_collateral(&fixture.eurc, &stranger, &1)
+            .is_err());
         if let Some(signer) = signer {
             fixture.sign_only_at(
                 &claim.address,

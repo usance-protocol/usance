@@ -7,5 +7,5 @@ pub enum Error {
     InvalidConfig = 10,
     SourceUnusable = 11,
     SourcesDisagree = 12,
-    PriceAboveCap = 13,
+    PriceOutsideLimit = 13,
 }

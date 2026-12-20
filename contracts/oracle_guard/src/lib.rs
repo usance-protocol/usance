@@ -15,4 +15,4 @@ mod test;
 
 pub use contract::{OracleGuard, OracleGuardClient};
 pub use errors::Error;
-pub use types::{Feed, PriceConfig, PriceRecord, Source};
+pub use types::{Band, Cap, Feed, Limit, PriceConfig, PriceRecord, Source};

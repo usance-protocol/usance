@@ -97,12 +97,38 @@ CETES is real in the sense that matters for a test: Etherfuse issues it, 829 Tes
 
 Each row of the test table above, with the fixed result. Frozen at every step: after the bid, after clearing, during a sale, at repayment. A clawback of part and of all, with three borrowers leaving in any order: equal shares, and no payment above the balance. A value feed at each edge of its band. A loan of 10 million tokens with 18 decimals. The random conservation test gains freezes and clawbacks. Then one full loan and one sale on Testnet with CETES.
 
+## Found while building (20 Dec 2026)
+
+Choices made in code that add to the decision above:
+
+- **A sale whose collateral is gone can be written off.** After a full clawback a sale has nothing to sell, so it could never close, and while a sale is open no lender can redeem. `write_off` closes such a sale with its whole debt as shortfall. Anyone may call it, and the guardian's breaker at level 3 stops it, for the case where the issuer has promised to return the tokens.
+- **A loan with nothing left can be sold without a price.** Its value is zero at any price, so `start_liquidation` does not ask the guard. Otherwise a dead token's feed would block its loans for ever.
+- **Adding collateral is refused while a token is short.** Letting someone add tokens at the reduced value would hand them a large share of anything the issuer later returns, at the cost of the borrowers already there. A borrower who needs to restore margin can repay instead.
+- **A token is either lent or pledged, never both.** The auction records the role of each token the first time it is used and refuses an auction that would swap it. Otherwise the cash the locker holds for lenders in that token would hide missing collateral.
+- **Collateral that cannot be paid stays recorded for its owner.** If the owner cannot receive it, or it is worth nothing at that moment, it is held, not burned, and `withdraw_held` pays what it is worth when collected. A borrower who repaid during a full clawback gets the tokens if the issuer returns them.
+- **A token that delivers less than was sent is refused.** After each deposit the locker checks that its balance still covers everything recorded.
+- **Payouts round down and purchases round up in units.** A buyer who takes part of a lot uses up the units rounded up, so every payment leaves the rest worth at least as much per unit as before.
+- `mul_div` falls back to a 256-bit product only when the 128-bit product overflows, by binary long division. It is tested against the Soroban host's own 256-bit integers at every size. One old test expected an overflow where the true result fits; it now checks the exact result.
+- A value feed's band is set with the sources, in the same call. Setting them again is how the admin confirms a new value.
+- New views: `backing` on the locker shows what is recorded and what is held for a token.
+
+On Testnet (20 Dec 2026), with Etherfuse's CETES as collateral, guard `CCNE6NTLNFOG7IPUR7WDBD5ADDRKBX42TDHSJ6YTBQMXC4TDQSY34F3L`, auction `CAPHQ64ODBKULM4OLK3G5UFEH7J6LUTMY5YQSSSZUCKLMC573J2RPNFT` and locker `CAPEXZVWBSG5HV7Q7ZKEUIXQ3VAUULFA7SFCYYRWKGQ6JGFBF2BUJN32`:
+
+- The guard priced CETES from its RedStone value feed inside the band.
+- The borrowers' CETES went to the locker when they bid; the auction held none. The auction cleared and all three orders settled.
+- One borrower repaid 1.0001112 USDC and got all 30 CETES back. The locker's backing then showed recorded and balance equal.
+- A withdrawal past the margin was refused. A borrower left at exactly the margin was not sold within 90 minutes, because the price did not move against the loan. The margin sale on a real token is covered by the tests, not by this run.
+
+The record said "frozen at every step". The tests freeze the locker after a bid, before clearing, before settlement, at repayment and during a sale, and a buyer during a sale.
+
 ## Risks that remain
 
 - A full clawback leaves the lenders with nothing behind the loan. No contract can prevent it.
 - If an issuer pauses its token, no sale can deliver until it resumes.
 - If no approved buyer turns up, the sale keeps restarting and lenders wait. Letting lenders take the collateral in kind is a later record, and not every lender may hold such a token.
 - Upgradable tokens can change their rules after listing.
+- During a full clawback, anyone can write off a sale before the issuer returns the tokens, unless the guardian stops sales first. The lenders then lose what was returned.
+- An issuer that borrows against its own token can take the collateral back after it has been lent the cash. Listing such a token is trusting its issuer.
 
 ## Open items
 

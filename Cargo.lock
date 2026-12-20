@@ -2374,6 +2374,7 @@ name = "usance-math"
 version = "0.0.0"
 dependencies = [
  "proptest",
+ "soroban-sdk",
 ]
 
 [[package]]

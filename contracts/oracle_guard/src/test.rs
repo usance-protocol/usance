@@ -9,7 +9,7 @@ use usance_interfaces::oracle::{OracleError, PriceOracleClient};
 use usance_interfaces::redstone::RedStoneFeed;
 use usance_interfaces::sep40::{Asset, PriceData, PriceFeed};
 
-use crate::{Error, Feed, OracleGuard, OracleGuardClient, PriceConfig, Source};
+use crate::{Band, Cap, Error, Feed, Limit, OracleGuard, OracleGuardClient, PriceConfig, Source};
 
 const NOW: u64 = 1_800_000_000;
 const DAY: u64 = 86_400;
@@ -82,6 +82,13 @@ impl RedStoneFeed for RedStone {
     }
 }
 
+fn cap(price: i128) -> Limit {
+    Limit::Cap(Cap {
+        price,
+        growth_bps: 1_000,
+    })
+}
+
 struct Setup {
     env: Env,
     guard: OracleGuardClient<'static>,
@@ -152,8 +159,7 @@ impl Setup {
             ],
             quorum: 2,
             max_spread_bps: 200,
-            cap_price: 2 * DOLLAR,
-            cap_growth_bps: 1_000,
+            limit: cap(2 * DOLLAR),
         }
     }
 
@@ -337,6 +343,63 @@ fn the_cap_holds_when_all_sources_spike_and_grows_by_its_yearly_rate() {
 }
 
 #[test]
+fn a_fund_value_is_used_inside_its_band_and_refused_outside_it() {
+    let setup = Setup::new();
+    let feeds = &setup.xlm_feeds;
+    let value_mode = |change: &dyn Fn(&mut Band)| {
+        let mut band = Band {
+            value: DOLLAR,
+            growth_bps: 1_000,
+            tolerance_bps: 100,
+            discount_bps: 500,
+        };
+        change(&mut band);
+        let mut config = setup.config(feeds);
+        config.sources = config.sources.slice(0..1);
+        config.quorum = 1;
+        config.limit = Limit::Band(band);
+        config
+    };
+    let set = |change: &dyn Fn(&mut Band)| {
+        let config = value_mode(change);
+        setup.guard.try_set_sources(&setup.xlm, &config)
+    };
+    let says = |price: i128| {
+        setup.publish(feeds, [price, 0, 0]);
+        setup.publish(&setup.usdc_feeds, [DOLLAR; 3]);
+        setup.read()
+    };
+    let outside = Err(OracleError::Deviated);
+
+    for wrong in [
+        &(|b: &mut Band| b.value = 0) as &dyn Fn(&mut Band),
+        &|b| b.tolerance_bps = 10_000,
+        &|b| b.discount_bps = 10_000,
+    ] {
+        assert_eq!(set(wrong), Err(Ok(Error::InvalidConfig)));
+    }
+    let far = Err(Ok(Error::PriceOutsideLimit));
+    assert_eq!(set(&|b| b.value = DOLLAR * 2), far);
+    assert_eq!(set(&|b| b.value = DOLLAR / 2), far);
+    assert_eq!(set(&|_| {}), Ok(Ok(())));
+
+    for (edge, beyond) in [(95 * CENT, -1), (101 * CENT, 1)] {
+        assert_eq!(says(edge), Ok(edge));
+        assert_eq!(says(edge + beyond), outside);
+    }
+    assert_eq!(says(107 * DOLLAR), outside);
+
+    setup.env.ledger().set_timestamp(NOW + 365 * DAY);
+    let highest = DOLLAR * 11 / 10 * 101 / 100;
+    assert_eq!(says(highest), Ok(highest));
+    assert_eq!(says(highest + 1), outside);
+    assert_eq!(says(95 * CENT - 1), outside);
+    assert_eq!(says(95 * CENT), Ok(95 * CENT));
+    assert_eq!(set(&|b| b.value = 95 * CENT), Ok(Ok(())));
+    assert_eq!(says(95 * CENT - 1), Ok(95 * CENT - 1));
+}
+
+#[test]
 fn only_the_right_role_sets_sources_and_pauses_either_side() {
     let setup = Setup::new();
     let (env, guard) = (&setup.env, &setup.guard);
@@ -382,7 +445,7 @@ fn a_source_list_that_is_unsafe_or_not_working_is_refused() {
     assert_eq!(set(&|c| c.quorum = 1), invalid);
     assert_eq!(set(&|c| c.quorum = 4), invalid);
     assert_eq!(set(&|c| c.max_spread_bps = 10_000), invalid);
-    assert_eq!(set(&|c| c.cap_price = 0), invalid);
+    assert_eq!(set(&|c| c.limit = cap(0)), invalid);
     assert_eq!(
         set(&|c| {
             c.sources = c.sources.slice(0..1);
@@ -431,7 +494,7 @@ fn a_source_list_that_is_unsafe_or_not_working_is_refused() {
     setup.publish(&setup.xlm_feeds, [DOLLAR, DOLLAR, DOLLAR * 2]);
     assert_eq!(set(&|_| {}), refused(Error::SourcesDisagree));
     setup.publish(&setup.xlm_feeds, [2 * DOLLAR + 1_000_000; 3]);
-    assert_eq!(set(&|_| {}), refused(Error::PriceAboveCap));
+    assert_eq!(set(&|_| {}), refused(Error::PriceOutsideLimit));
     assert_eq!(setup.guard.sources(&setup.xlm).unwrap().config, good);
 }
 

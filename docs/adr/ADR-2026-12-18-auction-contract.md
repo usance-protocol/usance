@@ -45,7 +45,7 @@ PRD sections 6.1, 6.2 and FR-2. The clearing rule is already decided in `ADR-202
 
 **Phases** are derived from the stored timestamps and the ledger time, never stored: before commit start, commit (`start <= now < commit_end`), reveal (`commit_end <= now < reveal_end`), clearable (`now >= reveal_end`), then cleared, failed or cancelled.
 
-**Custody.** The auction contract holds lender USDC, borrower collateral and both bonds from commit until refund or settlement. Bonds are in the purchase token for both sides.
+**Custody.** The auction contract holds lender USDC, borrower collateral and both bonds from commit until refund or settlement. Bonds are in the purchase token for both sides. Changed by `ADR-2026-12-20-rwa-collateral.md`: the locker holds borrower collateral from the bid.
 
 **Commit, borrower.** Collateral must cover the worst case at the public rate cap, so the amount locked reveals nothing about the hidden rate:
 

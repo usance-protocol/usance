@@ -330,6 +330,11 @@ fn an_auction_only_accepts_parameters_inside_their_ranges() {
         fixture.client.try_auction(&0),
         Err(Ok(Error::AuctionNotFound))
     );
+    fixture.client.create_auction(&fixture.config());
+    assert_eq!(
+        rejected(|c| std::mem::swap(&mut c.collateral_token, &mut c.purchase_token)),
+        Error::TokenRoleTaken
+    );
 
     assert_eq!(
         rejected(|c| c.liquidation.buf_bps = 9_999),

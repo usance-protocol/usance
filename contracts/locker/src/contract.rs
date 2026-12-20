@@ -13,6 +13,7 @@ use usance_interfaces::{
 use usance_math::{bps_ceil, collateral_value, mul_div_floor, pro_rata, MathError};
 
 use crate::{
+    backing::Backing,
     errors::Error,
     events::{
         ClaimMinted, CollateralAdded, CollateralWithdrawn, HeldPaymentWithdrawn, ObligationOpened,
@@ -71,7 +72,7 @@ impl LockerContract {
         series.collected += amount;
         storage::set_series(e, series_id, &series);
 
-        let collateral_returned = if obligation.debt == 0 {
+        let released = if obligation.debt == 0 {
             storage::remove_obligation(e, series_id, &borrower);
             obligation.collateral
         } else {
@@ -80,12 +81,8 @@ impl LockerContract {
         };
         let locker = e.current_contract_address();
         TokenClient::new(e, &series.params.purchase_token).transfer(&payer, &locker, &amount);
-        pay_or_hold(
-            e,
-            &series.params.collateral_token,
-            &borrower,
-            collateral_returned,
-        );
+        let collateral_returned =
+            return_collateral(e, &series.params.collateral_token, &borrower, released)?;
         Repaid {
             series_id,
             borrower,
@@ -117,11 +114,7 @@ impl LockerContract {
             .checked_add(amount)
             .ok_or(Error::Arithmetic)?;
         storage::set_obligation(e, series_id, &borrower, &obligation);
-        TokenClient::new(e, &series.params.collateral_token).transfer(
-            &from,
-            e.current_contract_address(),
-            &amount,
-        );
+        take_collateral(e, &series.params.collateral_token, &from, amount)?;
         CollateralAdded {
             series_id,
             borrower,
@@ -151,12 +144,14 @@ impl LockerContract {
         if value_at(&price, &series.params, obligation.collateral)? < required {
             return Err(Error::InsufficientCollateral);
         }
+        let token = &series.params.collateral_token;
+        let backing = backing_of(e, token);
+        if backing.is_short() {
+            return Err(Error::CollateralShort);
+        }
+        storage::set_recorded(e, token, backing.recorded - amount);
         storage::set_obligation(e, series_id, &borrower, &obligation);
-        TokenClient::new(e, &series.params.collateral_token).transfer(
-            &e.current_contract_address(),
-            &borrower,
-            &amount,
-        );
+        TokenClient::new(e, token).transfer(&e.current_contract_address(), &borrower, &amount);
         CollateralWithdrawn {
             series_id,
             borrower,
@@ -178,12 +173,22 @@ impl LockerContract {
         if storage::breaker(e) >= NO_STARTS {
             return Err(Error::SalesStopped);
         }
-        let price = guarded_price(e, &series.params)?;
+        let backing = backing_of(e, &series.params.collateral_token);
+        let collateral = backing.tokens(obligation.collateral)?;
+        // Nothing is worth nothing at any price, so a dead token's feed cannot block its loans.
+        let price = if collateral == 0 {
+            Price {
+                value: 0,
+                decimals: 0,
+            }
+        } else {
+            guarded_price(e, &series.params)?
+        };
         let rules = &series.params.liquidation;
         let now = e.ledger().timestamp();
         if now < series.params.window_end {
             let required = bps_ceil(obligation.debt, series.params.maintenance_margin_bps)?;
-            if value_at(&price, &series.params, obligation.collateral)? >= required {
+            if value_at(&price, &series.params, collateral)? >= required {
                 return Err(Error::Healthy);
             }
         }
@@ -281,7 +286,15 @@ impl LockerContract {
         if price.value > max_price {
             return Err(Error::PriceTooHigh);
         }
-        let bought = purchase(&sale, &series.params, price.value, max_amount)?;
+        let collateral = series.params.collateral_token.clone();
+        let backing = backing_of(e, &collateral);
+        let lot = backing.tokens(sale.lot)?;
+        let bought = purchase(&sale, &series.params, lot, price.value, max_amount)?;
+        let units = if bought.collateral == lot {
+            sale.lot
+        } else {
+            backing.units(bought.collateral)?.min(sale.lot)
+        };
 
         let to_lenders = bought.paid.min(sale.debt);
         let to_starter = (bought.paid - to_lenders).min(sale.starter_share);
@@ -289,12 +302,11 @@ impl LockerContract {
         sale.debt -= to_lenders;
         sale.starter_share -= to_starter;
         sale.target -= bought.paid;
-        sale.lot -= bought.collateral;
+        sale.lot -= units;
         series.collected += to_lenders;
         series.on_sale -= bought.paid;
 
         let cash = series.params.purchase_token.clone();
-        let collateral = series.params.collateral_token.clone();
         let closed = sale.target == 0 || sale.lot == 0;
         if closed {
             series.on_sale -= sale.target;
@@ -304,6 +316,7 @@ impl LockerContract {
             storage::set_sale(e, series_id, sale_id, &sale);
         }
         storage::set_series(e, series_id, &series);
+        storage::set_recorded(e, &collateral, backing.recorded - units);
         if to_reserve > 0 {
             storage::set_reserve(e, &cash, storage::get_reserve(e, &cash) + to_reserve);
         }
@@ -323,17 +336,45 @@ impl LockerContract {
         }
         .publish(e);
         if closed {
-            pay_or_hold(e, &collateral, &sale.borrower, sale.lot);
+            let surplus = return_collateral(e, &collateral, &sale.borrower, sale.lot)?;
             SaleClosed {
                 series_id,
                 borrower: sale.borrower,
                 sale_id,
-                surplus: sale.lot,
+                surplus,
                 shortfall: sale.debt,
             }
             .publish(e);
         }
         Ok(bought)
+    }
+
+    /// Closes a sale whose collateral the issuer has taken back in full. Anyone may call.
+    pub fn write_off(e: &Env, series_id: u32, sale_id: u32) -> Result<(), Error> {
+        let mut series = Self::series(e, series_id)?;
+        let sale = Self::sale(e, series_id, sale_id)?;
+        if storage::breaker(e) >= NO_PURCHASES {
+            return Err(Error::SalesStopped);
+        }
+        let token = &series.params.collateral_token;
+        let backing = backing_of(e, token);
+        if backing.tokens(sale.lot)? > 0 {
+            return Err(Error::CollateralLeft);
+        }
+        storage::set_recorded(e, token, backing.recorded - sale.lot);
+        series.on_sale -= sale.target;
+        series.open_sales -= 1;
+        storage::set_series(e, series_id, &series);
+        storage::remove_sale(e, series_id, sale_id);
+        SaleClosed {
+            series_id,
+            borrower: sale.borrower,
+            sale_id,
+            surplus: 0,
+            shortfall: sale.debt,
+        }
+        .publish(e);
+        Ok(())
     }
 
     /// Stops sales: 0 nothing, 1 starts, 2 also restarts, 3 also purchases. Guardian only.
@@ -355,11 +396,16 @@ impl LockerContract {
         to: Address,
     ) -> Result<i128, Error> {
         owner.require_auth();
-        let amount = storage::get_held(e, &token, &owner);
+        let units = storage::get_held(e, &token, &owner);
+        let backing = backing_of(e, &token);
+        let amount = backing.tokens(units)?;
         if amount == 0 {
             return Err(Error::NothingOwed);
         }
         storage::set_held(e, &token, &owner, 0);
+        if backing.recorded > 0 {
+            storage::set_recorded(e, &token, backing.recorded - units);
+        }
         TokenClient::new(e, &token).transfer(&e.current_contract_address(), &to, &amount);
         HeldPaymentWithdrawn {
             token,
@@ -426,8 +472,10 @@ impl LockerContract {
         let series = Self::series(e, series_id)?;
         let obligation = Self::obligation(e, series_id, borrower)?;
         let price = guarded_price(e, &series.params)?;
+        let backing = backing_of(e, &series.params.collateral_token);
+        let collateral = backing.tokens(obligation.collateral)?;
         Ok(Health {
-            collateral_value: value_at(&price, &series.params, obligation.collateral)?,
+            collateral_value: value_at(&price, &series.params, collateral)?,
             maintenance_required: bps_ceil(obligation.debt, series.params.maintenance_margin_bps)?,
         })
     }
@@ -454,6 +502,11 @@ impl LockerContract {
         price_at(&sale, &series.params.liquidation, e.ledger().timestamp())
     }
 
+    /// Returns the collateral recorded in a token and what the locker holds of it.
+    pub fn backing(e: &Env, token: Address) -> Backing {
+        backing_of(e, &token)
+    }
+
     /// Returns the sale breaker level.
     pub fn sale_breaker(e: &Env) -> u32 {
         storage::breaker(e)
@@ -477,6 +530,27 @@ impl LockerContract {
 
 #[contractimpl]
 impl Locker for LockerContract {
+    fn lock_collateral(e: Env, token: Address, from: Address, amount: i128) {
+        storage::auction(&e).require_auth();
+        if let Err(error) = take_collateral(&e, &token, &from, amount) {
+            soroban_sdk::panic_with_error!(&e, error);
+        }
+    }
+
+    fn release_collateral(e: Env, token: Address, to: Address, amount: i128) {
+        storage::auction(&e).require_auth();
+        if let Err(error) = return_collateral(&e, &token, &to, amount) {
+            soroban_sdk::panic_with_error!(&e, error);
+        }
+    }
+
+    fn backed(e: Env, token: Address, amount: i128) -> i128 {
+        match backing_of(&e, &token).tokens(amount) {
+            Ok(tokens) => tokens,
+            Err(error) => soroban_sdk::panic_with_error!(&e, Error::from(error)),
+        }
+    }
+
     fn open_series(e: Env, series_id: u32, params: SeriesParams) -> Address {
         storage::auction(&e).require_auth();
         if storage::get_series(&e, series_id).is_some() {
@@ -646,16 +720,58 @@ fn redemption_value(series: &mut Series, amount: i128) -> Result<i128, Error> {
     )?)
 }
 
+fn backing_of(e: &Env, token: &Address) -> Backing {
+    Backing {
+        recorded: storage::get_recorded(e, token),
+        balance: TokenClient::new(e, token).balance(&e.current_contract_address()),
+    }
+}
+
+// Refuses a token that is already short, and one that delivers less than was sent.
+fn take_collateral(e: &Env, token: &Address, from: &Address, amount: i128) -> Result<(), Error> {
+    if amount <= 0 {
+        return Err(Error::InvalidAmount);
+    }
+    let recorded = storage::get_recorded(e, token)
+        .checked_add(amount)
+        .ok_or(Error::Arithmetic)?;
+    storage::set_recorded(e, token, recorded);
+    TokenClient::new(e, token).transfer(from, e.current_contract_address(), &amount);
+    if backing_of(e, token).is_short() {
+        return Err(Error::CollateralShort);
+    }
+    Ok(())
+}
+
+// Pays what `units` are worth now. Units that cannot be paid stay recorded for their owner.
+fn return_collateral(e: &Env, token: &Address, to: &Address, units: i128) -> Result<i128, Error> {
+    if units == 0 {
+        return Ok(0);
+    }
+    let backing = backing_of(e, token);
+    let tokens = backing.tokens(units)?;
+    if tokens > 0 && try_pay(e, token, to, tokens) {
+        storage::set_recorded(e, token, backing.recorded - units);
+        return Ok(tokens);
+    }
+    hold(e, token, to, units);
+    Ok(0)
+}
+
 fn pay_or_hold(e: &Env, token: &Address, to: &Address, amount: i128) {
     if amount > 0 && !try_pay(e, token, to, amount) {
-        storage::set_held(e, token, to, storage::get_held(e, token, to) + amount);
-        PaymentHeld {
-            token: token.clone(),
-            owner: to.clone(),
-            amount,
-        }
-        .publish(e);
+        hold(e, token, to, amount);
     }
+}
+
+fn hold(e: &Env, token: &Address, owner: &Address, amount: i128) {
+    storage::set_held(e, token, owner, storage::get_held(e, token, owner) + amount);
+    PaymentHeld {
+        token: token.clone(),
+        owner: owner.clone(),
+        amount,
+    }
+    .publish(e);
 }
 
 fn numbered(e: &Env, prefix: &[u8], number: u32) -> String {

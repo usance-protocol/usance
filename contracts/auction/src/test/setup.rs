@@ -1,6 +1,8 @@
 use soroban_sdk::{
     contract, contractimpl, contracttype,
-    testutils::{Address as _, IssuerFlags, Ledger as _, MockAuth, MockAuthInvoke},
+    testutils::{
+        Address as _, IssuerFlags, Ledger as _, MockAuth, MockAuthInvoke, StellarAssetIssuer,
+    },
     token::{StellarAssetClient, TokenClient},
     Address, BytesN, Env, Val, Vec,
 };
@@ -10,7 +12,7 @@ use usance_locker::{LockerContract, LockerContractClient};
 
 use crate::{commitment::commitment, AuctionConfig, AuctionContract, AuctionContractClient, Side};
 
-mod claim_wasm {
+pub mod claim_wasm {
     soroban_sdk::contractimport!(
         file = "../../target/wasm32v1-none/release/usance_claim_token.wasm"
     );
@@ -80,6 +82,7 @@ pub struct Fixture {
     pub guardian: Address,
     pub usdc: Address,
     pub eurc: Address,
+    pub eurc_issuer: StellarAssetIssuer,
 }
 
 impl Fixture {
@@ -94,7 +97,9 @@ impl Fixture {
         usdc.issuer().set_flag(IssuerFlags::RevocableFlag);
         let usdc = usdc.address();
         let eurc = env.register_stellar_asset_contract_v2(Address::generate(&env));
-        eurc.issuer().set_flag(IssuerFlags::RevocableFlag);
+        let eurc_issuer = eurc.issuer();
+        eurc_issuer.set_flag(IssuerFlags::RevocableFlag);
+        eurc_issuer.set_flag(IssuerFlags::ClawbackEnabledFlag);
         let eurc = eurc.address();
         let oracle = MockOracleClient::new(&env, &env.register(MockOracle, ()));
         oracle.set_price(&EUR_USD);
@@ -116,6 +121,7 @@ impl Fixture {
             guardian,
             usdc,
             eurc,
+            eurc_issuer,
         }
     }
 
@@ -203,6 +209,10 @@ impl Fixture {
 
     pub fn freeze(&self, token: &Address, account: &Address, frozen: bool) {
         StellarAssetClient::new(&self.env, token).set_authorized(account, &!frozen);
+    }
+
+    pub fn claw_back(&self, account: &Address, amount: i128) {
+        StellarAssetClient::new(&self.env, &self.eurc).clawback(account, &amount);
     }
 
     pub fn claims_of(&self, id: u32, account: &Address) -> i128 {
