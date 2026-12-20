@@ -1,9 +1,10 @@
 use soroban_sdk::{
     contract, contractimpl, contracttype,
-    testutils::{Address as _, Ledger as _, MockAuth, MockAuthInvoke},
+    testutils::{Address as _, IssuerFlags, Ledger as _, MockAuth, MockAuthInvoke},
     token::{StellarAssetClient, TokenClient},
     Address, BytesN, Env, Val, Vec,
 };
+use usance_interfaces::locker::LiquidationParams;
 use usance_interfaces::oracle::{OracleError, Price, PriceOracle};
 use usance_locker::{LockerContract, LockerContractClient};
 
@@ -89,16 +90,21 @@ impl Fixture {
         let admin = Address::generate(&env);
         let guardian = Address::generate(&env);
         let issuer = Address::generate(&env);
-        let usdc = env
-            .register_stellar_asset_contract_v2(issuer.clone())
-            .address();
-        let eurc = env.register_stellar_asset_contract_v2(issuer).address();
+        let usdc = env.register_stellar_asset_contract_v2(issuer.clone());
+        usdc.issuer().set_flag(IssuerFlags::RevocableFlag);
+        let usdc = usdc.address();
+        let eurc = env.register_stellar_asset_contract_v2(Address::generate(&env));
+        eurc.issuer().set_flag(IssuerFlags::RevocableFlag);
+        let eurc = eurc.address();
         let oracle = MockOracleClient::new(&env, &env.register(MockOracle, ()));
         oracle.set_price(&EUR_USD);
         let id = env.register(AuctionContract, (admin.clone(), guardian.clone()));
         let client = AuctionContractClient::new(&env, &id);
         let claim_wasm = env.deployer().upload_contract_wasm(claim_wasm::WASM);
-        let locker_id = env.register(LockerContract, (id.clone(), claim_wasm));
+        let locker_id = env.register(
+            LockerContract,
+            (admin.clone(), guardian.clone(), id.clone(), claim_wasm),
+        );
         let locker = LockerContractClient::new(&env, &locker_id);
         client.set_locker(&locker_id);
         Self {
@@ -130,6 +136,17 @@ impl Fixture {
             maintenance_margin_bps: 10_250,
             servicing_fee_bps: 30,
             repurchase_window: 24 * HOUR,
+            liquidation: LiquidationParams {
+                buf_bps: 12_000,
+                cut_bps: 9_900,
+                step: 60,
+                tail: 3_600,
+                cusp_bps: 6_000,
+                penalty_bps: 500,
+                starter_share_bps: 2_000,
+                dust: 50 * UNIT,
+                cap: 100_000 * UNIT,
+            },
         }
     }
 
@@ -182,6 +199,10 @@ impl Fixture {
 
     pub fn eurc_of(&self, account: &Address) -> i128 {
         TokenClient::new(&self.env, &self.eurc).balance(account)
+    }
+
+    pub fn freeze(&self, token: &Address, account: &Address, frozen: bool) {
+        StellarAssetClient::new(&self.env, token).set_authorized(account, &!frozen);
     }
 
     pub fn claims_of(&self, id: u32, account: &Address) -> i128 {

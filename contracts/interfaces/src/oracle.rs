@@ -14,7 +14,7 @@ pub struct Price {
 pub enum OracleError {
     Unavailable = 1,
     Stale = 2,
-    Capped = 3,
+    DecimalsChanged = 3,
     Deviated = 4,
     Paused = 5,
 }

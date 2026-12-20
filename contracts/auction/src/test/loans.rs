@@ -93,13 +93,16 @@ fn only_the_auction_can_open_series_debts_and_claims() {
         assert!(locker.try_open_series(&7, &series.params).is_err());
         sign(
             "open_obligation",
-            (loan.id, stranger.clone(), 1_i128, 0_i128).into_val(env),
+            (loan.id, stranger.clone(), 1_i128, 1_i128, 0_i128).into_val(env),
         );
         assert!(locker
-            .try_open_obligation(&loan.id, &stranger, &1, &0)
+            .try_open_obligation(&loan.id, &stranger, &1, &1, &0)
             .is_err());
-        sign("mint_claim", (loan.id, stranger.clone(), K).into_val(env));
-        assert!(locker.try_mint_claim(&loan.id, &stranger, &K).is_err());
+        sign(
+            "mint_claim",
+            (loan.id, stranger.clone(), K, K).into_val(env),
+        );
+        assert!(locker.try_mint_claim(&loan.id, &stranger, &1, &K).is_err());
         if let Some(signer) = signer {
             fixture.sign_only_at(
                 &claim.address,
@@ -120,13 +123,13 @@ fn only_the_auction_can_open_series_debts_and_claims() {
         .try_open_series(&loan.id, &series.params)
         == exists));
     assert!(as_auction(&|| locker
-        .try_open_obligation(&loan.id, &stranger, &0, &0)
+        .try_open_obligation(&loan.id, &stranger, &1, &0, &0)
         .is_err()));
     assert!(as_auction(&|| locker
-        .try_open_obligation(&9, &stranger, &1, &0)
+        .try_open_obligation(&9, &stranger, &1, &1, &0)
         .is_err()));
     assert!(as_auction(&|| locker
-        .try_mint_claim(&loan.id, &stranger, &0)
+        .try_mint_claim(&loan.id, &stranger, &1, &0)
         .is_err()));
 
     assert_eq!(locker.series(&loan.id), series);
@@ -271,8 +274,8 @@ fn a_holder_cannot_redeem_early_twice_or_from_an_unpaid_series() {
         );
         assert!(redeem(lender, LOAN_FACE - sold + 1).is_err());
         assert!(redeem(&stranger, 1).is_err());
-        assert_eq!(redeem(&buyer, sold), Ok(Ok(())));
-        assert_eq!(redeem(lender, LOAN_FACE - sold), Ok(Ok(())));
+        assert_eq!(redeem(&buyer, sold), Ok(Ok(sold)));
+        assert_eq!(redeem(lender, LOAN_FACE - sold), Ok(Ok(LOAN_FACE - sold)));
         assert_eq!(redeem(lender, 1), Err(Ok(LockerError::InvalidAmount)));
         assert_eq!(redeem(&buyer, 1), Err(Ok(LockerError::InvalidAmount)));
 
@@ -283,4 +286,87 @@ fn a_holder_cannot_redeem_early_twice_or_from_an_unpaid_series() {
         assert_eq!(fixture.usdc_of(&locker.address), 1);
         assert_eq!(fixture.eurc_of(borrower), COLLATERAL);
     }
+}
+
+#[test]
+fn an_early_redeemer_cannot_be_paid_before_every_matched_order_is_settled() {
+    const LATE_OFFER: usize = 1;
+    const UNPAID_BID: usize = 3;
+    for missing in [LATE_OFFER, UNPAID_BID] {
+        let fixture = Fixture::new();
+        let id = fixture.in_commit_phase();
+        let (early, first_offer) = fixture.offer(id, K, 400);
+        let (_, late_offer) = fixture.offer(id, K, 400);
+        let (payer, paid_bid) = fixture.bid(id, K, 400);
+        let (_, unpaid_bid) = fixture.bid(id, K, 400);
+        let orders = [first_offer, late_offer, paid_bid, unpaid_bid];
+        fixture.in_reveal_phase();
+        for order in orders {
+            fixture.reveal(id, order, 400);
+        }
+        fixture.after_reveal();
+        fixture.client.clear(&id);
+        for (n, order) in orders.iter().enumerate() {
+            if n != missing {
+                fixture.client.settle(&id, order);
+            }
+        }
+        fixture.locker.repay(&id, &payer, &payer, &LOAN_DEBT);
+        fixture.set_time(WINDOW_END);
+
+        let redeem = || fixture.locker.try_redeem(&id, &early, &LOAN_FACE);
+        assert_eq!(redeem(), Err(Ok(LockerError::SeriesNotResolved)));
+        fixture.client.settle(&id, &orders[missing]);
+        assert_eq!(redeem(), Err(Ok(LockerError::SeriesNotResolved)));
+    }
+}
+
+#[test]
+fn an_owner_who_cannot_receive_a_token_cannot_block_settlement() {
+    let fixture = Fixture::new();
+    let id = fixture.in_commit_phase();
+    let (lender, offer) = fixture.offer(id, K, 400);
+    let (borrower, bid) = fixture.bid(id, K, 400);
+    fixture.in_reveal_phase();
+    fixture.reveal(id, offer, 400);
+    fixture.reveal(id, bid, 400);
+    fixture.after_reveal();
+    fixture.client.clear(&id);
+
+    fixture.freeze(&fixture.usdc, &lender, true);
+    fixture.freeze(&fixture.usdc, &borrower, true);
+    assert_eq!(fixture.client.try_settle(&id, &offer), Ok(Ok(K)));
+    assert_eq!(fixture.client.try_settle(&id, &bid), Ok(Ok(K)));
+    assert_eq!(fixture.claims_of(id, &lender), LOAN_FACE);
+    assert_eq!(fixture.locker.obligation(&id, &borrower).debt, LOAN_DEBT);
+
+    let client = &fixture.client;
+    let (owed_lender, owed_borrower) = (5 * UNIT, K - FEE + 5 * UNIT);
+    assert_eq!(client.held(&fixture.usdc, &lender), owed_lender);
+    assert_eq!(client.held(&fixture.usdc, &borrower), owed_borrower);
+    let safe = Address::generate(&fixture.env);
+    let args = (fixture.usdc.clone(), borrower.clone(), safe.clone()).into_val(&fixture.env);
+    fixture.sign_only(&lender, "withdraw_held", args);
+    assert!(client
+        .try_withdraw_held(&fixture.usdc, &borrower, &safe)
+        .is_err());
+    fixture.sign_all();
+    assert!(client
+        .try_withdraw_held(&fixture.usdc, &borrower, &borrower)
+        .is_err());
+    assert_eq!(
+        client.withdraw_held(&fixture.usdc, &borrower, &safe),
+        owed_borrower
+    );
+    assert_eq!(
+        client.withdraw_held(&fixture.usdc, &lender, &safe),
+        owed_lender
+    );
+    let again = client.try_withdraw_held(&fixture.usdc, &borrower, &safe);
+    assert_eq!(again, Err(Ok(Error::NothingOwed)));
+    assert_eq!(fixture.usdc_of(&safe), owed_borrower + owed_lender);
+    assert_eq!(
+        fixture.usdc_of(&client.address),
+        client.reserve(&fixture.usdc)
+    );
 }

@@ -26,4 +26,6 @@ pub enum Error {
     InvalidFee = 20,
     LockerNotSet = 21,
     LockerAlreadySet = 22,
+    InvalidLiquidation = 23,
+    NothingOwed = 24,
 }

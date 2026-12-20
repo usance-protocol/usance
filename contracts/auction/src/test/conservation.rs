@@ -46,6 +46,7 @@ proptest! {
         feed in feed(),
         settle_backwards in any::<bool>(),
         repaid_percent in prop_oneof![Just(0_i128), Just(37), Just(100)],
+        price_percent in 20_i128..120,
     ) {
         let fixture = Fixture::new();
         let id = fixture.in_commit_phase();
@@ -146,17 +147,42 @@ proptest! {
         prop_assert_eq!(collected + locker.series(&id).debt, series.debt);
 
         fixture.set_time(WINDOW_END);
+        fixture.oracle.set_price(&(EUR_USD * price_percent / 100));
+        let buyer = fixture.funded(1_000_000 * UNIT, 0);
+        for (n, (borrower, debt)) in borrowers.iter().zip(&debts).enumerate() {
+            if debt * repaid_percent / 100 == *debt {
+                continue;
+            }
+            let sale = locker.start_liquidation(&id, borrower, &buyer);
+            fixture.set_time(WINDOW_END + 1_000 * (n as u64 + 1));
+            let lot = locker.sale(&id, &sale).lot;
+            let _ = locker.try_take(&id, &sale, &buyer, &(lot / 3), &i128::MAX);
+            if locker.series(&id).open_sales > 0 {
+                let on_sale = locker.sale(&id, &sale).target;
+                prop_assert_eq!(locker.series(&id).on_sale, on_sale);
+                locker.take(&id, &sale, &buyer, &i128::MAX, &i128::MAX);
+            }
+        }
+        let sold = locker.series(&id);
+        let penalties = locker.reserve(&fixture.usdc);
+        prop_assert_eq!((sold.debt, sold.on_sale, sold.open_sales), (0, 0, 0));
+        prop_assert_eq!(fixture.usdc_of(&locker.address), sold.collected + penalties);
+        prop_assert_eq!(fixture.eurc_of(&locker.address), 0);
+        prop_assert!(sold.collected <= series.debt);
+
+        let par = sold.collected >= sold.claims;
+        let mut paid = 0;
         for lender in &lenders {
             let held = fixture.claims_of(id, lender);
-            let redeemed = locker.try_redeem(&id, lender, &held).is_ok();
-            prop_assert_eq!(redeemed, repaid_percent == 100);
+            let expected = if par { held } else { held * sold.collected / sold.claims };
+            let received = locker.redeem(&id, lender, &held);
+            prop_assert_eq!(received, expected);
+            paid += received;
         }
         let after = locker.series(&id);
-        if repaid_percent == 100 {
-            prop_assert_eq!((after.debt, after.claims), (0, 0));
-            prop_assert_eq!(after.collected, series.debt - series.claims);
-            prop_assert_eq!(fixture.eurc_of(&locker.address), 0);
-        }
-        prop_assert_eq!(fixture.usdc_of(&locker.address), after.collected);
+        prop_assert_eq!(after.claims, 0);
+        prop_assert_eq!(after.collected, sold.collected - paid);
+        prop_assert_eq!(fixture.usdc_of(&locker.address), after.collected + penalties);
+        prop_assert!(par || after.collected < lenders.len() as i128);
     }
 }

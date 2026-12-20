@@ -331,6 +331,50 @@ fn an_auction_only_accepts_parameters_inside_their_ranges() {
         Err(Ok(Error::AuctionNotFound))
     );
 
+    assert_eq!(
+        rejected(|c| c.liquidation.buf_bps = 9_999),
+        Error::InvalidLiquidation
+    );
+    assert_eq!(
+        rejected(|c| c.liquidation.cut_bps = 0),
+        Error::InvalidLiquidation
+    );
+    assert_eq!(
+        rejected(|c| c.liquidation.cut_bps = 10_000),
+        Error::InvalidLiquidation
+    );
+    assert_eq!(
+        rejected(|c| c.liquidation.step = 0),
+        Error::InvalidLiquidation
+    );
+    assert_eq!(
+        rejected(|c| c.liquidation.tail = 59),
+        Error::InvalidLiquidation
+    );
+    assert_eq!(
+        rejected(|c| c.liquidation.cusp_bps = 0),
+        Error::InvalidLiquidation
+    );
+    assert_eq!(
+        rejected(|c| c.liquidation.cusp_bps = 8_334),
+        Error::InvalidLiquidation
+    );
+    assert_eq!(
+        rejected(|c| c.liquidation.penalty_bps = 10_001),
+        Error::InvalidLiquidation
+    );
+    assert_eq!(
+        rejected(|c| c.liquidation.starter_share_bps = 10_001),
+        Error::InvalidLiquidation
+    );
+    assert_eq!(
+        rejected(|c| c.liquidation.dust = 0),
+        Error::InvalidLiquidation
+    );
+    assert_eq!(
+        rejected(|c| c.liquidation.cap = 0),
+        Error::InvalidLiquidation
+    );
     let mut config = fixture.config();
     config.rate_cap_ticks = 8_190;
     config.initial_margin_bps = 10_000;
