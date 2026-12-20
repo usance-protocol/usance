@@ -111,6 +111,57 @@ pub fn collateral_value(
     collateral_decimals: u32,
     purchase_decimals: u32,
 ) -> Result<i128, MathError> {
+    let (numerator, denominator) = price_ratio(
+        price,
+        price_decimals,
+        collateral_decimals,
+        purchase_decimals,
+    )?;
+    mul_div_floor(amount, numerator, denominator)
+}
+
+// What a buyer pays for collateral: rounds up.
+pub fn collateral_cost(
+    amount: i128,
+    price: i128,
+    price_decimals: u32,
+    collateral_decimals: u32,
+    purchase_decimals: u32,
+) -> Result<i128, MathError> {
+    let (numerator, denominator) = price_ratio(
+        price,
+        price_decimals,
+        collateral_decimals,
+        purchase_decimals,
+    )?;
+    mul_div_ceil(amount, numerator, denominator)
+}
+
+// Collateral that a payment buys.
+pub fn collateral_for(
+    payment: i128,
+    price: i128,
+    price_decimals: u32,
+    collateral_decimals: u32,
+    purchase_decimals: u32,
+    rounding: Rounding,
+) -> Result<i128, MathError> {
+    let (numerator, denominator) = price_ratio(
+        price,
+        price_decimals,
+        collateral_decimals,
+        purchase_decimals,
+    )?;
+    mul_div(payment, denominator, numerator, rounding)
+}
+
+// Purchase base units per collateral base unit, as a fraction.
+fn price_ratio(
+    price: i128,
+    price_decimals: u32,
+    collateral_decimals: u32,
+    purchase_decimals: u32,
+) -> Result<(i128, i128), MathError> {
     let divisor_decimals = price_decimals
         .checked_add(collateral_decimals)
         .ok_or(MathError::Overflow)?;
@@ -118,10 +169,27 @@ pub fn collateral_value(
         let scaled = price
             .checked_mul(pow10(purchase_decimals - divisor_decimals)?)
             .ok_or(MathError::Overflow)?;
-        mul_div_floor(amount, scaled, 1)
+        Ok((scaled, 1))
     } else {
-        mul_div_floor(amount, price, pow10(divisor_decimals - purchase_decimals)?)
+        Ok((price, pow10(divisor_decimals - purchase_decimals)?))
     }
+}
+
+const DECAY_ONE: i128 = 1_000_000_000_000;
+
+// MakerDAO's StairstepExponentialDecrease: top x cut^steps, rounded down.
+pub fn stairstep_price(top: i128, cut_bps: u32, steps: u64) -> Result<i128, MathError> {
+    let mut base = mul_div_floor(DECAY_ONE, i128::from(cut_bps), BPS)?;
+    let mut factor = DECAY_ONE;
+    let mut left = steps;
+    while left > 0 {
+        if left & 1 == 1 {
+            factor = mul_div_floor(factor, base, DECAY_ONE)?;
+        }
+        base = mul_div_floor(base, base, DECAY_ONE)?;
+        left >>= 1;
+    }
+    mul_div_floor(top, factor, DECAY_ONE)
 }
 
 #[cfg(test)]
@@ -223,5 +291,34 @@ mod tests {
         );
         assert!(collateral_value(MAX_CLASSIC, 108_000_000_000_000, 14, 7, 7).is_ok());
         assert!(margin_requirement(MAX_CLASSIC, 8_190, 3_650, 20_000).is_ok());
+    }
+
+    #[test]
+    fn a_sale_price_falls_in_steps_and_a_purchase_never_favours_the_buyer() {
+        let top = 129_600_000_000_000;
+        assert_eq!(stairstep_price(top, 9_900, 0), Ok(top));
+        assert_eq!(stairstep_price(top, 9_900, 1), Ok(128_304_000_000_000));
+        assert_eq!(stairstep_price(top, 9_900, 2), Ok(127_020_960_000_000));
+        assert_eq!(stairstep_price(top, 9_900, u64::MAX), Ok(0));
+        assert_eq!(stairstep_price(top, 0, 1), Ok(0));
+        let mut last = top;
+        for steps in 1..300 {
+            let price = stairstep_price(top, 9_900, steps).unwrap();
+            assert!(price < last);
+            last = price;
+        }
+
+        assert_eq!(collateral_cost(1, 199, 2, 0, 0), Ok(2));
+        assert_eq!(collateral_cost(10_000_000, top, 14, 7, 7), Ok(12_960_000));
+        let buys = |rounding| collateral_for(10, 3, 0, 0, 0, rounding);
+        assert_eq!((buys(Rounding::Down), buys(Rounding::Up)), (Ok(3), Ok(4)));
+        assert_eq!(
+            collateral_for(12_960_000, top, 14, 7, 7, Rounding::Up),
+            Ok(10_000_000)
+        );
+        assert_eq!(
+            collateral_for(1, 0, 0, 0, 0, Rounding::Up),
+            Err(MathError::DivisionByZero)
+        );
     }
 }
