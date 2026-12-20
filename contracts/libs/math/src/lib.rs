@@ -102,6 +102,15 @@ fn pow10(exponent: u32) -> Result<i128, MathError> {
     10_i128.checked_pow(exponent).ok_or(MathError::Overflow)
 }
 
+// The same number with another count of decimals.
+pub fn rescale(value: i128, from: u32, to: u32, rounding: Rounding) -> Result<i128, MathError> {
+    if to >= from {
+        mul_div(value, pow10(to - from)?, 1, rounding)
+    } else {
+        mul_div(value, 1, pow10(from - to)?, rounding)
+    }
+}
+
 // Value of collateral in purchase-token base units, rounded down. `price` is whole
 // purchase tokens per whole collateral token, scaled by 10^price_decimals.
 pub fn collateral_value(
@@ -281,6 +290,16 @@ mod tests {
         );
         assert_eq!(collateral_value(5, 3, 0, 0, 2), Ok(1_500));
         assert_eq!(collateral_value(1, 199, 2, 0, 0), Ok(1));
+
+        assert_eq!(rescale(107, 2, 14, Rounding::Up), Ok(107_000_000_000_000));
+        assert_eq!(rescale(19_999, 18, 14, Rounding::Down), Ok(1));
+        assert_eq!(rescale(10_001, 18, 14, Rounding::Up), Ok(2));
+        assert_eq!(rescale(7, 14, 14, Rounding::Down), Ok(7));
+        assert_eq!(
+            rescale(i128::MAX, 13, 14, Rounding::Down),
+            Err(MathError::Overflow)
+        );
+        assert_eq!(rescale(1, 99, 14, Rounding::Up), Err(MathError::Overflow));
     }
 
     #[test]
