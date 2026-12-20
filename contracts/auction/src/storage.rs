@@ -17,6 +17,7 @@ enum DataKey {
     Result(u32),
     Reserve(Address),
     Locker,
+    Held(Address, Address),
 }
 
 pub fn extend_instance(env: &Env) {
@@ -121,6 +122,19 @@ pub fn get_reserve(env: &Env, token: &Address) -> i128 {
 
 pub fn set_reserve(env: &Env, token: &Address, amount: i128) {
     let key = DataKey::Reserve(token.clone());
+    env.storage().persistent().set(&key, &amount);
+    env.storage()
+        .persistent()
+        .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+}
+
+pub fn get_held(env: &Env, token: &Address, owner: &Address) -> i128 {
+    let key = DataKey::Held(token.clone(), owner.clone());
+    env.storage().persistent().get(&key).unwrap_or(0)
+}
+
+pub fn set_held(env: &Env, token: &Address, owner: &Address, amount: i128) {
+    let key = DataKey::Held(token.clone(), owner.clone());
     env.storage().persistent().set(&key, &amount);
     env.storage()
         .persistent()

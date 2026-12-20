@@ -121,3 +121,24 @@ pub struct Settled {
     pub obligation: i128,
     pub fee: i128,
 }
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PaymentHeld {
+    #[topic]
+    pub token: Address,
+    #[topic]
+    pub owner: Address,
+    pub amount: i128,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct HeldPaymentWithdrawn {
+    #[topic]
+    pub token: Address,
+    #[topic]
+    pub owner: Address,
+    pub to: Address,
+    pub amount: i128,
+}

@@ -10,6 +10,7 @@ use usance_fenwick::{prefix_sum, total};
 use usance_interfaces::{
     locker::{LockerClient, SeriesParams},
     oracle::read_price,
+    token::try_pay,
 };
 use usance_math::{
     bps_ceil, claim_face, collateral_value, margin_requirement, repurchase_price, simple_interest,
@@ -21,7 +22,8 @@ use crate::{
     errors::Error,
     events::{
         AuctionCancelled, AuctionCleared, AuctionCreated, AuctionFailed, CommitCancelled,
-        Committed, LockerSet, Refunded, ReserveWithdrawn, Revealed, Settled, Voided,
+        Committed, HeldPaymentWithdrawn, LockerSet, PaymentHeld, Refunded, ReserveWithdrawn,
+        Revealed, Settled, Voided,
     },
     storage::{self, Tree},
     types::{
@@ -270,7 +272,6 @@ impl AuctionContract {
 
         let config = &auction.config;
         let contract = e.current_contract_address();
-        let purchase = TokenClient::new(e, &config.purchase_token);
         let locker = LockerClient::new(e, &storage::get_locker(e).ok_or(Error::LockerNotSet)?);
         let (obligation, fee) = match order.side {
             Side::Offer => {
@@ -279,9 +280,7 @@ impl AuctionContract {
                     locker.mint_claim(&auction_id, &order.owner, &face);
                 }
                 let returned = order.amount - fill + order.bond;
-                if returned > 0 {
-                    purchase.transfer(&contract, &order.owner, &returned);
-                }
+                pay_or_hold(e, &config.purchase_token, &order.owner, returned);
                 (face, 0)
             }
             Side::Bid if fill == 0 => {
@@ -305,7 +304,7 @@ impl AuctionContract {
                     &order.collateral,
                 );
                 locker.open_obligation(&auction_id, &order.owner, &debt, &order.collateral);
-                purchase.transfer(&contract, &order.owner, &(fill - fee + order.bond));
+                pay_or_hold(e, token, &order.owner, fill - fee + order.bond);
                 (debt, fee)
             }
         };
@@ -361,6 +360,35 @@ impl AuctionContract {
         storage::set_auction(e, auction_id, &auction);
         AuctionCancelled { auction_id }.publish(e);
         Ok(())
+    }
+
+    /// Collects a payment the owner could not receive when it was made. Owner only.
+    pub fn withdraw_held(
+        e: &Env,
+        token: Address,
+        owner: Address,
+        to: Address,
+    ) -> Result<i128, Error> {
+        owner.require_auth();
+        let amount = storage::get_held(e, &token, &owner);
+        if amount == 0 {
+            return Err(Error::NothingOwed);
+        }
+        storage::set_held(e, &token, &owner, 0);
+        TokenClient::new(e, &token).transfer(&e.current_contract_address(), &to, &amount);
+        HeldPaymentWithdrawn {
+            token,
+            owner,
+            to,
+            amount,
+        }
+        .publish(e);
+        Ok(amount)
+    }
+
+    /// Returns a payment waiting for an owner who could not receive it.
+    pub fn held(e: &Env, token: Address, owner: Address) -> i128 {
+        storage::get_held(e, &token, &owner)
     }
 
     /// Returns the forfeited bonds and servicing fees held for a token.
@@ -638,20 +666,24 @@ fn accept(e: &Env, auction_id: u32, mut auction: Auction, order: Order) -> u32 {
 }
 
 fn pay_out(e: &Env, config: &AuctionConfig, order: &Order, bond_returned: i128) {
-    let contract = e.current_contract_address();
-    let purchase = TokenClient::new(e, &config.purchase_token);
-    match order.side {
-        Side::Offer => purchase.transfer(&contract, &order.owner, &(order.amount + bond_returned)),
-        Side::Bid => {
-            TokenClient::new(e, &config.collateral_token).transfer(
-                &contract,
-                &order.owner,
-                &order.collateral,
-            );
-            if bond_returned > 0 {
-                purchase.transfer(&contract, &order.owner, &bond_returned);
-            }
+    let cash = match order.side {
+        Side::Offer => order.amount + bond_returned,
+        Side::Bid => bond_returned,
+    };
+    pay_or_hold(e, &config.purchase_token, &order.owner, cash);
+    pay_or_hold(e, &config.collateral_token, &order.owner, order.collateral);
+}
+
+// One account that cannot receive a token must not stop an auction from settling.
+fn pay_or_hold(e: &Env, token: &Address, to: &Address, amount: i128) {
+    if amount > 0 && !try_pay(e, token, to, amount) {
+        storage::set_held(e, token, to, storage::get_held(e, token, to) + amount);
+        PaymentHeld {
+            token: token.clone(),
+            owner: to.clone(),
+            amount,
         }
+        .publish(e);
     }
 }
 

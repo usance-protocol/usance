@@ -1,6 +1,6 @@
 use soroban_sdk::{
     contract, contractimpl, contracttype,
-    testutils::{Address as _, Ledger as _, MockAuth, MockAuthInvoke},
+    testutils::{Address as _, IssuerFlags, Ledger as _, MockAuth, MockAuthInvoke},
     token::{StellarAssetClient, TokenClient},
     Address, BytesN, Env, Val, Vec,
 };
@@ -89,10 +89,12 @@ impl Fixture {
         let admin = Address::generate(&env);
         let guardian = Address::generate(&env);
         let issuer = Address::generate(&env);
-        let usdc = env
-            .register_stellar_asset_contract_v2(issuer.clone())
-            .address();
-        let eurc = env.register_stellar_asset_contract_v2(issuer).address();
+        let usdc = env.register_stellar_asset_contract_v2(issuer.clone());
+        usdc.issuer().set_flag(IssuerFlags::RevocableFlag);
+        let usdc = usdc.address();
+        let eurc = env.register_stellar_asset_contract_v2(Address::generate(&env));
+        eurc.issuer().set_flag(IssuerFlags::RevocableFlag);
+        let eurc = eurc.address();
         let oracle = MockOracleClient::new(&env, &env.register(MockOracle, ()));
         oracle.set_price(&EUR_USD);
         let id = env.register(AuctionContract, (admin.clone(), guardian.clone()));
@@ -182,6 +184,10 @@ impl Fixture {
 
     pub fn eurc_of(&self, account: &Address) -> i128 {
         TokenClient::new(&self.env, &self.eurc).balance(account)
+    }
+
+    pub fn freeze(&self, token: &Address, account: &Address, frozen: bool) {
+        StellarAssetClient::new(&self.env, token).set_authorized(account, &!frozen);
     }
 
     pub fn claims_of(&self, id: u32, account: &Address) -> i128 {

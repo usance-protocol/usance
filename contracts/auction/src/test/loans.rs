@@ -284,3 +284,53 @@ fn a_holder_cannot_redeem_early_twice_or_from_an_unpaid_series() {
         assert_eq!(fixture.eurc_of(borrower), COLLATERAL);
     }
 }
+
+#[test]
+fn an_owner_who_cannot_receive_a_token_cannot_block_settlement() {
+    let fixture = Fixture::new();
+    let id = fixture.in_commit_phase();
+    let (lender, offer) = fixture.offer(id, K, 400);
+    let (borrower, bid) = fixture.bid(id, K, 400);
+    fixture.in_reveal_phase();
+    fixture.reveal(id, offer, 400);
+    fixture.reveal(id, bid, 400);
+    fixture.after_reveal();
+    fixture.client.clear(&id);
+
+    fixture.freeze(&fixture.usdc, &lender, true);
+    fixture.freeze(&fixture.usdc, &borrower, true);
+    assert_eq!(fixture.client.try_settle(&id, &offer), Ok(Ok(K)));
+    assert_eq!(fixture.client.try_settle(&id, &bid), Ok(Ok(K)));
+    assert_eq!(fixture.claims_of(id, &lender), LOAN_FACE);
+    assert_eq!(fixture.locker.obligation(&id, &borrower).debt, LOAN_DEBT);
+
+    let client = &fixture.client;
+    let (owed_lender, owed_borrower) = (5 * UNIT, K - FEE + 5 * UNIT);
+    assert_eq!(client.held(&fixture.usdc, &lender), owed_lender);
+    assert_eq!(client.held(&fixture.usdc, &borrower), owed_borrower);
+    let safe = Address::generate(&fixture.env);
+    let args = (fixture.usdc.clone(), borrower.clone(), safe.clone()).into_val(&fixture.env);
+    fixture.sign_only(&lender, "withdraw_held", args);
+    assert!(client
+        .try_withdraw_held(&fixture.usdc, &borrower, &safe)
+        .is_err());
+    fixture.sign_all();
+    assert!(client
+        .try_withdraw_held(&fixture.usdc, &borrower, &borrower)
+        .is_err());
+    assert_eq!(
+        client.withdraw_held(&fixture.usdc, &borrower, &safe),
+        owed_borrower
+    );
+    assert_eq!(
+        client.withdraw_held(&fixture.usdc, &lender, &safe),
+        owed_lender
+    );
+    let again = client.try_withdraw_held(&fixture.usdc, &borrower, &safe);
+    assert_eq!(again, Err(Ok(Error::NothingOwed)));
+    assert_eq!(fixture.usdc_of(&safe), owed_borrower + owed_lender);
+    assert_eq!(
+        fixture.usdc_of(&client.address),
+        client.reserve(&fixture.usdc)
+    );
+}
