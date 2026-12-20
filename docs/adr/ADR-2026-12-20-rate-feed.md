@@ -1,6 +1,6 @@
 # ADR: Reference term rate from cleared auctions
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-20
 - Decided by: Signor1
 
