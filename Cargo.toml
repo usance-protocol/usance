@@ -4,6 +4,7 @@ members = [
   "contracts/auction",
   "contracts/claim_token",
   "contracts/locker",
+  "contracts/oracle_guard",
   "contracts/interfaces",
   "contracts/libs/math",
   "contracts/libs/fenwick",
