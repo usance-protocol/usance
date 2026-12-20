@@ -2324,6 +2324,7 @@ dependencies = [
  "usance-interfaces",
  "usance-locker",
  "usance-math",
+ "usance-rate-feed",
 ]
 
 [[package]]
@@ -2387,6 +2388,14 @@ dependencies = [
  "stellar-macros",
  "usance-interfaces",
  "usance-math",
+]
+
+[[package]]
+name = "usance-rate-feed"
+version = "0.0.0"
+dependencies = [
+ "soroban-sdk",
+ "usance-interfaces",
 ]
 
 [[package]]
