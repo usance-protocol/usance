@@ -1,5 +1,6 @@
 #![no_std]
 
+pub mod auction;
 pub mod chainlink;
 pub mod claim;
 pub mod locker;

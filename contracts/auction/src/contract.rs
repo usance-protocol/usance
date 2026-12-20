@@ -8,6 +8,7 @@ use usance_clearing::{
 };
 use usance_fenwick::{prefix_sum, total};
 use usance_interfaces::{
+    auction::{AuctionView, Observation},
     locker::{LiquidationParams, LockerClient, SeriesParams},
     oracle::read_price,
     token::try_pay,
@@ -459,6 +460,22 @@ impl AuctionContract {
     pub fn phase(e: &Env, auction_id: u32) -> Result<Phase, Error> {
         let auction = Self::auction(e, auction_id)?;
         Ok(phase_of(&auction, e.ledger().timestamp()))
+    }
+}
+
+#[contractimpl]
+impl AuctionView for AuctionContract {
+    fn observation(e: Env, auction_id: u32) -> Option<Observation> {
+        let auction = storage::get_auction(&e, auction_id)?;
+        let result = storage::get_result(&e, auction_id)?;
+        Some(Observation {
+            purchase_token: auction.config.purchase_token,
+            collateral_token: auction.config.collateral_token,
+            term_days: auction.config.term_days,
+            reveal_end: auction.config.reveal_end,
+            rate_tick: result.rate_tick,
+            matched: result.matched,
+        })
     }
 }
 
