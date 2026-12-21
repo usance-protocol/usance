@@ -141,7 +141,7 @@ export const FungibleTokenError = {
    * The user is blocked and cannot perform this operation
    */
   114 : { message: "UserBlocked" }
-}
+} as const
     export type ContractEvent = BurnEvent | MintEvent | ApproveEvent | TransferEvent | MuxedTransferEvent;
     
 export type FungibleTokenError = (typeof FungibleTokenError)[keyof typeof FungibleTokenError];

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
-import { appendFileSync, cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -43,13 +43,17 @@ try {
       cpSync(join(out, "src", source), join(target, source));
     }
     const types = join(target, "types.ts");
-    const errors = [...readFileSync(types, "utf8").matchAll(ERROR_ENUM)].map((match) => match[1]);
-    appendFileSync(
-      types,
-      errors
-        .map((name) => `\nexport type ${name} = (typeof ${name})[keyof typeof ${name}];\n`)
-        .join("")
-    );
+    let source = readFileSync(types, "utf8");
+    const errors = [...source.matchAll(ERROR_ENUM)].map((match) => match[1]);
+    for (const name of errors) {
+      const start = source.indexOf(`export const ${name} = {`);
+      const end = source.indexOf("\n}", start) + 2;
+      source = `${source.slice(0, end)} as const${source.slice(end)}`;
+    }
+    source += errors
+      .map((name) => `\nexport type ${name} = (typeof ${name})[keyof typeof ${name}];\n`)
+      .join("");
+    writeFileSync(types, source);
   }
 } finally {
   rmSync(scratch, { recursive: true, force: true });

@@ -130,7 +130,7 @@ export const Error = {
   24 : { message: "NothingOwed" },
   25 : { message: "TokenRoleTaken" },
   26 : { message: "WrongLocker" }
-}
+} as const
 
 /**
  * Event: Voided
@@ -315,7 +315,7 @@ export const RoleTransferError = {
   2201 : { message: "InvalidLiveUntilLedger" },
   2202 : { message: "InvalidPendingAccount" },
   2203 : { message: "TransferExpired" }
-}
+} as const
 
 /**
  * Event emitted when a role is granted.
@@ -378,7 +378,7 @@ export const AccessControlError = {
   2008 : { message: "RoleIsEmpty" },
   2009 : { message: "TransferInProgress" },
   2010 : { message: "MaxRolesExceeded" }
-}
+} as const
 
 /**
  * Event emitted when an admin transfer is completed.
@@ -435,7 +435,7 @@ export const PausableError = {
    * The operation failed because the contract is not paused.
    */
   1001 : { message: "ExpectedPause" }
-}
+} as const
 
 /**
  * Struct: LiquidationParams
