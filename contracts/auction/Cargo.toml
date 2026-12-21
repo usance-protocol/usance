@@ -19,6 +19,7 @@ usance-interfaces = { workspace = true }
 usance-math = { workspace = true }
 
 [dev-dependencies]
+ml-dsa = { version = "=0.1.3", default-features = false, features = ["alloc"] }
 usance-locker = { workspace = true }
 usance-rate-feed = { workspace = true }
 proptest = { workspace = true }
