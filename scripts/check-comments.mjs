@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 
 const MAX_LINES = 2;
 const CHECKED = /\.(rs|ts|tsx|js|mjs)$/;
+const GENERATED = /^packages\/sdk\/src\/generated\//;
 const DIRECTIVE = /^(eslint-|@ts-expect-error|prettier-ignore|\/ <reference|#!)/;
 const DASHES = /[–—]/;
 const COMMENTED_CODE =
@@ -37,7 +38,7 @@ function filesToCheck() {
       : execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], {
           encoding: "utf8",
         }).split("\n");
-  return files.filter((file) => CHECKED.test(file) && existsSync(file));
+  return files.filter((file) => CHECKED.test(file) && !GENERATED.test(file) && existsSync(file));
 }
 
 function commentGroups(source) {

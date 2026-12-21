@@ -13,6 +13,7 @@
     "dist"
   ],
   "scripts": {
+    "generate": "node scripts/generate.mjs",
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
