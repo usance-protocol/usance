@@ -9,3 +9,4 @@ node_modules
 .worktrees
 ship-*.sh
 test_snapshots
+dist

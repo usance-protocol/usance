@@ -94,6 +94,14 @@ Step 1, the toolchain (21 Dec 2026):
 - CI runs it with `pnpm audit` whenever the lockfile, a `package.json` or `.nvmrc` changes, and runs everything every Monday at 06:00 UTC so an advisory published later is caught.
 - README and CONTRIBUTING: Node 26 and installing pnpm directly, since Node 26 ships without corepack.
 
+Step 2, `packages/sdk` (21 Dec 2026):
+
+- `commitment` reproduces `contracts/auction/src/commitment.rs` byte for byte. Both sides assert one vector (`cfc52527…6b3`, from `contracts/auction/src/test/vector.rs`), and the TypeScript test also shows every input changes the hash. A flipped side byte, a little-endian number or a missing network id each fail it.
+- Clients for the auction, locker, oracle guard, rate feed, claim token and timelock are generated with `stellar-js generate` from our Wasm. Regeneration is deterministic.
+- Found in the generator (`@stellar/stellar-sdk` 17.5.0): it emits each contract error enum only as a value, so `Result<T, Error>` silently resolves to JavaScript's global `Error` and `Result<Price, OracleError>` does not compile. `scripts/generate.mjs` adds the matching type for every enum it marks "Error Enum", the generated code being otherwise unchanged.
+- The generated code does not mark type-only imports or overrides, so the SDK package turns off `verbatimModuleSyntax` and `noImplicitOverride`; `strict`, `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes` stay on and pass. It adds the `dom` library for `TextEncoder` and `crypto`, which Node and browsers both provide.
+- Preflight gains a TypeScript step and, in full, the regeneration check. CI runs TypeScript only for changed packages and their dependents (`pnpm --filter "...[base]"`), and regenerates the clients whenever a contract or the SDK changes.
+
 ## Consequences
 
 - One language and one generated client for the services and the app; the rounding rules stay in the contracts, which the keeper asks by simulation.

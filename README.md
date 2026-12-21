@@ -19,6 +19,7 @@ In trade finance, usance is the agreed time allowed to pay a bill.
 | Post-quantum accounts: ML-DSA wallets work with no contract change | Tested with real signatures           |
 | Hybrid admin: ML-DSA verifier for OpenZeppelin smart accounts      | Done, tested; on Testnet, not audited |
 | Timelock: admin changes wait, guardian can cancel                  | Done, tested; on Testnet, not audited |
+| TypeScript SDK: generated contract clients, sealed-bid hashing     | Done, tested                          |
 | Keeper, indexer, API                                               | Not started                           |
 | Web app and docs site                                              | Not started                           |
 
@@ -68,6 +69,7 @@ The flow is described in [the timelock record](docs/adr/ADR-2026-12-21-timelock.
 npm install -g pnpm   # once
 pnpm install     # tooling and git hooks
 pnpm test        # contract tests
+pnpm -r test     # TypeScript tests
 pnpm build       # compile contracts to Wasm
 ./scripts/preflight.sh
 ```

@@ -30,6 +30,10 @@ Rust and the `wasm32v1-none` target install themselves from `rust-toolchain.toml
 5. **Verify.** `./scripts/preflight.sh`, then use the change.
 6. **Open a pull request** against `main` and fill in the template.
 
+## Contract clients
+
+`packages/sdk/src/generated` holds TypeScript clients generated from the contracts' Wasm with the Stellar JavaScript SDK. After changing a contract's interface, run `pnpm build` and then `pnpm --filter @usance/sdk run generate`, and commit the result. Do not edit those files by hand: CI and the full preflight regenerate them and fail on any difference.
+
 ## Commit messages
 
 [Conventional Commits](https://www.conventionalcommits.org/), checked by the `commit-msg` hook.
