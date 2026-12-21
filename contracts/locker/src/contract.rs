@@ -125,7 +125,7 @@ impl LockerContract {
         Ok(())
     }
 
-    /// Takes out collateral above the initial margin on the outstanding debt. Borrower only.
+    /// Takes out collateral above the initial margin until the window ends. Borrower only.
     pub fn withdraw_collateral(
         e: &Env,
         series_id: u32,
@@ -135,6 +135,9 @@ impl LockerContract {
         borrower.require_auth();
         let series = Self::series(e, series_id)?;
         let mut obligation = Self::obligation(e, series_id, borrower.clone())?;
+        if e.ledger().timestamp() >= series.params.window_end {
+            return Err(Error::WindowClosed);
+        }
         if amount <= 0 || amount > obligation.collateral {
             return Err(Error::InvalidAmount);
         }
