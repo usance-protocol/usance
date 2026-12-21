@@ -11,7 +11,7 @@ const EVERYTHING = [
   /^pnpm-(lock|workspace)\.yaml$/,
   /^\.nvmrc$/,
   /^\.github\/workflows\//,
-  /^scripts\/(preflight\.sh|ci-plan\.mjs|check-comments\.mjs)$/,
+  /^scripts\/(preflight\.sh|ci-plan\.mjs|check-comments\.mjs|toolchain-check\.mjs)$/,
   /^\.prettier/,
   /^commitlint\.config\./,
   /^lefthook\.yml$/,
@@ -44,7 +44,11 @@ const everything =
   !comparable || touched.some((file) => EVERYTHING.some((rule) => rule.test(file)));
 const code = everything || touched.some((file) => !DOCS.some((rule) => rule.test(file)));
 
-const plan = { code, everything };
+const audit =
+  everything ||
+  touched.some((file) => /(^|\/)package\.json$|^pnpm-lock\.yaml$|^\.nvmrc$/.test(file));
+
+const plan = { code, everything, audit };
 
 if (withCrates && code) {
   const metadata = JSON.parse(
