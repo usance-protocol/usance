@@ -42,11 +42,11 @@ One logical change per commit. AI tools never co-author a commit; the hook rejec
 
 ## Quality gates
 
-| When         | What runs                                         |
-| ------------ | ------------------------------------------------- |
-| commit       | Prettier, `cargo fmt`, comment rules, commit lint |
-| push         | `./scripts/preflight.sh --fast`                   |
-| pull request | The same gates in CI, plus a secret scan          |
+| When         | What runs                                                                                                                                                      |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| commit       | Prettier, `cargo fmt`, comment rules, commit lint                                                                                                              |
+| push         | `./scripts/preflight.sh --fast`                                                                                                                                |
+| pull request | The preflight gates for the files the change touches, plus a secret scan of its commits; documents alone run none ([ADR](docs/adr/ADR-2026-12-21-ci-scope.md)) |
 
 Do not bypass hooks with `--no-verify`. If a hook is wrong, fix the hook in its own pull request.
 

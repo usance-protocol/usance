@@ -13,13 +13,37 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+  HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+
 jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.plan.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - id: plan
+        run: node scripts/ci-plan.mjs "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
+
   checks:
     name: format, comments, lint, tests
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -28,10 +52,61 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: rustup show
       - uses: stellar/stellar-cli@v30.0.1
-      - run: ./scripts/preflight.sh --fast
+      - id: plan
+        run: node scripts/ci-plan.mjs --crates "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
+      - name: Format
+        env:
+          EVERYTHING: ${{ steps.plan.outputs.everything }}
+          FILES: ${{ steps.plan.outputs.prettier }}
+          CRATES: ${{ steps.plan.outputs.crates }}
+        run: |
+          if [ "$EVERYTHING" = true ]; then
+            pnpm format:check
+            exit 0
+          fi
+          read -ra files <<<"$FILES"
+          read -ra crates <<<"$CRATES"
+          if [ "${#files[@]}" -gt 0 ]; then pnpm exec prettier --check "${files[@]}"; fi
+          if [ "${#crates[@]}" -gt 0 ]; then cargo fmt "${crates[@]}" -- --check; fi
+      - name: Comments
+        env:
+          EVERYTHING: ${{ steps.plan.outputs.everything }}
+          FILES: ${{ steps.plan.outputs.comments }}
+        run: |
+          if [ "$EVERYTHING" = true ]; then
+            pnpm comments:check
+          else
+            read -ra files <<<"$FILES"
+            if [ "${#files[@]}" -gt 0 ]; then node scripts/check-comments.mjs "${files[@]}"; fi
+          fi
+      - name: Shell
+        if: steps.plan.outputs.shell != ''
+        env:
+          FILES: ${{ steps.plan.outputs.shell }}
+        run: |
+          read -ra files <<<"$FILES"
+          shellcheck "${files[@]}"
+      - name: Lint
+        if: steps.plan.outputs.crates != ''
+        env:
+          CRATES: ${{ steps.plan.outputs.crates }}
+          CLAIM_WASM: ${{ steps.plan.outputs.claim_wasm }}
+        run: |
+          read -ra crates <<<"$CRATES"
+          if [ "$CLAIM_WASM" = true ]; then pnpm -s wasm:claim; fi
+          cargo clippy "${crates[@]}" --all-targets -- -D warnings
+      - name: Tests
+        if: steps.plan.outputs.crates != ''
+        env:
+          CRATES: ${{ steps.plan.outputs.crates }}
+        run: |
+          read -ra crates <<<"$CRATES"
+          cargo test "${crates[@]}"
 
   secrets:
     name: secrets
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -40,5 +115,9 @@ jobs:
           fetch-depth: 0
       - name: gitleaks
         run: |
+          scope=()
+          if [[ ! "$BASE" =~ ^0+$ ]] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            scope=(--log-opts "$BASE..$HEAD")
+          fi
           docker run --rm -v "$PWD:/repo" -w /repo zricethezav/gitleaks:v8.30.1 \
-            git --redact --no-banner --exit-code 1 .
+            git --redact --no-banner --exit-code 1 "${scope[@]}" .
