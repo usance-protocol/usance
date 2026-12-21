@@ -11,6 +11,7 @@ members = [
   "contracts/libs/math",
   "contracts/libs/fenwick",
   "contracts/libs/clearing",
+  "scripts/sign",
 ]
 
 [workspace.dependencies]

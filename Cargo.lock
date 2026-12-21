@@ -2438,6 +2438,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "usance-sign"
+version = "0.0.0"
+dependencies = [
+ "ed25519-dalek",
+ "hex",
+ "ml-dsa",
+ "sha2",
+ "soroban-sdk",
+ "stellar-accounts",
+ "stellar-xdr",
+ "usance-mldsa-verifier",
+]
+
+[[package]]
 name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
