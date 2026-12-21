@@ -13,6 +13,7 @@ WASM=target/wasm32v1-none/release
 OZ=target/oz-$OZ_REV
 SIGN=target/release/usance-sign
 DELAY=120
+KEEP=2073600
 ZERO=0000000000000000000000000000000000000000000000000000000000000000
 REFLECTOR_FX=CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63
 REFLECTOR_DEX=CA7MY6TYNL5Z5H5FYGMN7YWSY3JIZG7LFY3DZ26EEGRBQ2UKTFWHD4ZJ
@@ -111,8 +112,32 @@ carry_out() {
 wait_for() {
   local ready
   ready=$(view "$TIMELOCK" operation_ledger --operation_id "$1")
-  until [ "$(stellar ledger latest "${NET[@]}" --output json | jq -r .sequence)" -ge "$ready" ]; do
+  local now=0
+  until [ "$now" -ge "$ready" ]; do
     sleep 10
+    now=$(stellar ledger latest "${NET[@]}" --output json 2>/dev/null | jq -r '.sequence // 0') || now=0
+  done
+}
+
+extended() {
+  local tx step
+  for step in $((KEEP / 4)) $((KEEP / 2)) $((KEEP * 3 / 4)) "$KEEP"; do
+    tx=$(stellar contract extend "${NET[@]}" --source "$PAYER" --ledgers-to-extend "$step" \
+      --durability persistent --build-only "$@")
+    tx=$(stellar tx simulate "${NET[@]}" --source "$PAYER" <<<"$tx")
+    send "$tx" >/dev/null
+  done
+}
+
+keep_alive() {
+  local id hash seen=" $CLAIM "
+  for id in "$@"; do
+    hash=$(stellar contract info hash "${NET[@]}" --contract-id "$id")
+    case "$seen" in *" $hash "*) ;; *) seen="$seen$hash " ;; esac
+    extended --contract-id "$id" >/dev/null
+  done
+  for hash in $seen; do
+    extended --wasm-hash "$hash" >/dev/null
   done
 }
 
@@ -143,6 +168,11 @@ INDEX=$(jq -nc --arg a "$AUCTION" --arg u "$USDC" --arg c "$CETES" \
   '{auction:$a,purchase_token:$u,collaterals:[$c],lookback:2592000,weight_cap:"100000000000",min_auctions:3,min_volume:"0"}')
 RATE_FEED=$(deploy usance_rate_feed -- --index "$INDEX")
 log "guard $GUARD, auction $AUCTION, locker $LOCKER, rate feed $RATE_FEED, claim token Wasm $CLAIM"
+
+BEFORE=$(curl -s "https://horizon-testnet.stellar.org/accounts/$(stellar keys address "$PAYER")" | jq -r '[.balances[] | select(.asset_type=="native")][0].balance')
+keep_alive "$ED" "$PQ" "$ADMIN" "$GUARDIAN" "$BACKUP" "$TIMELOCK" "$GUARD" "$AUCTION" "$LOCKER" "$RATE_FEED"
+AFTER=$(curl -s "https://horizon-testnet.stellar.org/accounts/$(stellar keys address "$PAYER")" | jq -r '[.balances[] | select(.asset_type=="native")][0].balance')
+log "every instance and code entry extended to $KEEP ledgers ahead: $(echo "$BEFORE - $AFTER" | bc) XLM"
 
 if authorised admin "$ADMIN" "$AUCTION" set_locker --locker "$LOCKER" >/dev/null 2>&1; then
   log "the admin changed the auction without the timelock; stopping"
@@ -221,6 +251,7 @@ ORACLE_GUARD=$GUARD
 AUCTION=$AUCTION
 LOCKER=$LOCKER
 RATE_FEED=$RATE_FEED
+KEEP_ALIVE_XLM=$(echo "$BEFORE - $AFTER" | bc)
 QUEUE_SET_LOCKER_TX=$QUEUE_LOCKER
 QUEUE_USDC_SOURCES_TX=$QUEUE_USDC
 QUEUE_CETES_SOURCES_TX=$QUEUE_CETES
