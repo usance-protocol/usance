@@ -12,10 +12,12 @@ Read, once and in full:
 ## Set up
 
 ```bash
-corepack enable
+npm install -g pnpm   # once; pnpm then runs the version pinned in package.json
 pnpm install          # installs tooling and the git hooks
 pnpm test
 ```
+
+Use the Node.js line in `.nvmrc` (26). Node 26 no longer ships corepack, so pnpm is installed directly.
 
 Rust and the `wasm32v1-none` target install themselves from `rust-toolchain.toml` on first use. Install the Stellar CLI at the version in the README. The tests need it: they deploy the claim token from its built Wasm, so `pnpm test` and `pnpm lint` build that contract first.
 
@@ -42,11 +44,12 @@ One logical change per commit. AI tools never co-author a commit; the hook rejec
 
 ## Quality gates
 
-| When         | What runs                                                                                                                                                      |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| commit       | Prettier, `cargo fmt`, comment rules, commit lint                                                                                                              |
-| push         | `./scripts/preflight.sh --fast`                                                                                                                                |
-| pull request | The preflight gates for the files the change touches, plus a secret scan of its commits; documents alone run none ([ADR](docs/adr/ADR-2026-12-21-ci-scope.md)) |
+| When         | What runs                                                                                                                                                                            |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| commit       | Prettier, `cargo fmt`, comment rules, commit lint                                                                                                                                    |
+| push         | `./scripts/preflight.sh --fast`                                                                                                                                                      |
+| pull request | The preflight gates for the files the change touches, plus a secret scan of its commits; documents alone run none ([ADR](docs/adr/ADR-2026-12-21-ci-scope.md))                       |
+| weekly       | Everything, plus `pnpm audit` and `scripts/toolchain-check.mjs`, which fails on any GitHub advisory against the pinned pnpm or a Node line that is not a supported long-term release |
 
 Do not bypass hooks with `--no-verify`. If a hook is wrong, fix the hook in its own pull request.
 

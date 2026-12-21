@@ -1,8 +1,8 @@
 # ADR: Backend foundation
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-21
-- Decided by: <name, date> (filled in by the maintainer)
+- Decided by: Signor1, 21 Dec 2026
 
 ## In plain words
 
@@ -84,6 +84,15 @@ Read and measured on 21 Dec 2026:
    5. The API.
 
    Each is its own pull request, test-first, proven on Testnet.
+
+## Built
+
+Step 1, the toolchain (21 Dec 2026):
+
+- Node 26 in `.nvmrc` and `engines`; pnpm 12.30.1 (#26).
+- `scripts/toolchain-check.mjs` looks the pinned pnpm up in the GitHub Advisory Database and checks that the `.nvmrc` line is a long-term line before its end of life, failing when either lookup fails. Shown to fail on pnpm 10.28.2 (all 18 advisories listed), Node 25 and Node 23, and to pass on Node 22 and 26.
+- CI runs it with `pnpm audit` whenever the lockfile, a `package.json` or `.nvmrc` changes, and runs everything every Monday at 06:00 UTC so an advisory published later is caught.
+- README and CONTRIBUTING: Node 26 and installing pnpm directly, since Node 26 ships without corepack.
 
 ## Consequences
 

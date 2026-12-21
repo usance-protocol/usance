@@ -5,6 +5,8 @@ on:
     branches: [main]
   push:
     branches: [main]
+  schedule:
+    - cron: "0 6 * * 1"
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -68,6 +70,13 @@ jobs:
           read -ra crates <<<"$CRATES"
           if [ "${#files[@]}" -gt 0 ]; then pnpm exec prettier --check "${files[@]}"; fi
           if [ "${#crates[@]}" -gt 0 ]; then cargo fmt "${crates[@]}" -- --check; fi
+      - name: Supply chain
+        if: steps.plan.outputs.audit == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          pnpm audit --audit-level low
+          node scripts/toolchain-check.mjs
       - name: Comments
         env:
           EVERYTHING: ${{ steps.plan.outputs.everything }}

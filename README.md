@@ -55,16 +55,17 @@ The flow is described in [the timelock record](docs/adr/ADR-2026-12-21-timelock.
 
 ## Requirements
 
-| Tool        | Version                                      |
-| ----------- | -------------------------------------------- |
-| Rust        | pinned in `rust-toolchain.toml`              |
-| Stellar CLI | 30.0.1                                       |
-| Node.js     | 24 (see `.nvmrc`)                            |
-| pnpm        | pinned in `package.json` (`corepack enable`) |
+| Tool        | Version                                                                   |
+| ----------- | ------------------------------------------------------------------------- |
+| Rust        | pinned in `rust-toolchain.toml`                                           |
+| Stellar CLI | 30.0.1                                                                    |
+| Node.js     | 26, the active long-term line (see `.nvmrc`)                              |
+| pnpm        | 12, pinned in `package.json`; install any pnpm and it switches to the pin |
 
 ## Run it
 
 ```bash
+npm install -g pnpm   # once
 pnpm install     # tooling and git hooks
 pnpm test        # contract tests
 pnpm build       # compile contracts to Wasm

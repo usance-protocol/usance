@@ -311,7 +311,7 @@ Mainnet, audits, permissioned assets, substitution, private amounts, cross-chain
 - O-3. Reflector's behaviour when FX markets are closed at weekends: not documented. Observed once on Saturday 19 Dec 2026 on the Testnet fiat feed: a fresh timestamp every 300 seconds with an unchanged EUR price. See `docs/adr/ADR-2026-12-19-liquidation-oracle-guard.md`.
 - O-4. Whether Circle's Testnet faucet issues EURC for Stellar, not only USDC.
 - O-5. Measured instruction and storage cost of reveal and clear at the maximum order count.
-- O-6. RPC event retention figure, to size the indexer's catch-up logic.
+- O-6. Closed on 21 Dec 2026: Stellar RPC keeps `history-retention-window` ledgers of events, 120,960 by default (about seven days), reported by `getHealth`; events are deduplicated by `id` (Stellar docs, getEvents). The indexer design is in `docs/adr/ADR-2026-12-21-backend-foundation.md`.
 - O-7. Legal position of offering repo, even on Testnet, is not assessed here. This document is not legal advice.
 
 ## 19. Sources
