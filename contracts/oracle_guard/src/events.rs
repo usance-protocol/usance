@@ -8,6 +8,7 @@ pub struct SourcesSet {
     #[topic]
     pub token: Address,
     pub config: PriceConfig,
+    pub previous: Option<i128>,
 }
 
 #[contractevent]

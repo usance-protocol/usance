@@ -1,8 +1,8 @@
 # ADR: Admin actions through a timelock
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-21
-- Decided by: <name, date> (filled in by the maintainer)
+- Decided by: Signor1, 21 Dec 2026
 
 ## In plain words
 
@@ -73,7 +73,41 @@ Read on 21 Dec 2026:
 - Two more accounts to keep: the backup proposer offline, and the timelock itself.
 - The timelock is new code: not audited, though its core is OpenZeppelin's audited module.
 
+## Built (21 Dec 2026)
+
+- `contracts/timelock`, 27,277 bytes of Wasm. Its tests fail on purpose-planted faults: no stale rule (on calls to itself as well as to targets), vouching for another contract, any proposer cancelling, no delay floor, the grace period one ledger long.
+- The oracle guard refuses new sources more than 10% away from the working price they replace (`PriceJump`); `SourcesSet` now carries `previous`, the replaced price, or none when the old sources gave none.
+- `contracts/auction/src/test/governance.rs`, with real Ed25519 and ML-DSA signatures: a direct admin call is refused; the guardian cannot propose; a proposal runs only after its delay; the guardian's pause stays immediate; a cancelled role grant never runs. A second test moves a live market's admin to the timelock with OpenZeppelin's two-step transfer, then repays and redeems while a reserve withdrawal waits in the queue.
+
+## On Testnet (21 Dec 2026)
+
+`scripts/testnet/deploy.sh` deployed everything with the timelock as admin, a delay of 120 ledgers, the hybrid admin and a hybrid backup as proposers and the hybrid guardian as canceller. Each contract matches the reviewed build by Wasm hash. All ten transactions below are `SUCCESS`. Before them, simulation refused the admin calling the auction directly and the guardian proposing; between them, simulation refused running `set_locker` before its delay and running the cancelled grant after it.
+
+| Contract            | ID                                                                                                                                                                      |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Timelock            | [`CB3JTBSOV7Y3T3SCXBKIA7736TDCRGF4L4MGIAUZQR5W26DX6IAIQUPD`](https://stellar.expert/explorer/testnet/contract/CB3JTBSOV7Y3T3SCXBKIA7736TDCRGF4L4MGIAUZQR5W26DX6IAIQUPD) |
+| Admin, proposer     | [`CAJ7F3ZTNJ6RIK63NKHINVXHD4YL5Q46S54DAM3HRQDN74AYEZ64JQVN`](https://stellar.expert/explorer/testnet/contract/CAJ7F3ZTNJ6RIK63NKHINVXHD4YL5Q46S54DAM3HRQDN74AYEZ64JQVN) |
+| Backup proposer     | [`CB7KQGXFFYZYWFD6F2YO46S4HRVQFEOZZNCIJZZGUNWHYMOF3ZQ73FMT`](https://stellar.expert/explorer/testnet/contract/CB7KQGXFFYZYWFD6F2YO46S4HRVQFEOZZNCIJZZGUNWHYMOF3ZQ73FMT) |
+| Guardian, canceller | [`CBYGMA6X6TJ7WIIG77AMFCFUDQNBV6UBRVTJS3DOLZGVSZ2AJYBIH2UO`](https://stellar.expert/explorer/testnet/contract/CBYGMA6X6TJ7WIIG77AMFCFUDQNBV6UBRVTJS3DOLZGVSZ2AJYBIH2UO) |
+| Auction             | [`CC6XIOFVFZR4AS6DKSCW3HPGMAPRIB4VF3SQJ52FNJWXYZ5QXV22XP7U`](https://stellar.expert/explorer/testnet/contract/CC6XIOFVFZR4AS6DKSCW3HPGMAPRIB4VF3SQJ52FNJWXYZ5QXV22XP7U) |
+| Locker              | [`CCRN4J2PYG4UYFFLELNV7TISE7MYCQL464TMUTBQ72ECIIJYW2NIGX3B`](https://stellar.expert/explorer/testnet/contract/CCRN4J2PYG4UYFFLELNV7TISE7MYCQL464TMUTBQ72ECIIJYW2NIGX3B) |
+| Oracle guard        | [`CBNYCJ4FJQ5W6LQPGIJIZNOKOYZO4ZDFPLFBQHONY3ZUPOJFRFUTIIPP`](https://stellar.expert/explorer/testnet/contract/CBNYCJ4FJQ5W6LQPGIJIZNOKOYZO4ZDFPLFBQHONY3ZUPOJFRFUTIIPP) |
+
+| Step                                                             | Transaction                                                                                                                    |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Admin queues `set_locker`                                        | [`2b63ed8323fa…`](https://stellar.expert/explorer/testnet/tx/2b63ed8323fa799f0dd63174ae2993ed3bd0cdb845a96a54f897ffb68ff076ff) |
+| Admin queues USDC price sources                                  | [`858bb5188849…`](https://stellar.expert/explorer/testnet/tx/858bb5188849add308093a9556afde84f9ba750640b924871ef46eb03da43df8) |
+| Admin queues CETES price sources                                 | [`b1525e9c3d49…`](https://stellar.expert/explorer/testnet/tx/b1525e9c3d49244ead94d55d8ae44c898e784f8d1cf5b0bc5517e5064713078e) |
+| Backup queues a guardian-role grant                              | [`133c320e91cb…`](https://stellar.expert/explorer/testnet/tx/133c320e91cbf2bcd4b2d5076a06fb42739a7529e90a6b098af6bad76fcc3b4c) |
+| Guardian cancels the grant                                       | [`1daaade92140…`](https://stellar.expert/explorer/testnet/tx/1daaade9214042e058aa9c3dd2e38e9d0caa145457a58443aae1ec4a45862289) |
+| `set_locker` runs after the delay                                | [`882d1ece6c33…`](https://stellar.expert/explorer/testnet/tx/882d1ece6c33141d329a4bffa6ab5abe332f997f3eed292ae0b4089427e195b9) |
+| USDC sources run                                                 | [`b98b5036d75b…`](https://stellar.expert/explorer/testnet/tx/b98b5036d75bb12e24c143db53313b040e9e356ed3561167aa7697e2eb5abb93) |
+| CETES sources run; the guard then prices CETES at 0.0599836 USDC | [`d6f48e6f6777…`](https://stellar.expert/explorer/testnet/tx/d6f48e6f6777fb8cdd6a10153a2b96f45705c1a01ab088ec09de715df08fd3bc) |
+| Guardian pauses the auction at once                              | [`5fdbcc86be1a…`](https://stellar.expert/explorer/testnet/tx/5fdbcc86be1a01a215c0b636225283cbd676433c219da4138da539ac315ce8d2) |
+| Guardian unpauses it                                             | [`edc77d0ea79a…`](https://stellar.expert/explorer/testnet/tx/edc77d0ea79a98d4f5aa04c230ba2295e3f50b8d041973c8957e24ec8b533b0d) |
+
+Found while deploying: the first call into a newly deployed contract paid rent to extend its instance and Wasm from the 7-day minimum to 150 days, 236.9 XLM for the timelock's first `schedule` and 367.9 XLM for the guard's first `set_sources`. Every later call cost under 1 XLM. The storage-lifetime policy that causes this is taken up in its own record.
+
 ## Open items
 
 - How the backup proposer's keys are kept for Mainnet.
-- The deployment script change and the Testnet proof are recorded here when done.

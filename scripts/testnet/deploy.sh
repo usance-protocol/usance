@@ -12,6 +12,11 @@ PAYER=${USANCE_PAYER:-usance-deployer}
 WASM=target/wasm32v1-none/release
 OZ=target/oz-$OZ_REV
 SIGN=target/release/usance-sign
+DELAY=120
+ZERO=0000000000000000000000000000000000000000000000000000000000000000
+REFLECTOR_FX=CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63
+REFLECTOR_DEX=CA7MY6TYNL5Z5H5FYGMN7YWSY3JIZG7LFY3DZ26EEGRBQ2UKTFWHD4ZJ
+CHAINLINK=CBUF6IADAWPWIDWRTHJNINKXHG2UTIQ6TU2F2HRAXWAI7OT3KJPKK6O4
 
 log() { echo "[$(date -u +%H:%M:%S)] $*" >&2; }
 
@@ -30,7 +35,7 @@ build() {
 keys() {
   mkdir -p "$KEYS"
   chmod 700 "$KEYS"
-  for role in admin guardian; do
+  for role in admin guardian backup; do
     if [ ! -f "$KEYS/$role.keys" ]; then
       (umask 077 && { openssl rand -hex 32; openssl rand -hex 32; } >"$KEYS/$role.keys")
       log "new $role keys in $KEYS/$role.keys"
@@ -78,6 +83,43 @@ view() {
   stellar contract invoke "${NET[@]}" --source "$PAYER" --id "$id" --send no -- "$@" 2>/dev/null
 }
 
+encoded() {
+  local id=$1
+  shift
+  stellar contract invoke "${NET[@]}" --source "$PAYER" --id "$id" --build-only -- "$@" |
+    stellar tx decode |
+    jq -c '.tx.tx.operations[0].body.invoke_host_function.host_function.invoke_contract.args'
+}
+
+queue() {
+  local role=$1 account=$2 target=$3 function=$4 args=$5 salt=$6
+  authorised "$role" "$account" "$TIMELOCK" schedule --target "$target" --function "$function" \
+    --args "$args" --predecessor "$ZERO" --salt "$salt" --delay "$DELAY" --proposer "$account"
+}
+
+operation() {
+  view "$TIMELOCK" hash_operation --target "$1" --function "$2" --args "$3" --predecessor "$ZERO" --salt "$4" | tr -d '"'
+}
+
+carry_out() {
+  local tx
+  tx=$(stellar contract invoke "${NET[@]}" --source "$PAYER" --id "$TIMELOCK" --build-only -- \
+    execute --target "$1" --function "$2" --args "$3" --predecessor "$ZERO" --salt "$4")
+  stellar tx simulate "${NET[@]}" --source "$PAYER" <<<"$tx"
+}
+
+wait_for() {
+  local ready
+  ready=$(view "$TIMELOCK" operation_ledger --operation_id "$1")
+  until [ "$(stellar ledger latest "${NET[@]}" --output json | jq -r .sequence)" -ge "$ready" ]; do
+    sleep 10
+  done
+}
+
+source_cfg() {
+  printf '{"contract":"%s","feed":%s,"decimals":%s,"max_age":%s}' "$@"
+}
+
 build
 keys
 USDC=$(stellar contract id asset "${NET[@]}" --asset "USDC:$USDC_ISSUER")
@@ -87,44 +129,106 @@ ED=$(deploy multisig_ed25519_verifier_example)
 PQ=$(deploy usance_mldsa_verifier)
 ADMIN=$(account admin)
 GUARDIAN=$(account guardian)
-log "verifiers $ED (Ed25519) and $PQ (ML-DSA-65); admin $ADMIN, guardian $GUARDIAN"
+BACKUP=$(account backup)
+TIMELOCK=$(deploy usance_timelock -- --min_delay "$DELAY" \
+  --proposers "[\"$ADMIN\",\"$BACKUP\"]" --cancellers "[\"$GUARDIAN\"]")
+log "verifiers $ED (Ed25519) and $PQ (ML-DSA-65); admin $ADMIN, backup $BACKUP, guardian $GUARDIAN"
+log "timelock $TIMELOCK, delay $DELAY ledgers; proposers admin and backup, canceller guardian"
 
 CLAIM=$(stellar contract upload "${NET[@]}" --source "$PAYER" --wasm "$WASM/usance_claim_token.wasm" 2>/dev/null)
-GUARD=$(deploy usance_oracle_guard -- --admin "$ADMIN" --guardian "$GUARDIAN")
-AUCTION=$(deploy usance_auction -- --admin "$ADMIN" --guardian "$GUARDIAN")
-LOCKER=$(deploy usance_locker -- --admin "$ADMIN" --guardian "$GUARDIAN" --auction "$AUCTION" --claim_wasm "$CLAIM")
+GUARD=$(deploy usance_oracle_guard -- --admin "$TIMELOCK" --guardian "$GUARDIAN")
+AUCTION=$(deploy usance_auction -- --admin "$TIMELOCK" --guardian "$GUARDIAN")
+LOCKER=$(deploy usance_locker -- --admin "$TIMELOCK" --guardian "$GUARDIAN" --auction "$AUCTION" --claim_wasm "$CLAIM")
 INDEX=$(jq -nc --arg a "$AUCTION" --arg u "$USDC" --arg c "$CETES" \
   '{auction:$a,purchase_token:$u,collaterals:[$c],lookback:2592000,weight_cap:"100000000000",min_auctions:3,min_volume:"0"}')
 RATE_FEED=$(deploy usance_rate_feed -- --index "$INDEX")
 log "guard $GUARD, auction $AUCTION, locker $LOCKER, rate feed $RATE_FEED, claim token Wasm $CLAIM"
 
-if authorised guardian "$ADMIN" "$AUCTION" set_locker --locker "$LOCKER" >/dev/null 2>&1; then
-  log "the guardian's keys were accepted for the admin; stopping"
+if authorised admin "$ADMIN" "$AUCTION" set_locker --locker "$LOCKER" >/dev/null 2>&1; then
+  log "the admin changed the auction without the timelock; stopping"
   exit 1
 fi
-log "the guardian's keys are refused for an admin action, as they should be"
+log "the admin cannot change the auction directly"
 
-SET_LOCKER=$(send "$(authorised admin "$ADMIN" "$AUCTION" set_locker --locker "$LOCKER")")
+USDC_CFG="{\"sources\":[$(source_cfg "$REFLECTOR_FX" '{"Sep40":{"Other":"USDC"}}' 14 900),$(source_cfg "$CHAINLINK" "{\"Chainlink\":\"01a80ff216000332$(printf '0%.0s' {1..48})\"}" 18 90000),$(source_cfg "$REFLECTOR_DEX" "{\"Sep40\":{\"Stellar\":\"$USDC\"}}" 8 90000)],\"quorum\":2,\"max_spread_bps\":200,\"limit\":{\"Cap\":{\"price\":\"150000000000000\",\"growth_bps\":1000}}}"
+CETES_NOW=$(stellar contract invoke "${NET[@]}" --source "$PAYER" --id "$REFLECTOR_DEX" --send no -- \
+  lastprice --asset '{"Other":"CETES"}' 2>&1 | grep -oE 'price.{0,40}hi: 0, lo: [0-9]+' | grep -oE '[0-9]+$' || true)
+if [ -z "$CETES_NOW" ]; then
+  log "no CETES price from Reflector; stopping"
+  exit 1
+fi
+CETES_CFG="{\"sources\":[$(source_cfg "$REFLECTOR_DEX" '{"Sep40":{"Other":"CETES"}}' 8 90000)],\"quorum\":1,\"max_spread_bps\":200,\"limit\":{\"Band\":{\"value\":\"$((CETES_NOW * 1000000))\",\"growth_bps\":1500,\"tolerance_bps\":300,\"discount_bps\":500}}}"
+
+SET_LOCKER_ARGS=$(encoded "$AUCTION" set_locker --locker "$LOCKER")
+USDC_ARGS=$(encoded "$GUARD" set_sources --token "$USDC" --config "$USDC_CFG")
+CETES_ARGS=$(encoded "$GUARD" set_sources --token "$CETES" --config "$CETES_CFG")
+GRANT_ARGS=$(encoded "$AUCTION" grant_role --account "$(stellar keys address "$PAYER")" --role guardian --caller "$TIMELOCK")
+SALT_LOCKER=$(openssl rand -hex 32)
+SALT_USDC=$(openssl rand -hex 32)
+SALT_CETES=$(openssl rand -hex 32)
+SALT_GRANT=$(openssl rand -hex 32)
+
+if queue guardian "$GUARDIAN" "$AUCTION" set_locker "$SET_LOCKER_ARGS" "$SALT_LOCKER" >/dev/null 2>&1; then
+  log "the guardian could propose; stopping"
+  exit 1
+fi
+log "the guardian cannot propose"
+
+QUEUE_LOCKER=$(send "$(queue admin "$ADMIN" "$AUCTION" set_locker "$SET_LOCKER_ARGS" "$SALT_LOCKER")")
+QUEUE_USDC=$(send "$(queue admin "$ADMIN" "$GUARD" set_sources "$USDC_ARGS" "$SALT_USDC")")
+QUEUE_CETES=$(send "$(queue admin "$ADMIN" "$GUARD" set_sources "$CETES_ARGS" "$SALT_CETES")")
+QUEUE_GRANT=$(send "$(queue backup "$BACKUP" "$AUCTION" grant_role "$GRANT_ARGS" "$SALT_GRANT")")
+log "queued set_locker $QUEUE_LOCKER, USDC sources $QUEUE_USDC, CETES sources $QUEUE_CETES; the backup queued a role grant $QUEUE_GRANT"
+
+GRANT_ID=$(operation "$AUCTION" grant_role "$GRANT_ARGS" "$SALT_GRANT")
+CANCEL=$(send "$(authorised guardian "$GUARDIAN" "$TIMELOCK" cancel --operation_id "$GRANT_ID" --caller "$GUARDIAN")")
+log "guardian cancelled the role grant: $CANCEL"
+
+if carry_out "$AUCTION" set_locker "$SET_LOCKER_ARGS" "$SALT_LOCKER" >/dev/null 2>&1; then
+  log "a queued change ran before its delay; stopping"
+  exit 1
+fi
+log "nothing runs before its delay; waiting for ledger $(view "$TIMELOCK" operation_ledger --operation_id "$(operation "$GUARD" set_sources "$CETES_ARGS" "$SALT_CETES")")"
+wait_for "$(operation "$GUARD" set_sources "$CETES_ARGS" "$SALT_CETES")"
+
+RUN_LOCKER=$(send "$(carry_out "$AUCTION" set_locker "$SET_LOCKER_ARGS" "$SALT_LOCKER")")
+RUN_USDC=$(send "$(carry_out "$GUARD" set_sources "$USDC_ARGS" "$SALT_USDC")")
+RUN_CETES=$(send "$(carry_out "$GUARD" set_sources "$CETES_ARGS" "$SALT_CETES")")
 [ "$(view "$AUCTION" locker)" = "\"$LOCKER\"" ]
-log "admin set the auction's locker: $SET_LOCKER"
+log "after the delay: set_locker $RUN_LOCKER, USDC sources $RUN_USDC, CETES sources $RUN_CETES"
+log "CETES in USDC from the guard: $(view "$GUARD" price --base "$CETES" --quote "$USDC")"
+if carry_out "$AUCTION" grant_role "$GRANT_ARGS" "$SALT_GRANT" >/dev/null 2>&1; then
+  log "a cancelled change ran; stopping"
+  exit 1
+fi
+log "the cancelled role grant cannot run"
+
 PAUSE=$(send "$(authorised guardian "$GUARDIAN" "$AUCTION" pause --caller "$GUARDIAN")")
 [ "$(view "$AUCTION" paused)" = true ]
-log "guardian paused the auction: $PAUSE"
 UNPAUSE=$(send "$(authorised guardian "$GUARDIAN" "$AUCTION" unpause --caller "$GUARDIAN")")
 [ "$(view "$AUCTION" paused)" = false ]
-log "guardian unpaused it: $UNPAUSE"
+log "the guardian still acts at once: pause $PAUSE, unpause $UNPAUSE"
 
 tee "$KEYS/contracts.env" <<OUT
 ED25519_VERIFIER=$ED
 ML_DSA_VERIFIER=$PQ
 ADMIN=$ADMIN
+BACKUP=$BACKUP
 GUARDIAN=$GUARDIAN
+TIMELOCK=$TIMELOCK
 CLAIM_WASM=$CLAIM
 ORACLE_GUARD=$GUARD
 AUCTION=$AUCTION
 LOCKER=$LOCKER
 RATE_FEED=$RATE_FEED
-SET_LOCKER_TX=$SET_LOCKER
+QUEUE_SET_LOCKER_TX=$QUEUE_LOCKER
+QUEUE_USDC_SOURCES_TX=$QUEUE_USDC
+QUEUE_CETES_SOURCES_TX=$QUEUE_CETES
+QUEUE_GRANT_TX=$QUEUE_GRANT
+CANCEL_GRANT_TX=$CANCEL
+RUN_SET_LOCKER_TX=$RUN_LOCKER
+RUN_USDC_SOURCES_TX=$RUN_USDC
+RUN_CETES_SOURCES_TX=$RUN_CETES
 PAUSE_TX=$PAUSE
 UNPAUSE_TX=$UNPAUSE
 OUT

@@ -53,6 +53,8 @@ Option 1.
 
 ## On Testnet (21 Dec 2026)
 
+Superseded the same day by the timelock deployment in `ADR-2026-12-21-timelock.md`, where the hybrid admin proposes through the timelock; the README lists the live contracts.
+
 Redeployed after the fixes in `ADR-2026-12-21-contract-audit.md`; every Usance contract on Testnet matches the reviewed build by Wasm hash.
 
 `scripts/testnet/deploy.sh` builds the OpenZeppelin account and Ed25519 verifier from `c7e9cc8`, deploys everything below and signs the admin and guardian calls with `scripts/sign`. Each role's two seeds are kept in a file on the deploying machine (`~/.config/usance/testnet`, mode 600). Varial (formerly Freighter) cannot hold an ML-DSA key and refuses to sign for a contract account, so no wallet is used.

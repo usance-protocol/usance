@@ -8,4 +8,5 @@ pub enum Error {
     SourceUnusable = 11,
     SourcesDisagree = 12,
     PriceOutsideLimit = 13,
+    PriceJump = 14,
 }

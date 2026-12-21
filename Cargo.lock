@@ -2355,6 +2355,7 @@ dependencies = [
  "usance-math",
  "usance-mldsa-verifier",
  "usance-rate-feed",
+ "usance-timelock",
 ]
 
 [[package]]
@@ -2449,6 +2450,16 @@ dependencies = [
  "stellar-accounts",
  "stellar-xdr",
  "usance-mldsa-verifier",
+]
+
+[[package]]
+name = "usance-timelock"
+version = "0.0.0"
+dependencies = [
+ "soroban-sdk",
+ "stellar-access",
+ "stellar-governance",
+ "stellar-macros",
 ]
 
 [[package]]
