@@ -2340,10 +2340,12 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 name = "usance-auction"
 version = "0.0.0"
 dependencies = [
+ "ed25519-dalek",
  "ml-dsa",
  "proptest",
  "soroban-sdk",
  "stellar-access",
+ "stellar-accounts",
  "stellar-contract-utils",
  "stellar-macros",
  "usance-clearing",
@@ -2351,6 +2353,7 @@ dependencies = [
  "usance-interfaces",
  "usance-locker",
  "usance-math",
+ "usance-mldsa-verifier",
  "usance-rate-feed",
 ]
 
