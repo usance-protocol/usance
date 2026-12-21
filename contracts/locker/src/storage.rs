@@ -1,10 +1,8 @@
 use soroban_sdk::{contracttype, Address, BytesN, Env, IntoVal, TryFromVal, Val};
 
-use crate::types::{Obligation, Sale, Series};
+use usance_interfaces::ttl;
 
-const DAY_IN_LEDGERS: u32 = 17_280;
-const TTL_THRESHOLD: u32 = 120 * DAY_IN_LEDGERS;
-const TTL_EXTEND_TO: u32 = 150 * DAY_IN_LEDGERS;
+use crate::types::{Obligation, Sale, Series};
 
 #[contracttype]
 #[derive(Clone)]
@@ -20,21 +18,24 @@ enum DataKey {
     Recorded(Address),
 }
 
+fn extend(env: &Env, key: &DataKey) {
+    match key {
+        DataKey::Obligation(..) | DataKey::Held(..) => ttl::extend_user(env, key),
+        _ => ttl::extend_shared(env, key),
+    }
+}
+
 fn get<T: TryFromVal<Env, Val>>(env: &Env, key: &DataKey) -> Option<T> {
     let value = env.storage().persistent().get(key);
     if value.is_some() {
-        env.storage()
-            .persistent()
-            .extend_ttl(key, TTL_THRESHOLD, TTL_EXTEND_TO);
+        extend(env, key);
     }
     value
 }
 
 fn set<T: IntoVal<Env, Val>>(env: &Env, key: &DataKey, value: &T) {
     env.storage().persistent().set(key, value);
-    env.storage()
-        .persistent()
-        .extend_ttl(key, TTL_THRESHOLD, TTL_EXTEND_TO);
+    extend(env, key);
 }
 
 pub fn save_links(env: &Env, auction: &Address, claim_wasm: &BytesN<32>) {
@@ -45,9 +46,7 @@ pub fn save_links(env: &Env, auction: &Address, claim_wasm: &BytesN<32>) {
 }
 
 pub fn extend_instance(env: &Env) {
-    env.storage()
-        .instance()
-        .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
+    ttl::extend_instance(env);
 }
 
 pub fn auction(env: &Env) -> Address {

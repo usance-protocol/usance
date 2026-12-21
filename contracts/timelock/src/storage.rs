@@ -1,8 +1,5 @@
 use soroban_sdk::{contracttype, Address, BytesN, Env};
-
-const DAY_IN_LEDGERS: u32 = 17_280;
-const TTL_THRESHOLD: u32 = 120 * DAY_IN_LEDGERS;
-const TTL_EXTEND_TO: u32 = 150 * DAY_IN_LEDGERS;
+use usance_interfaces::ttl;
 
 #[contracttype]
 #[derive(Clone)]
@@ -12,9 +9,7 @@ enum DataKey {
 }
 
 pub fn extend_instance(env: &Env) {
-    env.storage()
-        .instance()
-        .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
+    ttl::extend_instance(env);
 }
 
 pub fn floor(env: &Env) -> u32 {
@@ -32,9 +27,7 @@ pub fn scheduled_by(env: &Env, id: &BytesN<32>) -> Option<Address> {
     let key = DataKey::ScheduledBy(id.clone());
     let proposer = env.storage().persistent().get(&key);
     if proposer.is_some() {
-        env.storage()
-            .persistent()
-            .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+        ttl::extend_shared(env, &key);
     }
     proposer
 }
@@ -42,9 +35,7 @@ pub fn scheduled_by(env: &Env, id: &BytesN<32>) -> Option<Address> {
 pub fn set_scheduled_by(env: &Env, id: &BytesN<32>, proposer: &Address) {
     let key = DataKey::ScheduledBy(id.clone());
     env.storage().persistent().set(&key, proposer);
-    env.storage()
-        .persistent()
-        .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+    ttl::extend_shared(env, &key);
 }
 
 pub fn clear_scheduled_by(env: &Env, id: &BytesN<32>) {

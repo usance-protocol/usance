@@ -7,6 +7,7 @@ mod liquidation;
 mod loans;
 mod quantum;
 mod rate;
+mod rent;
 mod rwa;
 mod security;
 mod setup;

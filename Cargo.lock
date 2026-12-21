@@ -2364,6 +2364,7 @@ version = "0.0.0"
 dependencies = [
  "soroban-sdk",
  "stellar-tokens",
+ "usance-interfaces",
 ]
 
 [[package]]
@@ -2460,6 +2461,7 @@ dependencies = [
  "stellar-access",
  "stellar-governance",
  "stellar-macros",
+ "usance-interfaces",
 ]
 
 [[package]]

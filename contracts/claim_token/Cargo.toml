@@ -10,4 +10,5 @@ doctest = false
 
 [dependencies]
 soroban-sdk = { workspace = true }
+usance-interfaces = { workspace = true }
 stellar-tokens = { workspace = true }
