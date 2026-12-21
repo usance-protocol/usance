@@ -37,7 +37,7 @@ fn set<T: IntoVal<Env, Val>>(env: &Env, key: &DataKey, value: &T) {
         .extend_ttl(key, TTL_THRESHOLD, TTL_EXTEND_TO);
 }
 
-pub fn init(env: &Env, auction: &Address, claim_wasm: &BytesN<32>) {
+pub fn save_links(env: &Env, auction: &Address, claim_wasm: &BytesN<32>) {
     env.storage().instance().set(&DataKey::Auction, auction);
     env.storage()
         .instance()

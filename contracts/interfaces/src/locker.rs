@@ -40,6 +40,7 @@ pub trait Locker {
     fn release_collateral(env: Env, token: Address, to: Address, amount: i128);
 
     fn backed(env: Env, token: Address, amount: i128) -> i128;
+    fn auction(env: Env) -> Address;
 
     fn open_series(env: Env, series_id: u32, params: SeriesParams) -> Address;
 

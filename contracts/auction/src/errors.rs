@@ -29,4 +29,5 @@ pub enum Error {
     InvalidLiquidation = 23,
     NothingOwed = 24,
     TokenRoleTaken = 25,
+    WrongLocker = 26,
 }

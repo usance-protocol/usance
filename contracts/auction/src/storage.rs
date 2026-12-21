@@ -54,7 +54,7 @@ pub fn set_role(env: &Env, token: &Address, role: Side) {
         .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
 }
 
-pub fn take_auction_id(env: &Env) -> u32 {
+pub fn take_auction_id(env: &Env) -> Option<u32> {
     let id = env
         .storage()
         .instance()
@@ -62,8 +62,8 @@ pub fn take_auction_id(env: &Env) -> u32 {
         .unwrap_or(0_u32);
     env.storage()
         .instance()
-        .set(&DataKey::NextAuctionId, &(id + 1));
-    id
+        .set(&DataKey::NextAuctionId, &id.checked_add(1)?);
+    Some(id)
 }
 
 pub fn get_auction(env: &Env, auction_id: u32) -> Option<Auction> {

@@ -51,7 +51,32 @@ Option 1.
 - Keys made for Nido, Perch or Starseal work with our verifier, and ours with theirs.
 - When OpenZeppelin ships an audited ML-DSA verifier, ours is replaced by it and deleted.
 
+## On Testnet (21 Dec 2026)
+
+Redeployed after the fixes in `ADR-2026-12-21-contract-audit.md`; every Usance contract on Testnet matches the reviewed build by Wasm hash.
+
+`scripts/testnet/deploy.sh` builds the OpenZeppelin account and Ed25519 verifier from `c7e9cc8`, deploys everything below and signs the admin and guardian calls with `scripts/sign`. Each role's two seeds are kept in a file on the deploying machine (`~/.config/usance/testnet`, mode 600). Varial (formerly Freighter) cannot hold an ML-DSA key and refuses to sign for a contract account, so no wallet is used.
+
+| Contract                | ID                                                                 |
+| ----------------------- | ------------------------------------------------------------------ |
+| Ed25519 verifier        | `CASV4LSMP2EJCUG7SX5WSVBWFT5UYQ5BVKNZ4KTJDRTE7QG6NOOUGRLU`         |
+| ML-DSA-65 verifier      | `CCN3RJS2TFU44UH6P74UWNA2SFCMOGUCIIYO57D63LLE2RLMKPQDSPC4`         |
+| Admin account           | `CBPMWLJTZIN6PN6Y6JX4YPJURT3ZZG2ZMFVHFE2HZSG6PITMQ5MKUAXK`         |
+| Guardian account        | `CBOQ3DLXBFYGCXTYDJOXL5BUIDZDWPBYL32WFMMERWZ5JJALG2BLWMDP`         |
+| Oracle guard            | `CCVK4Y7DFY4DGSUD3JXDTBX7PV436TEHLV4224GQ6UNU3WWBVX4F23ZC`         |
+| Auction                 | `CDHS2FCRZWTWKUH3BG2ECTDCS5GH6XFCYKDTR3YW6GCVOTSMJK5KEQBP`         |
+| Locker                  | `CDA2RFSSKHW2AQL2ZEGGRW7ORN3SLFP2QDMRC3KUYN7VUCANTMHKKYKB`         |
+| Rate feed               | `CDZCWRANMKJC62MYPF7X4JRKQ7SO6DEBSLHRYOEXRHBKPSVICOPLUDBX`         |
+| Claim token (Wasm hash) | `89f4ecd1d39087bce1c53c7f8c37e64dcd96b3f0ccdbfdb73ae6eda36e654a1f` |
+
+| Call                            | Transaction                                                        | Size        | Fee (stroops) | Of which rent |
+| ------------------------------- | ------------------------------------------------------------------ | ----------- | ------------- | ------------- |
+| Admin sets the auction's locker | `7172913621c25b6db71456eb6205c81d77d4afe96a95108ebb4e3fdff49a5586` | 6,888 bytes | 2,239,999     | 2,219,073     |
+| Guardian pauses the auction     | `f4232fc8cd8914cbaeb3465c8b108853836703d983d85cfec13a252529f91859` | 6,924 bytes | 3,648,560     | 3,627,864     |
+| Guardian unpauses it            | `c9943c1e461bd0ba3f66d5a34f2f4ca494f47e5777d267b2db29f735328420d1` | 6,924 bytes | 22,143        | 1,447         |
+
+All three are `SUCCESS` on Testnet. Before them, the same admin call signed with the guardian's two keys was refused in simulation. Without rent, each call cost about 20,000 stroops.
+
 ## Open items
 
-- How the two keys are kept and signed with for Testnet (files on the deploying machine, or a wallet): decided in the deployment script's PR.
 - Admin actions through a timelock, and key recovery: separate record.

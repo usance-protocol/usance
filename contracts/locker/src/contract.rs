@@ -44,7 +44,7 @@ impl LockerContract {
     ) {
         access_control::set_admin(e, &admin);
         access_control::grant_role_no_auth(e, &guardian, &Symbol::new(e, "guardian"), &admin);
-        storage::init(e, &auction, &claim_wasm);
+        storage::save_links(e, &auction, &claim_wasm);
     }
 
     /// Pays down a borrower's debt until the repurchase window ends. Returns collateral at zero.
@@ -67,9 +67,9 @@ impl LockerContract {
         if amount > obligation.debt {
             return Err(Error::RepayAboveDebt);
         }
-        obligation.debt -= amount;
-        series.debt -= amount;
-        series.collected += amount;
+        obligation.debt = deduct(obligation.debt, amount)?;
+        series.debt = deduct(series.debt, amount)?;
+        series.collected = add(series.collected, amount)?;
         storage::set_series(e, series_id, &series);
 
         let released = if obligation.debt == 0 {
@@ -125,7 +125,7 @@ impl LockerContract {
         Ok(())
     }
 
-    /// Takes out collateral above the initial margin on the outstanding debt. Borrower only.
+    /// Takes out collateral above the initial margin until the window ends. Borrower only.
     pub fn withdraw_collateral(
         e: &Env,
         series_id: u32,
@@ -135,10 +135,13 @@ impl LockerContract {
         borrower.require_auth();
         let series = Self::series(e, series_id)?;
         let mut obligation = Self::obligation(e, series_id, borrower.clone())?;
+        if e.ledger().timestamp() >= series.params.window_end {
+            return Err(Error::WindowClosed);
+        }
         if amount <= 0 || amount > obligation.collateral {
             return Err(Error::InvalidAmount);
         }
-        obligation.collateral -= amount;
+        obligation.collateral = deduct(obligation.collateral, amount)?;
         let required = bps_ceil(obligation.debt, series.params.initial_margin_bps)?;
         let price = guarded_price(e, &series.params)?;
         if value_at(&price, &series.params, obligation.collateral)? < required {
@@ -149,7 +152,7 @@ impl LockerContract {
         if backing.is_short() {
             return Err(Error::CollateralShort);
         }
-        storage::set_recorded(e, token, backing.recorded - amount);
+        storage::set_recorded(e, token, deduct(backing.recorded, amount)?);
         storage::set_obligation(e, series_id, &borrower, &obligation);
         TokenClient::new(e, token).transfer(&e.current_contract_address(), &borrower, &amount);
         CollateralWithdrawn {
@@ -217,10 +220,10 @@ impl LockerContract {
             started: now,
         };
         let sale_id = series.next_sale_id;
-        series.next_sale_id += 1;
-        series.open_sales += 1;
+        series.next_sale_id = sale_id.checked_add(1).ok_or(Error::Arithmetic)?;
+        series.open_sales = series.open_sales.checked_add(1).ok_or(Error::Arithmetic)?;
         series.on_sale = on_sale;
-        series.debt -= obligation.debt;
+        series.debt = deduct(series.debt, obligation.debt)?;
         storage::set_series(e, series_id, &series);
         storage::set_sale(e, series_id, sale_id, &sale);
         storage::remove_obligation(e, series_id, &borrower);
@@ -297,34 +300,34 @@ impl LockerContract {
         };
 
         let to_lenders = bought.paid.min(sale.debt);
-        let to_starter = (bought.paid - to_lenders).min(sale.starter_share);
-        let to_reserve = bought.paid - to_lenders - to_starter;
-        sale.debt -= to_lenders;
-        sale.starter_share -= to_starter;
-        sale.target -= bought.paid;
-        sale.lot -= units;
-        series.collected += to_lenders;
-        series.on_sale -= bought.paid;
+        let to_starter = deduct(bought.paid, to_lenders)?.min(sale.starter_share);
+        let to_reserve = deduct(deduct(bought.paid, to_lenders)?, to_starter)?;
+        sale.debt = deduct(sale.debt, to_lenders)?;
+        sale.starter_share = deduct(sale.starter_share, to_starter)?;
+        sale.target = deduct(sale.target, bought.paid)?;
+        sale.lot = deduct(sale.lot, units)?;
+        series.collected = add(series.collected, to_lenders)?;
+        series.on_sale = deduct(series.on_sale, bought.paid)?;
 
         let cash = series.params.purchase_token.clone();
         let closed = sale.target == 0 || sale.lot == 0;
         if closed {
-            series.on_sale -= sale.target;
-            series.open_sales -= 1;
+            series.on_sale = deduct(series.on_sale, sale.target)?;
+            series.open_sales = series.open_sales.checked_sub(1).ok_or(Error::Arithmetic)?;
             storage::remove_sale(e, series_id, sale_id);
         } else {
             storage::set_sale(e, series_id, sale_id, &sale);
         }
         storage::set_series(e, series_id, &series);
-        storage::set_recorded(e, &collateral, backing.recorded - units);
+        storage::set_recorded(e, &collateral, deduct(backing.recorded, units)?);
         if to_reserve > 0 {
-            storage::set_reserve(e, &cash, storage::get_reserve(e, &cash) + to_reserve);
+            storage::set_reserve(e, &cash, add(storage::get_reserve(e, &cash), to_reserve)?);
         }
 
         let locker = e.current_contract_address();
         TokenClient::new(e, &cash).transfer(&buyer, &locker, &bought.paid);
         TokenClient::new(e, &collateral).transfer(&locker, &buyer, &bought.collateral);
-        pay_or_hold(e, &cash, &sale.starter, to_starter);
+        pay_or_hold(e, &cash, &sale.starter, to_starter)?;
         SaleTaken {
             series_id,
             buyer,
@@ -361,9 +364,9 @@ impl LockerContract {
         if backing.tokens(sale.lot)? > 0 {
             return Err(Error::CollateralLeft);
         }
-        storage::set_recorded(e, token, backing.recorded - sale.lot);
-        series.on_sale -= sale.target;
-        series.open_sales -= 1;
+        storage::set_recorded(e, token, deduct(backing.recorded, sale.lot)?);
+        series.on_sale = deduct(series.on_sale, sale.target)?;
+        series.open_sales = series.open_sales.checked_sub(1).ok_or(Error::Arithmetic)?;
         storage::set_series(e, series_id, &series);
         storage::remove_sale(e, series_id, sale_id);
         SaleClosed {
@@ -404,7 +407,7 @@ impl LockerContract {
         }
         storage::set_held(e, &token, &owner, 0);
         if backing.recorded > 0 {
-            storage::set_recorded(e, &token, backing.recorded - units);
+            storage::set_recorded(e, &token, deduct(backing.recorded, units)?);
         }
         TokenClient::new(e, &token).transfer(&e.current_contract_address(), &to, &amount);
         HeldPaymentWithdrawn {
@@ -429,7 +432,7 @@ impl LockerContract {
         if amount <= 0 || amount > reserve {
             return Err(Error::InsufficientReserve);
         }
-        storage::set_reserve(e, &token, reserve - amount);
+        storage::set_reserve(e, &token, deduct(reserve, amount)?);
         TokenClient::new(e, &token).transfer(&e.current_contract_address(), &to, &amount);
         ReserveWithdrawn { token, to, amount }.publish(e);
         Ok(())
@@ -442,12 +445,13 @@ impl LockerContract {
         if e.ledger().timestamp() < series.params.window_end {
             return Err(Error::WindowOpen);
         }
+        series.claims = ClaimTokenClient::new(e, &series.claim_token).total_supply();
         if amount <= 0 || amount > series.claims {
             return Err(Error::InvalidAmount);
         }
         let paid = redemption_value(&mut series, amount)?;
-        series.claims -= amount;
-        series.collected -= paid;
+        series.claims = deduct(series.claims, amount)?;
+        series.collected = deduct(series.collected, paid)?;
         storage::set_series(e, series_id, &series);
         TokenClient::new(e, &series.claim_token).burn(&holder, &amount);
         if paid > 0 {
@@ -521,11 +525,6 @@ impl LockerContract {
     pub fn reserve(e: &Env, token: Address) -> i128 {
         storage::get_reserve(e, &token)
     }
-
-    /// Returns the only contract that can open series, debts and claims.
-    pub fn auction(e: &Env) -> Address {
-        storage::auction(e)
-    }
 }
 
 #[contractimpl]
@@ -549,6 +548,10 @@ impl Locker for LockerContract {
             Ok(tokens) => tokens,
             Err(error) => soroban_sdk::panic_with_error!(&e, Error::from(error)),
         }
+    }
+
+    fn auction(e: Env) -> Address {
+        storage::auction(&e)
     }
 
     fn open_series(e: Env, series_id: u32, params: SeriesParams) -> Address {
@@ -751,27 +754,34 @@ fn return_collateral(e: &Env, token: &Address, to: &Address, units: i128) -> Res
     let backing = backing_of(e, token);
     let tokens = backing.tokens(units)?;
     if tokens > 0 && try_pay(e, token, to, tokens) {
-        storage::set_recorded(e, token, backing.recorded - units);
+        storage::set_recorded(e, token, deduct(backing.recorded, units)?);
         return Ok(tokens);
     }
-    hold(e, token, to, units);
+    hold(e, token, to, units)?;
     Ok(0)
 }
 
-fn pay_or_hold(e: &Env, token: &Address, to: &Address, amount: i128) {
+fn pay_or_hold(e: &Env, token: &Address, to: &Address, amount: i128) -> Result<(), Error> {
     if amount > 0 && !try_pay(e, token, to, amount) {
-        hold(e, token, to, amount);
+        hold(e, token, to, amount)?;
     }
+    Ok(())
 }
 
-fn hold(e: &Env, token: &Address, owner: &Address, amount: i128) {
-    storage::set_held(e, token, owner, storage::get_held(e, token, owner) + amount);
+fn hold(e: &Env, token: &Address, owner: &Address, amount: i128) -> Result<(), Error> {
+    storage::set_held(
+        e,
+        token,
+        owner,
+        add(storage::get_held(e, token, owner), amount)?,
+    );
     PaymentHeld {
         token: token.clone(),
         owner: owner.clone(),
         amount,
     }
     .publish(e);
+    Ok(())
 }
 
 fn numbered(e: &Env, prefix: &[u8], number: u32) -> String {
@@ -791,4 +801,15 @@ fn numbered(e: &Env, prefix: &[u8], number: u32) -> String {
     let length = prefix.len() + digits.len() - start;
     text[prefix.len()..length].copy_from_slice(&digits[start..]);
     String::from_bytes(e, &text[..length])
+}
+
+fn add(a: i128, b: i128) -> Result<i128, Error> {
+    a.checked_add(b).ok_or(Error::Arithmetic)
+}
+
+fn deduct(from: i128, amount: i128) -> Result<i128, Error> {
+    if amount < 0 || amount > from {
+        return Err(Error::Arithmetic);
+    }
+    Ok(from - amount)
 }

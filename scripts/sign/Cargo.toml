@@ -1,0 +1,21 @@
+[package]
+name = "usance-sign"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "usance-sign"
+path = "src/main.rs"
+
+[dependencies]
+ed25519-dalek = { workspace = true }
+hex = "=0.4.3"
+ml-dsa = { workspace = true }
+sha2 = "=0.10.9"
+stellar-xdr = { version = "=30.0.0", default-features = false, features = ["std", "alloc", "base64"] }
+usance-mldsa-verifier = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+stellar-accounts = { workspace = true }
