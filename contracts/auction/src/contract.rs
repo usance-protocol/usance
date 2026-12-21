@@ -77,7 +77,7 @@ impl AuctionContract {
             next_order_id: 0,
             status: AuctionStatus::Open,
         };
-        let auction_id = storage::take_auction_id(e);
+        let auction_id = storage::take_auction_id(e).ok_or(Error::Arithmetic)?;
         storage::set_auction(e, auction_id, &auction);
         storage::extend_instance(e);
         AuctionCreated { auction_id, config }.publish(e);
@@ -284,8 +284,8 @@ impl AuctionContract {
                 if face > 0 {
                     locker.mint_claim(&auction_id, &order.owner, &fill, &face);
                 }
-                let returned = order.amount - fill + order.bond;
-                pay_or_hold(e, &config.purchase_token, &order.owner, returned);
+                let returned = add(deduct(order.amount, fill)?, order.bond)?;
+                pay_or_hold(e, &config.purchase_token, &order.owner, returned)?;
                 (face, 0)
             }
             Side::Bid if fill == 0 => {
@@ -302,9 +302,9 @@ impl AuctionContract {
                 )?
                 .min(fill);
                 let token = &config.purchase_token;
-                storage::set_reserve(e, token, storage::get_reserve(e, token) + fee);
+                storage::set_reserve(e, token, add(storage::get_reserve(e, token), fee)?);
                 locker.open_obligation(&auction_id, &order.owner, &fill, &debt, &order.collateral);
-                pay_or_hold(e, token, &order.owner, fill - fee + order.bond);
+                pay_or_hold(e, token, &order.owner, add(deduct(fill, fee)?, order.bond)?)?;
                 (debt, fee)
             }
         };
@@ -336,9 +336,18 @@ impl AuctionContract {
         storage::set_order(e, auction_id, order_id, &order);
         if bond_forfeited > 0 {
             let token = &auction.config.purchase_token;
-            storage::set_reserve(e, token, storage::get_reserve(e, token) + bond_forfeited);
+            storage::set_reserve(
+                e,
+                token,
+                add(storage::get_reserve(e, token), bond_forfeited)?,
+            );
         }
-        pay_out(e, &auction.config, &order, order.bond - bond_forfeited)?;
+        pay_out(
+            e,
+            &auction.config,
+            &order,
+            deduct(order.bond, bond_forfeited)?,
+        )?;
         Refunded {
             auction_id,
             owner: order.owner,
@@ -408,7 +417,7 @@ impl AuctionContract {
         if amount <= 0 || amount > reserve {
             return Err(Error::InsufficientReserve);
         }
-        storage::set_reserve(e, &token, reserve - amount);
+        storage::set_reserve(e, &token, deduct(reserve, amount)?);
         TokenClient::new(e, &token).transfer(&e.current_contract_address(), &to, &amount);
         ReserveWithdrawn { token, to, amount }.publish(e);
         Ok(())
@@ -561,7 +570,7 @@ fn valid_liquidation(rules: &LiquidationParams) -> bool {
 fn maturity(config: &AuctionConfig) -> Option<u64> {
     config
         .reveal_end
-        .checked_add(u64::from(config.term_days) * DAY)
+        .checked_add(u64::from(config.term_days).checked_mul(DAY)?)
 }
 
 fn window_end(config: &AuctionConfig) -> Option<u64> {
@@ -610,7 +619,7 @@ fn revealed_at_tick(tree: &Tree, side: Side, rate_tick: u32) -> Result<i128, Err
     };
     let upto = prefix_sum(tree, index).map_err(ClearingError::from)?;
     let below = prefix_sum(tree, index - 1).map_err(ClearingError::from)?;
-    Ok(upto - below)
+    upto.checked_sub(below).ok_or(Error::Arithmetic)
 }
 
 pub(crate) fn phase_of(auction: &Auction, now: u64) -> Phase {
@@ -690,7 +699,7 @@ fn open_for_commits(e: &Env, auction_id: u32, amount: i128) -> Result<Auction, E
 
 fn accept(e: &Env, auction_id: u32, mut auction: Auction, order: Order) -> Result<u32, Error> {
     let order_id = auction.next_order_id;
-    auction.next_order_id += 1;
+    auction.next_order_id = order_id.checked_add(1).ok_or(Error::Arithmetic)?;
     storage::set_auction(e, auction_id, &auction);
     storage::set_order(e, auction_id, order_id, &order);
     storage::extend_instance(e);
@@ -733,10 +742,10 @@ fn pay_out(
     bond_returned: i128,
 ) -> Result<(), Error> {
     let cash = match order.side {
-        Side::Offer => order.amount + bond_returned,
+        Side::Offer => add(order.amount, bond_returned)?,
         Side::Bid => bond_returned,
     };
-    pay_or_hold(e, &config.purchase_token, &order.owner, cash);
+    pay_or_hold(e, &config.purchase_token, &order.owner, cash)?;
     if order.side == Side::Bid {
         locker(e)?.release_collateral(&config.collateral_token, &order.owner, &order.collateral);
     }
@@ -744,9 +753,9 @@ fn pay_out(
 }
 
 // One account that cannot receive a token must not stop an auction from settling.
-fn pay_or_hold(e: &Env, token: &Address, to: &Address, amount: i128) {
+fn pay_or_hold(e: &Env, token: &Address, to: &Address, amount: i128) -> Result<(), Error> {
     if amount > 0 && !try_pay(e, token, to, amount) {
-        storage::set_held(e, token, to, storage::get_held(e, token, to) + amount);
+        storage::set_held(e, token, to, add(storage::get_held(e, token, to), amount)?);
         PaymentHeld {
             token: token.clone(),
             owner: to.clone(),
@@ -754,6 +763,7 @@ fn pay_or_hold(e: &Env, token: &Address, to: &Address, amount: i128) {
         }
         .publish(e);
     }
+    Ok(())
 }
 
 fn value_of(e: &Env, auction: &Auction, collateral: i128) -> Result<i128, Error> {
@@ -772,4 +782,15 @@ fn value_of(e: &Env, auction: &Auction, collateral: i128) -> Result<i128, Error>
         auction.collateral_decimals,
         auction.purchase_decimals,
     )?)
+}
+
+fn add(a: i128, b: i128) -> Result<i128, Error> {
+    a.checked_add(b).ok_or(Error::Arithmetic)
+}
+
+fn deduct(from: i128, amount: i128) -> Result<i128, Error> {
+    if amount < 0 || amount > from {
+        return Err(Error::Arithmetic);
+    }
+    Ok(from - amount)
 }
