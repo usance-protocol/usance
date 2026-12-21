@@ -1,8 +1,8 @@
 # ADR: The hybrid admin account
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-21
-- Decided by: <name, date> (filled in by the maintainer)
+- Decided by: Signor1, 21 Dec 2026
 
 ## In plain words
 

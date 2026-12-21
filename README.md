@@ -17,6 +17,7 @@ In trade finance, usance is the agreed time allowed to pay a bill.
 | Oracle guard: median of independent sources                        | Done, tested; tried on Testnet with live providers |
 | Rate feed                                                          | Done, tested; not deployed                         |
 | Post-quantum accounts: ML-DSA wallets work with no contract change | Tested with real signatures                        |
+| Hybrid admin: ML-DSA verifier for OpenZeppelin smart accounts      | Done, tested; not deployed, not audited            |
 | Keeper, indexer, API                                               | Not started                                        |
 | Web app and docs site                                              | Not started                                        |
 
