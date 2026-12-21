@@ -7,31 +7,39 @@ step() {
   printf '\n[%s] %s\n' "$1" "$2"
 }
 
-step "1/6" "Format"
+step "1/8" "Format"
 pnpm format:check
 
-step "2/6" "Comments"
+step "2/8" "Comments"
 pnpm comments:check
 
-step "3/6" "Lint"
+step "3/8" "Lint"
 pnpm lint
 
-step "4/6" "Tests"
+step "4/8" "Tests"
 pnpm test
+
+step "5/8" "TypeScript"
+pnpm -r --if-present run typecheck
+pnpm -r --if-present run test
 
 if [ "$MODE" = "--fast" ]; then
   printf '\nFast preflight passed. The Wasm build runs in a full preflight.\n'
   exit 0
 fi
 
-step "5/6" "Wasm build"
+step "6/8" "Wasm build"
 pnpm build
 
-step "6/6" "Wasm size (limit 131072 bytes)"
+step "7/8" "Wasm size (limit 131072 bytes)"
 for wasm in target/wasm32v1-none/release/*.wasm; do
   size=$(wc -c <"$wasm")
   printf '%8d  %s\n' "$size" "$wasm"
   [ "$size" -le 131072 ]
 done
+
+step "8/8" "Generated contract clients match the contracts"
+pnpm --filter @usance/sdk run generate
+git diff --exit-code -- packages/sdk/src/generated
 
 printf '\nAll preflight gates passed.\n'

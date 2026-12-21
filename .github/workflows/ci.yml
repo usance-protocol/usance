@@ -104,6 +104,24 @@ jobs:
           read -ra crates <<<"$CRATES"
           if [ "$CLAIM_WASM" = true ]; then pnpm -s wasm:claim; fi
           cargo clippy "${crates[@]}" --all-targets -- -D warnings
+      - name: TypeScript
+        if: steps.plan.outputs.typescript == 'true'
+        env:
+          EVERYTHING: ${{ steps.plan.outputs.everything }}
+        run: |
+          if [ "$EVERYTHING" = true ]; then
+            pnpm -r --if-present run typecheck
+            pnpm -r --if-present run test
+          else
+            pnpm --filter "...[$BASE]" --if-present run typecheck
+            pnpm --filter "...[$BASE]" --if-present run test
+          fi
+      - name: Generated contract clients
+        if: steps.plan.outputs.generated == 'true'
+        run: |
+          stellar contract build
+          pnpm --filter @usance/sdk run generate
+          git diff --exit-code -- packages/sdk/src/generated
       - name: Tests
         if: steps.plan.outputs.crates != ''
         env:

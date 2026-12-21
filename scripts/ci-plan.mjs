@@ -16,6 +16,7 @@ const EVERYTHING = [
   /^commitlint\.config\./,
   /^lefthook\.yml$/,
   /^\.editorconfig$/,
+  /^tsconfig\.base\.json$/,
 ];
 const PRETTIER = /\.(js|mjs|cjs|ts|tsx|json|jsonc|css|md|ya?ml)$/;
 const COMMENTS = /\.(rs|ts|tsx|js|mjs)$/;
@@ -48,7 +49,16 @@ const audit =
   everything ||
   touched.some((file) => /(^|\/)package\.json$|^pnpm-lock\.yaml$|^\.nvmrc$/.test(file));
 
-const plan = { code, everything, audit };
+const typescript = everything || touched.some((file) => /^(packages|services|apps)\//.test(file));
+const generated =
+  everything ||
+  touched.some(
+    (file) =>
+      /^packages\/sdk\//.test(file) ||
+      (/^contracts\//.test(file) && !/\/(src\/)?test(s)?(\/|\.rs$)/.test(file))
+  );
+
+const plan = { code, everything, audit, typescript, generated };
 
 if (withCrates && code) {
   const metadata = JSON.parse(
