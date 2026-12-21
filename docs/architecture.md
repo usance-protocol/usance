@@ -46,6 +46,19 @@ contracts/<name>/src/
 
 This is the layout Blend v2 uses (`contract.rs`, `storage.rs`, `events.rs`, domain folders); the purity rule for domain modules is ours.
 
+## SDK: generated clients, one hand-written helper per concern
+
+```
+packages/sdk/
+├── src/generated/<contract>/   clients generated from each contract's Wasm, committed, never edited
+├── src/commitment.ts           the sealed-bid hash, checked against a vector from the auction contract
+├── src/index.ts                one export per contract client, plus the helpers
+└── scripts/generate.mjs        regenerates the clients
+```
+
+- The clients are committed so the web app builds without Rust. CI and the full preflight regenerate them and fail if they differ.
+- Rules that decide money stay in the contracts. The SDK reproduces a contract's computation only where a client must produce the same bytes, and then a shared test vector pins both sides.
+
 ## Services: ports and adapters
 
 The keeper and the indexer hold decisions that must be right regardless of where data comes from, so the decision code is kept apart from the network.
