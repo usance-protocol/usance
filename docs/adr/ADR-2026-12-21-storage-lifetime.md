@@ -1,8 +1,8 @@
 # ADR: Who pays to keep the contracts alive
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-21
-- Decided by: <name, date> (filled in by the maintainer)
+- Decided by: Signor1, 21 Dec 2026
 
 ## In plain words
 
@@ -59,6 +59,23 @@ Read and measured on 21 Dec 2026:
 - Mainnet running cost for code and instances: about 95 XLM a month at the 21 Dec 2026 rate, more as contracts are added. Rent moves with the network's state size, so the keeper measures instead of assuming.
 - A user pays rent only for their own records. On Mainnet a new record of about 300 bytes is charged the network's 120-day minimum when it is written, about 0.48 XLM at the 21 Dec 2026 rate, whatever this policy says; each later extension adds at most 20 days, about 0.08 XLM.
 - If the operator stops, nothing breaks at once: the backstop keeps used contracts alive a day at a time at their users' cost, and anything unused archives and is restored on its next use.
+
+## Built (21 Dec 2026)
+
+- `usance_interfaces::ttl` holds the three rules; every Usance contract's storage uses it. The auction test `rent.rs` runs a whole loan and checks every entry the auction and locker own: instance at most 31 days, shared records at most 46, the users' own records exactly 120. It failed first on the old rule ("Auction at 150 days") and fails again if an obligation is filed as shared or a shared record as a user's.
+- `scripts/testnet/deploy.sh` extends every instance and code entry it deployed to 2,073,600 ledgers ahead before the first call. It does so in four steps of 30 days: one step of 113 days on the 55 KB auction code would have cost 556.5 XLM, above the 429.5 XLM a single transaction's fee can carry.
+
+## On Testnet (21 Dec 2026)
+
+Deployed with `scripts/testnet/deploy.sh`; the contract IDs are in the README. Extending every instance and code entry 120 days ahead cost the operator 1,068.4 XLM at Testnet's rent; on Mainnet new entries already start at 120 days. Afterwards every code entry had 119 days left, and the calls that had paid the catch-up rent in the timelock deployment paid only for the records they create:
+
+| Call                               | Timelock deployment | Now (fee, stroops)   | Transaction                                                                                                                    |
+| ---------------------------------- | ------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| First `schedule` into the timelock | 236.9 XLM           | 4,815,640 (0.48 XLM) | [`ef6bd1124eb6…`](https://stellar.expert/explorer/testnet/tx/ef6bd1124eb6f3d30bf98fc194ea87edb2df3a4092d341978452c8ce922a998f) |
+| First `set_sources` into the guard | 367.9 XLM           | 6,133,188 (0.61 XLM) | [`1a556d988c91…`](https://stellar.expert/explorer/testnet/tx/1a556d988c91d3eca22c2ea248494012e72656993096e82829d595918fb5a4cc) |
+| Guardian pause                     | 0.36 XLM            | 2,037,098 (0.20 XLM) | [`7f9c4129c53b…`](https://stellar.expert/explorer/testnet/tx/7f9c4129c53b497238c077a1d67dc44ad5ea83df0f320057093ea867bb45b4ae) |
+
+All ten governance transactions of the deployment are `SUCCESS`, and every Usance contract matches the reviewed build by Wasm hash.
 
 ## Open items
 
