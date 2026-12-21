@@ -442,6 +442,7 @@ impl LockerContract {
         if e.ledger().timestamp() < series.params.window_end {
             return Err(Error::WindowOpen);
         }
+        series.claims = ClaimTokenClient::new(e, &series.claim_token).total_supply();
         if amount <= 0 || amount > series.claims {
             return Err(Error::InvalidAmount);
         }
