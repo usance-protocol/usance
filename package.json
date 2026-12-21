@@ -15,7 +15,7 @@
     "build": "stellar contract build",
     "preflight": "./scripts/preflight.sh"
   },
-  "packageManager": "pnpm@10.28.2",
+  "packageManager": "pnpm@10.34.10",
   "engines": {
     "node": ">=24"
   },
