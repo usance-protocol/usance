@@ -8,16 +8,17 @@ In trade finance, usance is the agreed time allowed to pay a bill.
 
 ## What is built so far
 
-| Part                                                            | State                                              |
-| --------------------------------------------------------------- | -------------------------------------------------- |
-| Repository, tooling and standards                               | Done                                               |
-| Contract libraries: interest maths, order tree, clearing rule   | Done, tested                                       |
-| Auction contract: commit, reveal, clear, settle, refund         | Done, tested; not deployed                         |
-| Claim token, locker: repay, collateral, liquidation, redemption | Done, tested; not deployed                         |
-| Oracle guard: median of independent sources                     | Done, tested; tried on Testnet with live providers |
-| Rate feed                                                       | Done, tested; not deployed                         |
-| Keeper, indexer, API                                            | Not started                                        |
-| Web app and docs site                                           | Not started                                        |
+| Part                                                               | State                                              |
+| ------------------------------------------------------------------ | -------------------------------------------------- |
+| Repository, tooling and standards                                  | Done                                               |
+| Contract libraries: interest maths, order tree, clearing rule      | Done, tested                                       |
+| Auction contract: commit, reveal, clear, settle, refund            | Done, tested; not deployed                         |
+| Claim token, locker: repay, collateral, liquidation, redemption    | Done, tested; not deployed                         |
+| Oracle guard: median of independent sources                        | Done, tested; tried on Testnet with live providers |
+| Rate feed                                                          | Done, tested; not deployed                         |
+| Post-quantum accounts: ML-DSA wallets work with no contract change | Tested with real signatures                        |
+| Keeper, indexer, API                                               | Not started                                        |
+| Web app and docs site                                              | Not started                                        |
 
 This table is updated in the same change that moves a row.
 

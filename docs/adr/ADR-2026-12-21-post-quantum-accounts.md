@@ -1,8 +1,8 @@
 # ADR: Working with post-quantum accounts
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-21
-- Decided by:
+- Decided by: Signor1, 21 Dec 2026
 
 ## In plain words
 
@@ -47,6 +47,12 @@ PRD section 13A planned for Usance to write its own ML-DSA account contract. A f
 - Public text may say "works with quantum-safe accounts". It may say the admin keys need a quantum-safe signature only once the hybrid admin is deployed. Never "the protocol is quantum-safe".
 - No signature format or context string is ours to define, so we do not add to the fragmentation SDF describes.
 - When post-quantum signers reach `G...` accounts, nothing in Usance changes.
+
+## Found while building (21 Dec 2026)
+
+- One ML-DSA-65 authorisation, covering an offer and its USDC transfer, measured 2,592,710 instructions in the test: 3,155,545 for the signed call against 562,835 for the same call with permission mocked. That is 0.65% of the 400,000,000 a transaction may use. The signature adds 3,309 bytes to the transaction.
+- The test checks it is not passing by accident: with the account accepting any signature, the wrong-key case stops being refused; with a different context string, every real signature fails.
+- An entry that signs the offer but leaves out its token transfer is refused, so a signer cannot be made to approve less than the call moves.
 
 ## Open items
 
