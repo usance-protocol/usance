@@ -30,6 +30,7 @@ usance-clearing = { path = "contracts/libs/clearing" }
 usance-interfaces = { path = "contracts/interfaces" }
 usance-locker = { path = "contracts/locker" }
 usance-mldsa-verifier = { path = "contracts/mldsa_verifier" }
+usance-timelock = { path = "contracts/timelock" }
 usance-math = { path = "contracts/libs/math" }
 usance-rate-feed = { path = "contracts/rate_feed" }
 usance-fenwick = { path = "contracts/libs/fenwick" }

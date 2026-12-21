@@ -25,10 +25,10 @@ use usance_locker::LockerContract;
 use super::setup::claim_wasm;
 use crate::{AuctionContract, AuctionContractClient};
 
-type Sign<'a> = &'a dyn Fn(&[u8; 32]) -> Map<Signer, Bytes>;
+pub(super) type Sign<'a> = &'a dyn Fn(&[u8; 32]) -> Map<Signer, Bytes>;
 
 #[contract]
-struct HybridAccount;
+pub(super) struct HybridAccount;
 
 #[contractimpl]
 impl HybridAccount {
@@ -60,7 +60,7 @@ impl CustomAccountInterface for HybridAccount {
 }
 
 #[contract]
-struct Ed25519Verifier;
+pub(super) struct Ed25519Verifier;
 
 #[contractimpl]
 impl Verifier for Ed25519Verifier {
@@ -80,15 +80,15 @@ impl Verifier for Ed25519Verifier {
     }
 }
 
-struct Hybrid {
-    address: Address,
-    ed: SigningKey,
-    pq: ExpandedSigningKey<MlDsa65>,
-    ed_signer: Signer,
-    pq_signer: Signer,
+pub(super) struct Hybrid {
+    pub(super) address: Address,
+    pub(super) ed: SigningKey,
+    pub(super) pq: ExpandedSigningKey<MlDsa65>,
+    pub(super) ed_signer: Signer,
+    pub(super) pq_signer: Signer,
 }
 
-fn hybrid(env: &Env, ed_verifier: &Address, pq_verifier: &Address, seed: u8) -> Hybrid {
+pub(super) fn hybrid(env: &Env, ed_verifier: &Address, pq_verifier: &Address, seed: u8) -> Hybrid {
     let ed = SigningKey::from_bytes(&[seed; 32]);
     let pq = ExpandedSigningKey::<MlDsa65>::from_seed(&[seed; 32].into());
     let ed_key = Bytes::from_array(env, &ed.verifying_key().to_bytes());
@@ -106,7 +106,7 @@ fn hybrid(env: &Env, ed_verifier: &Address, pq_verifier: &Address, seed: u8) -> 
     }
 }
 
-fn ed_sig(env: &Env, key: &SigningKey, digest: &[u8; 32]) -> Bytes {
+pub(super) fn ed_sig(env: &Env, key: &SigningKey, digest: &[u8; 32]) -> Bytes {
     Bytes::from_array(env, &key.sign(digest).to_bytes())
 }
 
@@ -121,7 +121,7 @@ fn pq_sig(env: &Env, key: &ExpandedSigningKey<MlDsa65>, message: &[u8], context:
     .to_xdr(env)
 }
 
-fn both(env: &Env, account: &Hybrid, digest: &[u8; 32]) -> Map<Signer, Bytes> {
+pub(super) fn both(env: &Env, account: &Hybrid, digest: &[u8; 32]) -> Map<Signer, Bytes> {
     Map::from_array(
         env,
         [
@@ -134,7 +134,7 @@ fn both(env: &Env, account: &Hybrid, digest: &[u8; 32]) -> Map<Signer, Bytes> {
     )
 }
 
-fn call<'a>(
+pub(super) fn call<'a>(
     contract: &'a Address,
     fn_name: &'a str,
     args: soroban_sdk::Vec<soroban_sdk::Val>,
@@ -147,7 +147,7 @@ fn call<'a>(
     }
 }
 
-fn entry(
+pub(super) fn entry(
     env: &Env,
     account: &Address,
     invoke: &MockAuthInvoke,

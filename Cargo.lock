@@ -2355,6 +2355,7 @@ dependencies = [
  "usance-math",
  "usance-mldsa-verifier",
  "usance-rate-feed",
+ "usance-timelock",
 ]
 
 [[package]]

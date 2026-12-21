@@ -23,6 +23,7 @@ ed25519-dalek = { workspace = true }
 ml-dsa = { workspace = true }
 stellar-accounts = { workspace = true }
 usance-mldsa-verifier = { workspace = true }
+usance-timelock = { workspace = true }
 usance-locker = { workspace = true }
 usance-rate-feed = { workspace = true }
 proptest = { workspace = true }
