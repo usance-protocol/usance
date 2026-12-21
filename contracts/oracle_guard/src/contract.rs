@@ -20,6 +20,7 @@ use crate::{
 const PRICE_DECIMALS: u32 = 14;
 const ONE: i128 = 10_i128.pow(PRICE_DECIMALS);
 const YEAR: i128 = 31_536_000;
+const MAX_JUMP_BPS: i128 = 1_000;
 
 #[contract]
 pub struct OracleGuard;
@@ -31,7 +32,7 @@ impl OracleGuard {
         access_control::grant_role_no_auth(e, &guardian, &Symbol::new(e, "guardian"), &admin);
     }
 
-    /// Sets a token's price sources and limits. Every source must work and agree now. Admin only.
+    /// Sets a token's price sources and limits. All must work and agree, within a tenth of the working price they replace. Admin only.
     #[only_admin]
     pub fn set_sources(e: &Env, token: Address, config: PriceConfig) -> Result<(), Error> {
         if !is_valid(&config) {
@@ -46,6 +47,22 @@ impl OracleGuard {
         let all = config.sources.len();
         let price = median(&readings, all, config.max_spread_bps, Rounding::Up)
             .map_err(|_| Error::SourcesDisagree)?;
+        let previous = storage::get_record(e, &token).and_then(|old| {
+            let readings = read_all(e, &old.config.sources, Rounding::Down);
+            median(
+                &readings,
+                old.config.quorum,
+                old.config.max_spread_bps,
+                Rounding::Down,
+            )
+            .ok()
+        });
+        if let Some(old) = previous {
+            let allowed = mul_div_floor(old, MAX_JUMP_BPS, BPS).map_err(|_| Error::PriceJump)?;
+            if price.abs_diff(old) > allowed.unsigned_abs() {
+                return Err(Error::PriceJump);
+            }
+        }
         let within = match &config.limit {
             Limit::Cap(cap) => price <= cap.price,
             Limit::Band(band) => in_band(band, price, 0).unwrap_or(false),
@@ -59,7 +76,12 @@ impl OracleGuard {
         };
         storage::set_record(e, &token, &record);
         storage::extend_instance(e);
-        SourcesSet { token, config }.publish(e);
+        SourcesSet {
+            token,
+            config,
+            previous,
+        }
+        .publish(e);
         Ok(())
     }
 

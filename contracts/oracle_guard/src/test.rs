@@ -1,14 +1,15 @@
 use proptest::prelude::*;
-use soroban_sdk::testutils::{Address as _, Ledger as _, MockAuth, MockAuthInvoke};
+use soroban_sdk::testutils::{Address as _, Events as _, Ledger as _, MockAuth, MockAuthInvoke};
 use soroban_sdk::{
-    contract, contractimpl, contracttype, vec, Address, BytesN, Env, IntoVal, Symbol, TryFromVal,
-    Val, I256, U256,
+    contract, contractimpl, contracttype, vec, Address, BytesN, Env, Event as _, IntoVal, Symbol,
+    TryFromVal, Val, I256, U256,
 };
 use usance_interfaces::chainlink::{ChainlinkProxy, Round};
 use usance_interfaces::oracle::{OracleError, PriceOracleClient};
 use usance_interfaces::redstone::RedStoneFeed;
 use usance_interfaces::sep40::{Asset, PriceData, PriceFeed};
 
+use crate::events::SourcesSet;
 use crate::{Band, Cap, Error, Feed, Limit, OracleGuard, OracleGuardClient, PriceConfig, Source};
 
 const NOW: u64 = 1_800_000_000;
@@ -526,4 +527,63 @@ fn whatever_one_provider_says_the_price_stays_between_the_other_two() {
             prop_assert!(low <= price && price <= high);
         }
     });
+}
+
+#[test]
+fn new_sources_cannot_move_a_working_price_more_than_a_tenth() {
+    let setup = Setup::new();
+    let env = &setup.env;
+    let fresh = [
+        env.register(Reflector, ()),
+        env.register(Chainlink, ()),
+        env.register(RedStone, ()),
+    ];
+    setup.put(&fresh[0], Key::Decimals, 14_u32);
+    setup.put(&fresh[2], Key::Decimals, 8_u64);
+    setup.put(&fresh[0], Key::Base, Asset::Other(Symbol::new(env, "USD")));
+    let replace = |price: i128| {
+        setup.publish(&fresh, [price; 3]);
+        setup
+            .guard
+            .try_set_sources(&setup.xlm, &setup.config(&fresh))
+    };
+
+    assert_eq!(replace(DOLLAR * 11 / 10 + CENT), Err(Ok(Error::PriceJump)));
+    assert_eq!(replace(DOLLAR * 9 / 10 - CENT), Err(Ok(Error::PriceJump)));
+    assert_eq!(
+        setup.guard.sources(&setup.xlm).unwrap().config,
+        setup.config(&setup.xlm_feeds)
+    );
+    assert_eq!(replace(DOLLAR * 11 / 10), Ok(Ok(())));
+    assert_eq!(
+        setup.guard.sources(&setup.xlm).unwrap().config,
+        setup.config(&fresh)
+    );
+
+    for feed in &fresh {
+        setup.down(feed, true);
+    }
+    let rescue = [
+        env.register(Reflector, ()),
+        env.register(Chainlink, ()),
+        env.register(RedStone, ()),
+    ];
+    setup.put(&rescue[0], Key::Decimals, 14_u32);
+    setup.put(&rescue[2], Key::Decimals, 8_u64);
+    setup.put(&rescue[0], Key::Base, Asset::Other(Symbol::new(env, "USD")));
+    setup.publish(&rescue, [DOLLAR * 3 / 2; 3]);
+    assert_eq!(
+        setup
+            .guard
+            .try_set_sources(&setup.xlm, &setup.config(&rescue)),
+        Ok(Ok(()))
+    );
+    let event = env.events().all().filter_by_contract(&setup.guard.address);
+    let last = event.events().last().unwrap().clone();
+    let published = SourcesSet {
+        token: setup.xlm.clone(),
+        config: setup.config(&rescue),
+        previous: None,
+    };
+    assert_eq!(last, published.to_xdr(env, &setup.guard.address));
 }
