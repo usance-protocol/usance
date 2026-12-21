@@ -252,18 +252,18 @@ What is true today
 Requirements
 
 - PQ-1. Every permission check uses `require_auth` on an `Address`. No function assumes a classic account or checks an Ed25519 key. A user whose account is a contract account that verifies ML-DSA can therefore use every function with no change to the protocol.
-- PQ-2. Admin and guardian roles are held by contract accounts that verify ML-DSA-65 signatures. Role changes go through the timelock.
+- PQ-2. Admin and guardian roles are held by a hybrid account that needs an ML-DSA-65 and an Ed25519 signature together, as SDF's Quantum Preparedness Update (4 Dec 2026) advises. It comes from an existing account framework, chosen in the deployment record. Role changes go through the timelock.
 - PQ-3. Commitment salts are 256 bits, not 128, so a quantum search of the salt space is still out of reach.
-- PQ-4. The web app supports connecting and signing with an ML-DSA contract account, and the end-to-end tests run the full lender and borrower flows with one.
-- PQ-5. Acceptance: transaction hashes showing a commit, reveal, settle and an admin action each authorised by an ML-DSA account.
+- PQ-4. Usance does not write its own ML-DSA account; wallets do. The contract tests run the full lender and borrower flows with an ML-DSA account signing real authorisation entries, and the web app accepts contract-account (`C...`) wallets. See `docs/adr/ADR-2026-12-21-post-quantum-accounts.md`.
+- PQ-5. Acceptance: Testnet transaction hashes showing a commit, reveal and settle authorised by an existing ML-DSA account, and an admin action authorised by the hybrid admin account.
 
-What may be claimed in public: "works with quantum-safe accounts, and its admin keys are quantum-safe". Not "the protocol is quantum-safe", because the network, the fee-paying account and the oracle are not.
+What may be claimed in public: "works with quantum-safe accounts". That its admin keys need a quantum-safe signature, only once the hybrid admin is deployed. Not "the protocol is quantum-safe", because the network, the fee-paying account and the oracle are not.
 
 Open items
 
-- O-8. Closed on 18 Dec 2026: OpenZeppelin `main` at `c7e9cc84` has no ML-DSA verifier, so we write the contract account ourselves on the host function.
-- O-9. Which signature the network still requires from the transaction's fee-paying source account when a contract account authorises the action, and what a forged fee-payer signature could and could not do.
-- O-10. Transaction size and cost with an ML-DSA-65 signature (3,309 bytes) in the authorisation entry.
+- O-8. Closed on 21 Dec 2026: Usance writes no account contract. SDF lists DeFi protocols that use `require_auth` as already compatible, and accounts as the work of wallets.
+- O-9. Closed on 21 Dec 2026: the source account and fee payer are `G...` accounts that sign with Ed25519, and unless the contract account lists one as a signer they cannot authorise anything on it (SDF docs, Quantum Readiness, "What an ML-DSA signer protects"). Their own balances are only as safe as Ed25519.
+- O-10. Transaction size and cost with an ML-DSA-65 signature (3,309 bytes) in the authorisation entry: measured in the contract test, then on Testnet.
 
 ## 14. Invariants and testing
 
