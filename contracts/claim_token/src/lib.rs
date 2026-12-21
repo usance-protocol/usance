@@ -6,10 +6,7 @@ use stellar_tokens::fungible::{
     total_supply::{FungibleTotalSupply, TotalSupply},
     Base, Compose, FungibleToken,
 };
-
-const DAY_IN_LEDGERS: u32 = 17_280;
-const TTL_THRESHOLD: u32 = 120 * DAY_IN_LEDGERS;
-const TTL_EXTEND_TO: u32 = 150 * DAY_IN_LEDGERS;
+use usance_interfaces::ttl;
 
 #[contracttype]
 enum DataKey {
@@ -29,9 +26,7 @@ impl ClaimToken {
     /// Mints claims on a series. Owner only; the owner is the locker.
     pub fn mint(e: &Env, to: Address, amount: i128) {
         Self::owner(e).require_auth();
-        e.storage()
-            .instance()
-            .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
+        ttl::extend_instance(e);
         <Self as FungibleToken>::ContractType::mint(e, &to, amount);
     }
 

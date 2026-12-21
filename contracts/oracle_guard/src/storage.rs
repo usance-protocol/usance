@@ -1,10 +1,8 @@
 use soroban_sdk::{contracttype, Address, Env, IntoVal, TryFromVal, Val};
 
-use crate::types::PriceRecord;
+use usance_interfaces::ttl;
 
-const DAY_IN_LEDGERS: u32 = 17_280;
-const TTL_THRESHOLD: u32 = 120 * DAY_IN_LEDGERS;
-const TTL_EXTEND_TO: u32 = 150 * DAY_IN_LEDGERS;
+use crate::types::PriceRecord;
 
 #[contracttype]
 #[derive(Clone)]
@@ -16,24 +14,18 @@ enum DataKey {
 fn get<T: TryFromVal<Env, Val>>(env: &Env, key: &DataKey) -> Option<T> {
     let value = env.storage().persistent().get(key);
     if value.is_some() {
-        env.storage()
-            .persistent()
-            .extend_ttl(key, TTL_THRESHOLD, TTL_EXTEND_TO);
+        ttl::extend_shared(env, key);
     }
     value
 }
 
 fn set<T: IntoVal<Env, Val>>(env: &Env, key: &DataKey, value: &T) {
     env.storage().persistent().set(key, value);
-    env.storage()
-        .persistent()
-        .extend_ttl(key, TTL_THRESHOLD, TTL_EXTEND_TO);
+    ttl::extend_shared(env, key);
 }
 
 pub fn extend_instance(env: &Env) {
-    env.storage()
-        .instance()
-        .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
+    ttl::extend_instance(env);
 }
 
 pub fn get_record(env: &Env, token: &Address) -> Option<PriceRecord> {
