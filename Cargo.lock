@@ -1632,6 +1632,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "ryu"
+version = "1.0.23"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
+
+[[package]]
 name = "schemars"
 version = "0.8.22"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1693,6 +1699,16 @@ checksum = "8437a8b4601ee770ce0c773480d21c760ee62f8fd64acfa662c4ab70a984f7a9"
 dependencies = [
  "serde_core",
  "serde_derive",
+]
+
+[[package]]
+name = "serde-json-core"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5b81787e655bd59cecadc91f7b6b8651330b2be6c33246039a65e5cd6f4e0828"
+dependencies = [
+ "ryu",
+ "serde",
 ]
 
 [[package]]
@@ -2093,6 +2109,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "stellar-accounts"
+version = "0.8.0"
+source = "git+https://github.com/OpenZeppelin/stellar-contracts?rev=c7e9cc845ccffc21a4caf24fca02eb84727db66f#c7e9cc845ccffc21a4caf24fca02eb84727db66f"
+dependencies = [
+ "serde",
+ "serde-json-core",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "stellar-contract-utils"
 version = "0.8.0"
 source = "git+https://github.com/OpenZeppelin/stellar-contracts?rev=c7e9cc845ccffc21a4caf24fca02eb84727db66f#c7e9cc845ccffc21a4caf24fca02eb84727db66f"
@@ -2377,6 +2403,15 @@ version = "0.0.0"
 dependencies = [
  "proptest",
  "soroban-sdk",
+]
+
+[[package]]
+name = "usance-mldsa-verifier"
+version = "0.0.0"
+dependencies = [
+ "ml-dsa",
+ "soroban-sdk",
+ "stellar-accounts",
 ]
 
 [[package]]

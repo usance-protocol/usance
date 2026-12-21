@@ -6,6 +6,7 @@ members = [
   "contracts/locker",
   "contracts/oracle_guard",
   "contracts/rate_feed",
+  "contracts/mldsa_verifier",
   "contracts/interfaces",
   "contracts/libs/math",
   "contracts/libs/fenwick",
@@ -15,6 +16,8 @@ members = [
 [workspace.dependencies]
 soroban-sdk = "=30.0.0"
 proptest = "=1.12.0"
+ml-dsa = { version = "=0.1.3", default-features = false, features = ["alloc"] }
+stellar-accounts = { git = "https://github.com/OpenZeppelin/stellar-contracts", rev = "c7e9cc845ccffc21a4caf24fca02eb84727db66f" }
 stellar-access = { git = "https://github.com/OpenZeppelin/stellar-contracts", rev = "c7e9cc845ccffc21a4caf24fca02eb84727db66f" }
 stellar-contract-utils = { git = "https://github.com/OpenZeppelin/stellar-contracts", rev = "c7e9cc845ccffc21a4caf24fca02eb84727db66f" }
 stellar-tokens = { git = "https://github.com/OpenZeppelin/stellar-contracts", rev = "c7e9cc845ccffc21a4caf24fca02eb84727db66f" }
@@ -22,6 +25,7 @@ stellar-macros = { git = "https://github.com/OpenZeppelin/stellar-contracts", re
 usance-clearing = { path = "contracts/libs/clearing" }
 usance-interfaces = { path = "contracts/interfaces" }
 usance-locker = { path = "contracts/locker" }
+usance-mldsa-verifier = { path = "contracts/mldsa_verifier" }
 usance-math = { path = "contracts/libs/math" }
 usance-rate-feed = { path = "contracts/rate_feed" }
 usance-fenwick = { path = "contracts/libs/fenwick" }
