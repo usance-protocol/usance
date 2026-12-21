@@ -1,7 +1,8 @@
-use soroban_sdk::token::TokenClient;
+use soroban_sdk::{testutils::Address as _, token::TokenClient, Address};
 use usance_locker::Error as LockerError;
 
 use super::setup::{Fixture, EUR_USD, WINDOW_END};
+use crate::{AuctionContract, AuctionContractClient, Error};
 
 const ANY_PRICE: i128 = i128::MAX;
 
@@ -38,4 +39,23 @@ fn a_defaulted_borrower_cannot_take_collateral_out_before_its_sale() {
         Err(Ok(LockerError::WindowClosed))
     );
     assert_eq!(locker.obligation(&loan.id, &loan.borrower).collateral, held);
+}
+
+#[test]
+fn an_auction_takes_only_a_locker_built_for_it() {
+    let fixture = Fixture::new();
+    let env = &fixture.env;
+    let fresh = AuctionContractClient::new(
+        env,
+        &env.register(
+            AuctionContract,
+            (fixture.admin.clone(), fixture.guardian.clone()),
+        ),
+    );
+    assert_eq!(
+        fresh.try_set_locker(&fixture.locker.address),
+        Err(Ok(Error::WrongLocker))
+    );
+    assert!(fresh.try_set_locker(&Address::generate(env)).is_err());
+    assert_eq!(fresh.locker(), None);
 }

@@ -525,11 +525,6 @@ impl LockerContract {
     pub fn reserve(e: &Env, token: Address) -> i128 {
         storage::get_reserve(e, &token)
     }
-
-    /// Returns the only contract that can open series, debts and claims.
-    pub fn auction(e: &Env) -> Address {
-        storage::auction(e)
-    }
 }
 
 #[contractimpl]
@@ -553,6 +548,10 @@ impl Locker for LockerContract {
             Ok(tokens) => tokens,
             Err(error) => soroban_sdk::panic_with_error!(&e, Error::from(error)),
         }
+    }
+
+    fn auction(e: Env) -> Address {
+        storage::auction(&e)
     }
 
     fn open_series(e: Env, series_id: u32, params: SeriesParams) -> Address {

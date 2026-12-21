@@ -46,11 +46,14 @@ impl AuctionContract {
         access_control::grant_role_no_auth(e, &guardian, &Symbol::new(e, GUARDIAN), &admin);
     }
 
-    /// Names the locker that holds settled loans. Admin only, once.
+    /// Names the locker built for this auction. Admin only, once.
     #[only_admin]
     pub fn set_locker(e: &Env, locker: Address) -> Result<(), Error> {
         if storage::get_locker(e).is_some() {
             return Err(Error::LockerAlreadySet);
+        }
+        if LockerClient::new(e, &locker).auction() != e.current_contract_address() {
+            return Err(Error::WrongLocker);
         }
         storage::set_locker(e, &locker);
         LockerSet { locker }.publish(e);

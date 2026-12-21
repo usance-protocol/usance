@@ -4,7 +4,7 @@ use soroban_sdk::{
     auth::{Context, CustomAccountInterface},
     contract, contractimpl,
     crypto::Hash,
-    testutils::{Address as _, MockAuth, MockAuthInvoke},
+    testutils::{MockAuth, MockAuthInvoke},
     vec,
     xdr::{
         self, HashIdPreimage, HashIdPreimageSorobanAuthorization, Limits, ScVal,
@@ -20,6 +20,9 @@ use stellar_accounts::{
 };
 use usance_mldsa_verifier::{MlDsaSigData, MlDsaVerifier, CONTEXT};
 
+use usance_locker::LockerContract;
+
+use super::setup::claim_wasm;
 use crate::{AuctionContract, AuctionContractClient};
 
 type Sign<'a> = &'a dyn Fn(&[u8; 32]) -> Map<Signer, Bytes>;
@@ -201,7 +204,16 @@ fn admin_and_guardian_act_only_with_both_of_their_own_keys() {
             (admin.address.clone(), guardian.address.clone()),
         ),
     );
-    let locker = Address::generate(env);
+    let claim_wasm = env.deployer().upload_contract_wasm(claim_wasm::WASM);
+    let locker = env.register(
+        LockerContract,
+        (
+            admin.address.clone(),
+            guardian.address.clone(),
+            auction.address.clone(),
+            claim_wasm,
+        ),
+    );
 
     let set_locker = call(
         &auction.address,
