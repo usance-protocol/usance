@@ -12,7 +12,7 @@ export const Error = {
   6 : { message: "NoCanceller" },
   7 : { message: "ContextMismatch" },
   8 : { message: "NotSelf" }
-}
+} as const
 
 /**
  * Struct: OperationMeta
@@ -109,7 +109,7 @@ export const RoleTransferError = {
   2201 : { message: "InvalidLiveUntilLedger" },
   2202 : { message: "InvalidPendingAccount" },
   2203 : { message: "TransferExpired" }
-}
+} as const
 
 /**
  * Event emitted when a role is granted.
@@ -172,7 +172,7 @@ export const AccessControlError = {
   2008 : { message: "RoleIsEmpty" },
   2009 : { message: "TransferInProgress" },
   2010 : { message: "MaxRolesExceeded" }
-}
+} as const
 
 /**
  * Event emitted when an admin transfer is completed.

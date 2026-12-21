@@ -70,7 +70,7 @@ export const Error = {
   12 : { message: "SourcesDisagree" },
   13 : { message: "PriceOutsideLimit" },
   14 : { message: "PriceJump" }
-}
+} as const
 
 /**
  * Event: PausedSet
@@ -103,7 +103,7 @@ export const RoleTransferError = {
   2201 : { message: "InvalidLiveUntilLedger" },
   2202 : { message: "InvalidPendingAccount" },
   2203 : { message: "TransferExpired" }
-}
+} as const
 
 /**
  * Event emitted when a role is granted.
@@ -166,7 +166,7 @@ export const AccessControlError = {
   2008 : { message: "RoleIsEmpty" },
   2009 : { message: "TransferInProgress" },
   2010 : { message: "MaxRolesExceeded" }
-}
+} as const
 
 /**
  * Event emitted when an admin transfer is completed.
@@ -213,7 +213,7 @@ export const OracleError = {
   1 : { message: "Unavailable" },
   4 : { message: "Deviated" },
   5 : { message: "Paused" }
-}
+} as const
     export type ContractEvent = PausedSetEvent | SourcesSetEvent | RoleGrantedEvent | RoleRevokedEvent | AdminRenouncedEvent | RoleAdminChangedEvent | AdminTransferCompletedEvent | AdminTransferInitiatedEvent;
     
 export type Error = (typeof Error)[keyof typeof Error];

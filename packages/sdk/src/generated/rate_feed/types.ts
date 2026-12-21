@@ -43,7 +43,7 @@ export const Error = {
   13 : { message: "AlreadyRecorded" },
   14 : { message: "TooOld" },
   15 : { message: "ThinWindow" }
-}
+} as const
 
 /**
  * Event: Recorded
