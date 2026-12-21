@@ -11,3 +11,4 @@ mod rent;
 mod rwa;
 mod security;
 mod setup;
+mod vector;
