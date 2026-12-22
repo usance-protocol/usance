@@ -1,8 +1,8 @@
 # ADR: Indexer
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-21
-- Decided by: (filled in by the maintainer)
+- Decided by: Signor1, 21 Dec 2026
 
 ## In plain words
 
@@ -64,3 +64,13 @@ Option 1.
 - Cross-checking events against a second RPC provider.
 - Backfill from the ledger archive after an outage longer than the retention window.
 - Where Postgres and the indexer run (carried over from the foundation ADR).
+
+## Built
+
+21 Dec 2026:
+
+- `contracts/auction/src/test/indexer.rs` runs a whole market across six auctions (cleared, liquidated, failed, cancelled, a sale left open after a restart, a series redeemed at a loss) and fails unless every one of the 33 market events fires. It writes the events and 133 values read back from the contracts' getters to `services/indexer/test/fixtures/lifecycle.json`.
+- Folding those events matches every one of the 133 values. Fourteen planted faults in the fold each fail the tests, either at the comparison or at the fold's own consistency checks.
+- On a real Postgres 18 the indexer reaches the same tables window by window and ledger by ledger, ignores a window it has stored, rebuilds identical tables from its archive, resumes after a restart, stores nothing from a window that fails part way, and stops on an unasked-for contract, an event outside its window, a gap past the retention window, or a different network or deployment. A forged `SeriesOpened` adds no claim token. Six planted faults in the store and the loop each fail these tests.
+- Run against the live Testnet deployment, it stored and decoded all 20 events the contracts had emitted and followed the chain head.
+- Event data fields from `stellar-js generate` are all typed optional; the decoder checks each one the contract declares and fills only optional ones with null, as the SDK documents.

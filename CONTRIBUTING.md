@@ -34,6 +34,17 @@ Rust and the `wasm32v1-none` target install themselves from `rust-toolchain.toml
 
 `packages/sdk/src/generated` holds TypeScript clients generated from the contracts' Wasm with the Stellar JavaScript SDK. After changing a contract's interface, run `pnpm build` and then `pnpm --filter @usance/sdk run generate`, and commit the result. Do not edit those files by hand: CI and the full preflight regenerate them and fail on any difference.
 
+## Postgres
+
+The indexer and its tests need PostgreSQL 18. On macOS: `brew install postgresql@18 && brew services start postgresql@18`; elsewhere, the official image (`docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:18`). The tests create and drop a throwaway database on the server named by `USANCE_TEST_DATABASE_URL`; the preflight uses `postgres://localhost:5432/postgres` when it is unset and stops if the server is not reachable.
+
+## Indexer
+
+- `services/indexer/test/fixtures/lifecycle.json` is written by the Rust test `contracts/auction/src/test/indexer.rs`: a full market run, its events and the contracts' final state. After changing a contract or that test, run `USANCE_WRITE_FIXTURE=1 cargo test -p usance-auction indexer` and commit the file; the test fails while it is out of date.
+- Run it: `pnpm --filter @usance/indexer run build`, then `pnpm --filter @usance/indexer start` with the variables in `services/indexer/src/config.ts`. `GET /health` answers 503 when it has stopped or fallen behind.
+- `pnpm --filter @usance/indexer run rebuild` empties the tables and folds them again from the stored events.
+- `pnpm --filter @usance/indexer run e2e:testnet` runs a whole market on the Testnet deployment: new accounts, auctions created through the timelock, commits, reveals, clearing, settlement, a repayment, a liquidation and redemptions, with the indexer following. It takes a little over a day (the shortest loan is one day), saves its progress in `~/.config/usance/testnet/e2e/state.json` and resumes where it stopped. It signs admin actions with the Testnet keys `scripts/testnet/deploy.sh` created.
+
 ## Commit messages
 
 [Conventional Commits](https://www.conventionalcommits.org/), checked by the `commit-msg` hook.

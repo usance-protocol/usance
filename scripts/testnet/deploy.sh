@@ -2,24 +2,16 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-NET=(--network testnet)
-PASSPHRASE="Test SDF Network ; September 2015"
+. scripts/testnet/lib.sh
+
 OZ_REV=c7e9cc845ccffc21a4caf24fca02eb84727db66f
 USDC_ISSUER=GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5
 CETES_ISSUER=GC3CW7EDYRTWQ635VDIGY6S4ZUF5L6TQ7AA4MWS7LEQDBLUSZXV7UPS4
-KEYS=${USANCE_KEYS:-$HOME/.config/usance/testnet}
-PAYER=${USANCE_PAYER:-usance-deployer}
-WASM=target/wasm32v1-none/release
 OZ=target/oz-$OZ_REV
-SIGN=target/release/usance-sign
-DELAY=120
 KEEP=2073600
-ZERO=0000000000000000000000000000000000000000000000000000000000000000
 REFLECTOR_FX=CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63
 REFLECTOR_DEX=CA7MY6TYNL5Z5H5FYGMN7YWSY3JIZG7LFY3DZ26EEGRBQ2UKTFWHD4ZJ
 CHAINLINK=CBUF6IADAWPWIDWRTHJNINKXHG2UTIQ6TU2F2HRAXWAI7OT3KJPKK6O4
-
-log() { echo "[$(date -u +%H:%M:%S)] $*" >&2; }
 
 build() {
   stellar contract build >/dev/null
@@ -47,76 +39,11 @@ keys() {
   fi
 }
 
-deploy() {
-  local wasm=$1
-  shift
-  stellar contract deploy "${NET[@]}" --source "$PAYER" --wasm "$WASM/$wasm.wasm" "$@" 2>/dev/null
-}
-
 account() {
   local ed pq
   read -r ed pq < <("$SIGN" public "$KEYS/$1.keys")
   deploy multisig_account_example -- --name "$1" --policies '{}' \
     --signers "[{\"External\":[\"$ED\",\"$ed\"]},{\"External\":[\"$PQ\",\"$pq\"]}]"
-}
-
-authorised() {
-  local role=$1 account=$2 id=$3 tx expiration
-  shift 3
-  tx=$(stellar contract invoke "${NET[@]}" --source "$PAYER" --id "$id" --build-only -- "$@")
-  tx=$(stellar tx simulate "${NET[@]}" --source "$PAYER" <<<"$tx")
-  expiration=$(($(stellar ledger latest "${NET[@]}" --output json | jq -r .sequence) + 100))
-  tx=$("$SIGN" auth "$KEYS/$role.keys" "$account" "$ED" "$PQ" "$expiration" "$PASSPHRASE" <<<"$tx")
-  stellar tx simulate "${NET[@]}" --source "$PAYER" --auth-mode enforce <<<"$tx"
-}
-
-send() {
-  local tx hash
-  tx=$(stellar tx sign "${NET[@]}" --sign-with-key "$PAYER" <<<"$1")
-  hash=$(stellar tx hash "${NET[@]}" <<<"$tx")
-  stellar tx send "${NET[@]}" <<<"$tx" >/dev/null
-  echo "$hash"
-}
-
-view() {
-  local id=$1
-  shift
-  stellar contract invoke "${NET[@]}" --source "$PAYER" --id "$id" --send no -- "$@" 2>/dev/null
-}
-
-encoded() {
-  local id=$1
-  shift
-  stellar contract invoke "${NET[@]}" --source "$PAYER" --id "$id" --build-only -- "$@" |
-    stellar tx decode |
-    jq -c '.tx.tx.operations[0].body.invoke_host_function.host_function.invoke_contract.args'
-}
-
-queue() {
-  local role=$1 account=$2 target=$3 function=$4 args=$5 salt=$6
-  authorised "$role" "$account" "$TIMELOCK" schedule --target "$target" --function "$function" \
-    --args "$args" --predecessor "$ZERO" --salt "$salt" --delay "$DELAY" --proposer "$account"
-}
-
-operation() {
-  view "$TIMELOCK" hash_operation --target "$1" --function "$2" --args "$3" --predecessor "$ZERO" --salt "$4" | tr -d '"'
-}
-
-carry_out() {
-  local tx
-  tx=$(stellar contract invoke "${NET[@]}" --source "$PAYER" --id "$TIMELOCK" --build-only -- \
-    execute --target "$1" --function "$2" --args "$3" --predecessor "$ZERO" --salt "$4")
-  stellar tx simulate "${NET[@]}" --source "$PAYER" <<<"$tx"
-}
-
-wait_for() {
-  local ready
-  ready=$(view "$TIMELOCK" operation_ledger --operation_id "$1")
-  local now=0
-  until [ "$now" -ge "$ready" ]; do
-    sleep 10
-    now=$(stellar ledger latest "${NET[@]}" --output json 2>/dev/null | jq -r '.sequence // 0') || now=0
-  done
 }
 
 extended() {
