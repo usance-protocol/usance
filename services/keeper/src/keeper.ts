@@ -237,9 +237,17 @@ export class Keeper {
       }
     }
     for (let orderId = 0; orderId < entry.auction.nextOrderId; orderId += 1) {
+      if (entry.withdrawn.has(orderId)) {
+        continue;
+      }
       const known = entry.orders.get(orderId);
       if (known === undefined || !isFinal(known.status)) {
-        entry.orders.set(orderId, await this.#chain.order(id, orderId));
+        const order = await this.#chain.order(id, orderId);
+        if (order === null) {
+          entry.withdrawn.add(orderId);
+        } else {
+          entry.orders.set(orderId, order);
+        }
       }
     }
     if (!hasSeries(entry.auction)) {

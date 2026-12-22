@@ -181,14 +181,14 @@ export class RpcChainReader implements ChainReader {
     };
   }
 
-  async order(auctionId: number, orderId: number): Promise<OrderView> {
+  async order(auctionId: number, orderId: number): Promise<OrderView | null> {
     const read = found(
       await this.#auction.order({ auction_id: auctionId, order_id: orderId }),
       auction.Error,
       "OrderNotFound"
     );
     if (read === null) {
-      throw new Error(`order ${auctionId}/${orderId} is missing`);
+      return null;
     }
     const status: OrderStatus = read.status.tag;
     return { id: orderId, side: read.side.tag, status, owner: read.owner };
