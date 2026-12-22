@@ -35,6 +35,7 @@ export interface SaleView {
 export interface Tracked {
   auction: AuctionView;
   orders: Map<number, OrderView>;
+  withdrawn: Set<number>;
   series: SeriesView | null;
   obligations: Set<string>;
   sales: Map<number, SaleView>;
@@ -47,6 +48,7 @@ export function tracked(auction: AuctionView): Tracked {
   return {
     auction,
     orders: new Map(),
+    withdrawn: new Set(),
     series: null,
     obligations: new Set(),
     sales: new Map(),
@@ -88,7 +90,7 @@ export function isDone(entry: Tracked): boolean {
   if (auction.status === "Open") {
     return false;
   }
-  if (entry.orders.size < auction.nextOrderId) {
+  if (entry.orders.size + entry.withdrawn.size < auction.nextOrderId) {
     return false;
   }
   for (const order of entry.orders.values()) {

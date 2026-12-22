@@ -34,13 +34,9 @@ class Chain implements ChainReader {
     return this.auctions[id] ?? null;
   }
 
-  async order(auctionId: number, orderId: number): Promise<OrderView> {
+  async order(auctionId: number, orderId: number): Promise<OrderView | null> {
     this.reads.push(`order:${auctionId}:${orderId}`);
-    const order = this.orders.get(`${auctionId}:${orderId}`);
-    if (order === undefined) {
-      throw new Error("no such order");
-    }
-    return order;
+    return this.orders.get(`${auctionId}:${orderId}`) ?? null;
   }
 
   async series(id: number): Promise<SeriesView | null> {
@@ -155,6 +151,29 @@ describe("Keeper", () => {
     chain.reads = [];
     await keeper.cycle();
     expect(chain.reads).toEqual(["auction:1"]);
+  });
+
+  it("treats a withdrawn order as gone and still settles, refunds and forgets the auction", async () => {
+    const chain = new Chain();
+    chain.auctions = [auction(0, { nextOrderId: 3 })];
+    chain.setOrder(0, { id: 0, side: "Offer", status: "Revealed", owner: "GA" });
+    chain.setOrder(0, { id: 2, side: "Offer", status: "Committed", owner: "GC" });
+    const contracts = new Contracts((job) => {
+      if (job.kind === "settle" || job.kind === "refund") {
+        const order = chain.orders.get(`${job.auctionId}:${job.orderId}`);
+        if (order !== undefined) {
+          chain.setOrder(job.auctionId, {
+            ...order,
+            status: job.kind === "settle" ? "Settled" : "Refunded",
+          });
+        }
+      }
+      return landed;
+    });
+    const keeper = new Keeper(chain, contracts, limits, clock);
+    await keeper.cycle();
+    expect(contracts.tried).toEqual(["settle:0:0", "refund:0:2"]);
+    expect((await keeper.cycle()).tracked).toBe(0);
   });
 
   it("stops asking to record once the rate feed says the auction is recorded", async () => {

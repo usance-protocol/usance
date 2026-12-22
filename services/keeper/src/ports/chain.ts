@@ -11,7 +11,7 @@ export interface ChainReader {
   latest(): Promise<Ledger>;
   auction(id: number): Promise<AuctionView | null>;
   calendar(id: number): Promise<CalendarView | null>;
-  order(auctionId: number, orderId: number): Promise<OrderView>;
+  order(auctionId: number, orderId: number): Promise<OrderView | null>;
   series(id: number): Promise<SeriesView | null>;
   hasObligation(seriesId: number, borrower: string): Promise<boolean>;
   sale(seriesId: number, saleId: number): Promise<SaleView | null>;
