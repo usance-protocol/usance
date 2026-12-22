@@ -6,3 +6,4 @@ LICENSE
 test_snapshots
 dist
 packages/sdk/src/generated
+services/indexer/test/fixtures

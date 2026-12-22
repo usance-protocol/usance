@@ -2,6 +2,7 @@ mod admin;
 mod audit;
 mod conservation;
 mod governance;
+mod indexer;
 mod lifecycle;
 mod liquidation;
 mod loans;
