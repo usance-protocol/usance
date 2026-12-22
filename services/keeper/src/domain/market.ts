@@ -8,6 +8,9 @@ export interface AuctionView {
   revealEnd: bigint;
   nextOrderId: number;
   matched: bigint;
+  purchase: string;
+  collateral: string;
+  termDays: number;
 }
 
 export interface OrderView {
@@ -19,6 +22,7 @@ export interface OrderView {
 
 export interface SeriesView {
   id: number;
+  claimToken: string;
   nextSaleId: number;
   openSales: number;
 }

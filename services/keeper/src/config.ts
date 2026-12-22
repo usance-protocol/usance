@@ -19,6 +19,8 @@ const schema = z.object({
   USANCE_KEEPER_MIN_BALANCE: z.coerce.bigint().positive().default(1_000_000_000n),
   USANCE_KEEPER_CYCLE_MS: z.coerce.number().int().min(5_000).default(30_000),
   USANCE_KEEPER_MAX_DUE_LEDGERS: z.coerce.number().int().positive().default(12),
+  USANCE_KEEPER_RENT_EVERY_LEDGERS: z.coerce.number().int().positive().default(720),
+  USANCE_KEEPER_RENT_CEILING: z.coerce.number().int().positive().default(1_000_000_000),
   USANCE_POLL_MS: z.coerce.number().int().min(500).default(5_000),
   USANCE_HEALTH_PORT: z.coerce.number().int().min(1).max(65_535).default(8_082),
 });
@@ -52,6 +54,10 @@ export function config(env: NodeJS.ProcessEnv) {
       cycleMs: values.USANCE_KEEPER_CYCLE_MS,
       maxDueLedgers: values.USANCE_KEEPER_MAX_DUE_LEDGERS,
       minBalance: values.USANCE_KEEPER_MIN_BALANCE,
+    },
+    rent: {
+      everyLedgers: values.USANCE_KEEPER_RENT_EVERY_LEDGERS,
+      ceiling: values.USANCE_KEEPER_RENT_CEILING,
     },
     pollMs: values.USANCE_POLL_MS,
     healthPort: values.USANCE_HEALTH_PORT,
