@@ -66,9 +66,12 @@ Step 2, rent (22 Dec 2026):
 - The Rust lifecycle test now also writes every contract data key the auction, locker, rate feed and claim tokens hold, before clearing and at the end, with what the keeper would read; the derived keys must cover every shared record, and anything derived but absent must be a record the contract writes only sometimes. Ten faults planted in the derivation and the schedule each fail a test. The guard's `Record` and `Paused` keys follow the same shape as the auction's checked `Role` key but are not in that fixture; the timelock's `ScheduledBy` records are not derived, because no view lists queued operations.
 - On the local network, one pass extended 29 entries to 120 days (24 of 26 shared records were below 60 days, plus their code) for 190.9 XLM at Testnet-level prices; users' orders were untouched and a second pass extended nothing.
 
-Still to come: the Testnet lifecycle with the keeper doing every permissionless step.
+Step 3, Testnet (22 Dec 2026):
 
-## Consequences
+- Found on Testnet during a rent spike on the afternoon of 22 Dec (auction code cost about 0.126 XLM a ledger at 17:30 UTC and 0.00019 at 21:00, a 660-fold fall; Testnet prices rent from its total stored state, averaged over recent ledgers): extending one entry could need 1,921 XLM, more than a transaction's 32-bit fee field holds (about 429 XLM), and `prepareTransaction` threw before the ceiling was checked, failing the cycle. The keeper now quotes the fee by simulation and builds the transaction only when it fits the ceiling, which itself may not exceed that limit. The test failed first with the old order (building before checking).
+- The Testnet lifecycle now runs with the keeper beside it: it opens both calendar auctions and does every clear, rate record, settlement, refund and liquidation start; the results follow when the run ends.
+
+## Consequences## Consequences
 
 - **Tests, red then green.**
   - Domain: every job at the exact second it becomes due and the second before; ordering; dropping finished auctions only when nothing is left.

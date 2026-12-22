@@ -29,30 +29,30 @@ This table is updated in the same change that moves a row.
 
 ## On Testnet
 
-Deployed on 21 Dec 2026 by `scripts/testnet/deploy.sh`. Every change by the admin goes through the timelock, which waits 120 ledgers (about ten minutes) on Testnet and two days on Mainnet; the guardian can cancel it meanwhile. The deployment paid to keep every contract live for 120 days, so no user call pays catch-up rent ([storage record](docs/adr/ADR-2026-12-21-storage-lifetime.md)). Every Usance contract below matches the reviewed build by Wasm hash. A redeployment gives new IDs, and this table changes with it. The auction deployed here predates calendars and the guard fixed at deployment; the next deployment adds them.
+Deployed on 22 Dec 2026 by `scripts/testnet/deploy.sh`, built with Stellar CLI 30.0.1. Every change by the admin goes through the timelock, which waits 120 ledgers (about ten minutes) on Testnet and two days on Mainnet; the guardian can cancel it meanwhile. Every contract that did not change since 21 Dec reuses the code uploaded then (the same Wasm hash), which stays live until about 19 Apr 2027; only the auction's code is new. It was made during a rent spike on Testnet on the afternoon of 22 Dec, when rent briefly cost several hundred times its usual level, so it skipped the 120-day keep-alive (`USANCE_KEEP_LEDGERS=0`) and the auction's code and instance were extended to 32 days instead (about 51,500 test XLM); by that evening rent had fallen back about 660-fold ([storage record](docs/adr/ADR-2026-12-21-storage-lifetime.md)). A redeployment gives new IDs, and this table changes with it.
 
 | Contract                                         | ID                                                                                                                                                                      |
 | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Timelock (admin of the contracts below)          | [`CDR6EDU3NCFSPGVHPEXPACBPOJQIK7NZDQVBN6A7SVTON5MXHURVHK34`](https://stellar.expert/explorer/testnet/contract/CDR6EDU3NCFSPGVHPEXPACBPOJQIK7NZDQVBN6A7SVTON5MXHURVHK34) |
-| Auction                                          | [`CAJ57UVYAU7UVZPHWYKQFXX4B46KFRBRT37TWUVWAYXRZ7IVZL3OU6RF`](https://stellar.expert/explorer/testnet/contract/CAJ57UVYAU7UVZPHWYKQFXX4B46KFRBRT37TWUVWAYXRZ7IVZL3OU6RF) |
-| Locker                                           | [`CB3P34Q7HC62WHQHRTVGQMTLXUAQYPIAEE3VHOO36UYDOX4TWQHI4GXZ`](https://stellar.expert/explorer/testnet/contract/CB3P34Q7HC62WHQHRTVGQMTLXUAQYPIAEE3VHOO36UYDOX4TWQHI4GXZ) |
-| Oracle guard                                     | [`CB6CMDOB4XKUQD2J3QO7HAPPS6LJTZTQMZSCA2LR7OSFWZQXA5RWADCR`](https://stellar.expert/explorer/testnet/contract/CB6CMDOB4XKUQD2J3QO7HAPPS6LJTZTQMZSCA2LR7OSFWZQXA5RWADCR) |
-| Rate feed                                        | [`CBKLTBXWYHEBDZYRAYMZ4ZKUSAWLLF3RHDQFBUWMYDV6ZWC2KGXKCVWS`](https://stellar.expert/explorer/testnet/contract/CBKLTBXWYHEBDZYRAYMZ4ZKUSAWLLF3RHDQFBUWMYDV6ZWC2KGXKCVWS) |
-| Admin account, proposer (Ed25519 and ML-DSA)     | [`CA6ZBB2XQAFOPQPXQER5J7GF5GHA2SJRH77XQCULRKQ3E2VJY5E3LHNE`](https://stellar.expert/explorer/testnet/contract/CA6ZBB2XQAFOPQPXQER5J7GF5GHA2SJRH77XQCULRKQ3E2VJY5E3LHNE) |
-| Backup account, proposer (Ed25519 and ML-DSA)    | [`CDAASMLXZEOGJP43K7P4Z4XEFV4YNDGJ54DAHVRDMDI6KFY263FQXRFD`](https://stellar.expert/explorer/testnet/contract/CDAASMLXZEOGJP43K7P4Z4XEFV4YNDGJ54DAHVRDMDI6KFY263FQXRFD) |
-| Guardian account, canceller (Ed25519 and ML-DSA) | [`CB57MAS6OE7LF3EWXTBLUYGGK6QJYIX3LY5MXNFZ52ZOTAPMLOUXGYWR`](https://stellar.expert/explorer/testnet/contract/CB57MAS6OE7LF3EWXTBLUYGGK6QJYIX3LY5MXNFZ52ZOTAPMLOUXGYWR) |
-| ML-DSA-65 verifier                               | [`CAXMMC63YCPTT5HN4GEISD6AP3HME5VS7GRO4IK7PECDFM6NHYTAX43R`](https://stellar.expert/explorer/testnet/contract/CAXMMC63YCPTT5HN4GEISD6AP3HME5VS7GRO4IK7PECDFM6NHYTAX43R) |
-| Ed25519 verifier                                 | [`CALQ4KM72IVT5S6EHUHVGC7HVHNBKHIWWGZQCZX7KIJ2VCPAIBIVY7TL`](https://stellar.expert/explorer/testnet/contract/CALQ4KM72IVT5S6EHUHVGC7HVHNBKHIWWGZQCZX7KIJ2VCPAIBIVY7TL) |
+| Timelock (admin of the contracts below)          | [`CBCLWCWCT6MZCRY3VUQOFJNBKJY44VPIVQV5CZM6HYCRUCVY4X7JQPGM`](https://stellar.expert/explorer/testnet/contract/CBCLWCWCT6MZCRY3VUQOFJNBKJY44VPIVQV5CZM6HYCRUCVY4X7JQPGM) |
+| Auction                                          | [`CBSIH55C74QVX7PF2LFAVSXTEATHKDY2QN42E743NHCIZZ4AZGZHYQHH`](https://stellar.expert/explorer/testnet/contract/CBSIH55C74QVX7PF2LFAVSXTEATHKDY2QN42E743NHCIZZ4AZGZHYQHH) |
+| Locker                                           | [`CBXEGVSEGTHUTPLHVRXHFLSQV5TXYC7H5QPAC6USFJUA6IC3NAQE42KU`](https://stellar.expert/explorer/testnet/contract/CBXEGVSEGTHUTPLHVRXHFLSQV5TXYC7H5QPAC6USFJUA6IC3NAQE42KU) |
+| Oracle guard                                     | [`CDVTARPJ5SD7CKKUK5JHQD6FJVVMA6QOBEETHA3H5KFHTRLH3NLKEXCB`](https://stellar.expert/explorer/testnet/contract/CDVTARPJ5SD7CKKUK5JHQD6FJVVMA6QOBEETHA3H5KFHTRLH3NLKEXCB) |
+| Rate feed                                        | [`CBL5XL2SWHQUGL4UJGODYD5Q6EUEQJS6KDJRUW2BJAWCUAKVAD55TRZ7`](https://stellar.expert/explorer/testnet/contract/CBL5XL2SWHQUGL4UJGODYD5Q6EUEQJS6KDJRUW2BJAWCUAKVAD55TRZ7) |
+| Admin account, proposer (Ed25519 and ML-DSA)     | [`CBSEQFRW7WB43PEWEEYFLEMCLV3YSYSFS5QJ4KSUZSX62GG6PDB6KTCT`](https://stellar.expert/explorer/testnet/contract/CBSEQFRW7WB43PEWEEYFLEMCLV3YSYSFS5QJ4KSUZSX62GG6PDB6KTCT) |
+| Backup account, proposer (Ed25519 and ML-DSA)    | [`CBBL45HJWXGEMETTSMS7OTE3L7QDGNXLSXDESDE4U5SFH24TGU25WEDP`](https://stellar.expert/explorer/testnet/contract/CBBL45HJWXGEMETTSMS7OTE3L7QDGNXLSXDESDE4U5SFH24TGU25WEDP) |
+| Guardian account, canceller (Ed25519 and ML-DSA) | [`CD5PE5DQKIZQBEESUSZGKMRRAQCSXQYFMURNE7CU5IY6LN476ZTOBRW2`](https://stellar.expert/explorer/testnet/contract/CD5PE5DQKIZQBEESUSZGKMRRAQCSXQYFMURNE7CU5IY6LN476ZTOBRW2) |
+| ML-DSA-65 verifier                               | [`CD6PKJRMB6YVFKIC3T3LIOSXKRCP4JPWMMIK3QQTS6E3FNNGRPLPKHMN`](https://stellar.expert/explorer/testnet/contract/CD6PKJRMB6YVFKIC3T3LIOSXKRCP4JPWMMIK3QQTS6E3FNNGRPLPKHMN) |
+| Ed25519 verifier                                 | [`CCMLNR7YN4SDDVA4QY7YFES7VJBRUAJ5RHRWILIBYSLG4ZZKPBQKDNJA`](https://stellar.expert/explorer/testnet/contract/CCMLNR7YN4SDDVA4QY7YFES7VJBRUAJ5RHRWILIBYSLG4ZZKPBQKDNJA) |
 
 Each claim token is created by the locker when its auction clears.
 
 Governance on Testnet, each proposal and cancellation signed with an Ed25519 and an ML-DSA key:
 
-- Admin queues setting the auction's locker: [`ef6bd1124eb6…`](https://stellar.expert/explorer/testnet/tx/ef6bd1124eb6f3d30bf98fc194ea87edb2df3a4092d341978452c8ce922a998f)
-- Guardian cancels a queued role grant: [`e1871db25bd7…`](https://stellar.expert/explorer/testnet/tx/e1871db25bd7169e7a2e94d2b5d757f174dc6dc448da1a3119f0a726f0070740)
-- The locker is set after the delay: [`3d15a9f45271…`](https://stellar.expert/explorer/testnet/tx/3d15a9f45271103c11fe9e06e94ea8a2fb3662cc63079243ece50ab3d5d6ae77)
-- Price sources are set after the delay: [`9adf4fd83c38…`](https://stellar.expert/explorer/testnet/tx/9adf4fd83c38ba9bbece6940617875b694b13fc01a2fd8faf0c974b738a68b3a)
-- Guardian pauses at once: [`7f9c4129c53b…`](https://stellar.expert/explorer/testnet/tx/7f9c4129c53b497238c077a1d67dc44ad5ea83df0f320057093ea867bb45b4ae)
+- Admin queues setting the auction's locker: [`828a17add380…`](https://stellar.expert/explorer/testnet/tx/828a17add3809225e4880de41b70aa98b3d1fde00f2d71a73e85a1572a29c1c2)
+- Guardian cancels a queued role grant: [`8f344567fa3c…`](https://stellar.expert/explorer/testnet/tx/8f344567fa3cdfb34112685ea40f567bc0fd5cbe252f5cbb60edd8ee54102db9)
+- The locker is set after the delay: [`b2a654b652a1…`](https://stellar.expert/explorer/testnet/tx/b2a654b652a16cb3adbf0b22857c7cfef1ab1d7af44a828e6b8a1f63af24614e)
+- Price sources are set after the delay: [`aa656c17d680…`](https://stellar.expert/explorer/testnet/tx/aa656c17d680b77ed8c4096fb5506ac84eecf929404320c799008e586bb4753e), [`593af8edfbff…`](https://stellar.expert/explorer/testnet/tx/593af8edfbffaae43da76553d9e868c5420ec1eca5ec44933da07d0dda1d5427)
+- Guardian pauses at once: [`6ddb98136aca…`](https://stellar.expert/explorer/testnet/tx/6ddb98136aca93aab96151a885a506685239722b0338c6b4aeaafa6e94dd952b)
 
 The flow is described in [the timelock record](docs/adr/ADR-2026-12-21-timelock.md).
 
