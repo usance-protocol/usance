@@ -1,5 +1,6 @@
 use ed25519_dalek::{Signer as _, SigningKey};
 use ml_dsa::{ExpandedSigningKey, MlDsa65};
+use soroban_sdk::testutils::Address as _;
 use soroban_sdk::{
     auth::{Context, CustomAccountInterface},
     contract, contractimpl,
@@ -201,7 +202,11 @@ fn admin_and_guardian_act_only_with_both_of_their_own_keys() {
         env,
         &env.register(
             AuctionContract,
-            (admin.address.clone(), guardian.address.clone()),
+            (
+                admin.address.clone(),
+                guardian.address.clone(),
+                Address::generate(env),
+            ),
         ),
     );
     let claim_wasm = env.deployer().upload_contract_wasm(claim_wasm::WASM);

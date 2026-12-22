@@ -4,8 +4,8 @@ cd "$(dirname "$0")/../.."
 
 . scripts/testnet/lib.sh
 
-if [ "$#" -eq 0 ]; then
-  log "usage: create-auction.sh <config json> [<config json> ...]"
+if [ "$#" -eq 0 ] || [ $(($# % 2)) -ne 0 ]; then
+  log "usage: create-auction.sh <terms json> <window json> [<terms json> <window json> ...]"
   exit 2
 fi
 deployed() { sed -n "s/^$1=//p" "$KEYS/contracts.env"; }
@@ -17,9 +17,10 @@ AUCTION=$(deployed AUCTION)
 [ -x "$SIGN" ] || cargo build --quiet --release -p usance-sign
 
 declare -a ARGS SALTS
-for config in "$@"; do
-  ARGS+=("$(encoded "$AUCTION" create_auction --config "$config")")
+while [ "$#" -gt 0 ]; do
+  ARGS+=("$(encoded "$AUCTION" create_auction --terms "$1" --window "$2")")
   SALTS+=("$(openssl rand -hex 32)")
+  shift 2
 done
 for i in "${!ARGS[@]}"; do
   queued=$(send "$(queue admin "$ADMIN" "$AUCTION" create_auction "${ARGS[$i]}" "${SALTS[$i]}")")

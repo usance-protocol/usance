@@ -195,6 +195,7 @@ async function main(): Promise<void> {
     ["contract", "upload"],
     ["--source-account", admin.secret(), "--wasm", join(WASM, "usance_claim_token.wasm")]
   );
+  const guard = deploy(admin, "usance_oracle_guard", "--admin", g, "--guardian", g);
   const contracts: Contracts = {
     timelock: deploy(
       admin,
@@ -206,8 +207,8 @@ async function main(): Promise<void> {
       "--cancellers",
       `["${g}"]`
     ),
-    oracleGuard: deploy(admin, "usance_oracle_guard", "--admin", g, "--guardian", g),
-    auction: deploy(admin, "usance_auction", "--admin", g, "--guardian", g),
+    oracleGuard: guard,
+    auction: deploy(admin, "usance_auction", "--admin", g, "--guardian", g, "--oracle", guard),
     locker: "",
     rateFeed: "",
   };
@@ -261,14 +262,11 @@ async function main(): Promise<void> {
   const start = await now();
   const commitEnd = start + 30n;
   const revealEnd = commitEnd + 20n;
+  const window = { commit_start: start, commit_end: commitEnd, reveal_end: revealEnd };
   const base = {
     purchase_token: usd.contractId(PASSPHRASE),
     collateral_token: col.contractId(PASSPHRASE),
-    oracle: contracts.oracleGuard,
     term_days: 1,
-    commit_start: start,
-    commit_end: commitEnd,
-    reveal_end: revealEnd,
     rate_cap_ticks: 5_000,
     min_order: UNIT,
     bond_bps: 50,
@@ -291,13 +289,13 @@ async function main(): Promise<void> {
   const failing = ok(
     await send(
       "created auction 0",
-      asAdmin.create_auction({ config: { ...base, min_funding: 1_000n * UNIT } })
+      asAdmin.create_auction({ terms: { ...base, min_funding: 1_000n * UNIT }, window })
     )
   );
   const cancelled = ok(
     await send(
       "created auction 1",
-      asAdmin.create_auction({ config: { ...base, min_funding: UNIT } })
+      asAdmin.create_auction({ terms: { ...base, min_funding: UNIT }, window })
     )
   );
 

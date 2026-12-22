@@ -323,12 +323,12 @@ fn the_indexer_fixture_records_every_market_event_and_the_state_it_leads_to() {
     let rec = Recorder::new(env);
     rec.take();
 
-    let cleared = rec.call(|| auction.create_auction(&fixture.config()));
-    let liquidated = rec.call(|| auction.create_auction(&fixture.config()));
-    let failed = rec.call(|| auction.create_auction(&fixture.config()));
-    let cancelled = rec.call(|| auction.create_auction(&fixture.config()));
-    let stuck = rec.call(|| auction.create_auction(&fixture.config()));
-    let short = rec.call(|| auction.create_auction(&fixture.config()));
+    let cleared = rec.call(|| fixture.create(&fixture.config()));
+    let liquidated = rec.call(|| fixture.create(&fixture.config()));
+    let failed = rec.call(|| fixture.create(&fixture.config()));
+    let cancelled = rec.call(|| fixture.create(&fixture.config()));
+    let stuck = rec.call(|| fixture.create(&fixture.config()));
+    let short = rec.call(|| fixture.create(&fixture.config()));
     let feed = RateFeedClient::new(
         env,
         &env.register(

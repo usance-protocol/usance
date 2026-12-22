@@ -1,6 +1,6 @@
 use soroban_sdk::{contractevent, Address};
 
-use crate::types::{AuctionConfig, Side};
+use crate::types::{AuctionConfig, Schedule, Side, Terms};
 
 #[contractevent]
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -141,4 +141,49 @@ pub struct HeldPaymentWithdrawn {
     pub owner: Address,
     pub to: Address,
     pub amount: i128,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MarketSet {
+    #[topic]
+    pub purchase_token: Address,
+    #[topic]
+    pub collateral_token: Address,
+    pub terms: Terms,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MarketPaused {
+    #[topic]
+    pub purchase_token: Address,
+    #[topic]
+    pub collateral_token: Address,
+    pub term_days: u32,
+    pub paused: bool,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ScheduleAdded {
+    #[topic]
+    pub schedule_id: u32,
+    pub schedule: Schedule,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ScheduleEnded {
+    #[topic]
+    pub schedule_id: u32,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ScheduledAuctionOpened {
+    #[topic]
+    pub schedule_id: u32,
+    pub slot: u32,
+    pub auction_id: u32,
 }

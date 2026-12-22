@@ -16,5 +16,6 @@ mod test;
 pub use contract::{AuctionContract, AuctionContractClient};
 pub use errors::Error;
 pub use types::{
-    Auction, AuctionConfig, AuctionStatus, ClearingResult, Order, OrderStatus, Phase, Side,
+    Auction, AuctionConfig, AuctionStatus, Calendar, ClearingResult, Market, Order, OrderStatus,
+    Phase, Schedule, Side, Terms, Window,
 };

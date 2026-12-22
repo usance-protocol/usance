@@ -89,7 +89,7 @@ log "timelock $TIMELOCK, delay $DELAY ledgers; proposers admin and backup, cance
 
 CLAIM=$(stellar contract upload "${NET[@]}" --source "$PAYER" --wasm "$WASM/usance_claim_token.wasm" 2>/dev/null)
 GUARD=$(deploy usance_oracle_guard -- --admin "$TIMELOCK" --guardian "$GUARDIAN")
-AUCTION=$(deploy usance_auction -- --admin "$TIMELOCK" --guardian "$GUARDIAN")
+AUCTION=$(deploy usance_auction -- --admin "$TIMELOCK" --guardian "$GUARDIAN" --oracle "$GUARD")
 LOCKER=$(deploy usance_locker -- --admin "$TIMELOCK" --guardian "$GUARDIAN" --auction "$AUCTION" --claim_wasm "$CLAIM")
 INDEX=$(jq -nc --arg a "$AUCTION" --arg u "$USDC" --arg c "$CETES" \
   '{auction:$a,purchase_token:$u,collaterals:[$c],lookback:2592000,weight_cap:"100000000000",min_auctions:3,min_volume:"0"}')

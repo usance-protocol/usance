@@ -23,27 +23,31 @@ use crate::{
     errors::Error,
     events::{
         AuctionCancelled, AuctionCleared, AuctionCreated, AuctionFailed, CommitCancelled,
-        Committed, HeldPaymentWithdrawn, LockerSet, PaymentHeld, Refunded, ReserveWithdrawn,
-        Revealed, Settled, Voided,
+        Committed, HeldPaymentWithdrawn, LockerSet, MarketPaused, MarketSet, PaymentHeld, Refunded,
+        ReserveWithdrawn, Revealed, ScheduleAdded, ScheduleEnded, ScheduledAuctionOpened, Settled,
+        Voided,
     },
     storage::{self, Tree},
     types::{
-        Auction, AuctionConfig, AuctionStatus, ClearingResult, Order, OrderStatus, Phase, Side,
+        Auction, AuctionConfig, AuctionStatus, Calendar, ClearingResult, Market, Order,
+        OrderStatus, Phase, Schedule, Side, Terms, Window,
     },
 };
 
 const BPS: u32 = 10_000;
 const GUARDIAN: &str = "guardian";
 const DAY: u64 = 86_400;
+const MAX_SLOTS: u32 = 26;
 
 #[contract]
 pub struct AuctionContract;
 
 #[contractimpl]
 impl AuctionContract {
-    pub fn __constructor(e: &Env, admin: Address, guardian: Address) {
+    pub fn __constructor(e: &Env, admin: Address, guardian: Address, oracle: Address) {
         access_control::set_admin(e, &admin);
         access_control::grant_role_no_auth(e, &guardian, &Symbol::new(e, GUARDIAN), &admin);
+        storage::set_oracle(e, &oracle);
     }
 
     /// Names the locker built for this auction. Admin only, once.
@@ -60,28 +64,184 @@ impl AuctionContract {
         Ok(())
     }
 
-    /// Opens a new auction with fixed parameters. Admin only.
+    /// Opens a new auction with fixed terms and times, priced by the guard. Admin only.
     #[only_admin]
     #[when_not_paused]
-    pub fn create_auction(e: &Env, config: AuctionConfig) -> Result<u32, Error> {
-        if storage::get_locker(e).is_none() {
-            return Err(Error::LockerNotSet);
+    pub fn create_auction(e: &Env, terms: Terms, window: Window) -> Result<u32, Error> {
+        create(e, config_of(e, terms, window)?)
+    }
+
+    /// Sets the terms the next scheduled auctions of a market open with. Admin only.
+    #[only_admin]
+    pub fn set_market(e: &Env, terms: Terms) -> Result<(), Error> {
+        validate_terms(&terms)?;
+        let paused = storage::get_market(
+            e,
+            &terms.purchase_token,
+            &terms.collateral_token,
+            terms.term_days,
+        )
+        .is_some_and(|market| market.paused);
+        storage::set_market(
+            e,
+            &Market {
+                terms: terms.clone(),
+                paused,
+            },
+        );
+        MarketSet {
+            purchase_token: terms.purchase_token.clone(),
+            collateral_token: terms.collateral_token.clone(),
+            terms,
         }
-        validate(e, &config)?;
-        claim_role(e, &config.purchase_token, Side::Offer)?;
-        claim_role(e, &config.collateral_token, Side::Bid)?;
-        let auction = Auction {
-            purchase_decimals: TokenClient::new(e, &config.purchase_token).decimals(),
-            collateral_decimals: TokenClient::new(e, &config.collateral_token).decimals(),
-            config: config.clone(),
-            next_order_id: 0,
-            status: AuctionStatus::Open,
-        };
-        let auction_id = storage::take_auction_id(e).ok_or(Error::Arithmetic)?;
-        storage::set_auction(e, auction_id, &auction);
+        .publish(e);
+        Ok(())
+    }
+
+    /// Stops new scheduled auctions of a market at once. Admin or guardian.
+    pub fn pause_market(
+        e: &Env,
+        purchase_token: Address,
+        collateral_token: Address,
+        term_days: u32,
+        caller: Address,
+    ) -> Result<(), Error> {
+        ensure_admin_or_guardian(e, &caller);
+        set_paused(e, purchase_token, collateral_token, term_days, true)
+    }
+
+    /// Lets a paused market open scheduled auctions again. Admin only.
+    #[only_admin]
+    pub fn resume_market(
+        e: &Env,
+        purchase_token: Address,
+        collateral_token: Address,
+        term_days: u32,
+    ) -> Result<(), Error> {
+        set_paused(e, purchase_token, collateral_token, term_days, false)
+    }
+
+    /// Adds a calendar of auction times for a market. Admin only.
+    #[only_admin]
+    pub fn add_schedule(e: &Env, schedule: Schedule) -> Result<u32, Error> {
+        storage::get_market(
+            e,
+            &schedule.purchase_token,
+            &schedule.collateral_token,
+            schedule.term_days,
+        )
+        .ok_or(Error::MarketNotFound)?;
+        let first = schedule.first;
+        let shaped = first.commit_start < first.commit_end && first.commit_end < first.reveal_end;
+        let bounded = (1..=MAX_SLOTS).contains(&schedule.slots)
+            && schedule.every > 0
+            && schedule.open_ahead <= schedule.every;
+        if !shaped || !bounded || slot_window(&schedule, schedule.slots - 1).is_none() {
+            return Err(Error::InvalidCalendar);
+        }
+        let schedule_id = storage::take_schedule_id(e).ok_or(Error::Arithmetic)?;
+        storage::set_calendar(
+            e,
+            schedule_id,
+            &Calendar {
+                schedule: schedule.clone(),
+                ended: false,
+            },
+        );
         storage::extend_instance(e);
-        AuctionCreated { auction_id, config }.publish(e);
+        ScheduleAdded {
+            schedule_id,
+            schedule,
+        }
+        .publish(e);
+        Ok(schedule_id)
+    }
+
+    /// Ends a calendar; auctions it already opened run on. Admin or guardian.
+    pub fn end_schedule(e: &Env, schedule_id: u32, caller: Address) -> Result<(), Error> {
+        ensure_admin_or_guardian(e, &caller);
+        let mut calendar = Self::schedule(e, schedule_id)?;
+        calendar.ended = true;
+        storage::set_calendar(e, schedule_id, &calendar);
+        ScheduleEnded { schedule_id }.publish(e);
+        Ok(())
+    }
+
+    /// Opens a calendar's auction on its date with the market's current terms. Anyone may call.
+    #[when_not_paused]
+    pub fn open_scheduled(e: &Env, schedule_id: u32, slot: u32) -> Result<u32, Error> {
+        let calendar = Self::schedule(e, schedule_id)?;
+        if calendar.ended {
+            return Err(Error::ScheduleEnded);
+        }
+        let schedule = &calendar.schedule;
+        if slot >= schedule.slots {
+            return Err(Error::SlotOutOfRange);
+        }
+        if storage::get_opened(e, schedule_id, slot).is_some() {
+            return Err(Error::SlotOpened);
+        }
+        let market = storage::get_market(
+            e,
+            &schedule.purchase_token,
+            &schedule.collateral_token,
+            schedule.term_days,
+        )
+        .ok_or(Error::MarketNotFound)?;
+        if market.paused {
+            return Err(Error::MarketPaused);
+        }
+        let window = slot_window(schedule, slot).ok_or(Error::Arithmetic)?;
+        let now = e.ledger().timestamp();
+        if now < window.commit_start.saturating_sub(schedule.open_ahead) {
+            return Err(Error::SlotNotDue);
+        }
+        if now >= window.commit_start {
+            return Err(Error::SlotMissed);
+        }
+        let config = config_of(e, market.terms, window)?;
+        read_price(
+            e,
+            &config.oracle,
+            &config.collateral_token,
+            &config.purchase_token,
+        )
+        .ok_or(Error::OracleFailed)?;
+        let auction_id = create(e, config)?;
+        storage::set_opened(e, schedule_id, slot, auction_id);
+        ScheduledAuctionOpened {
+            schedule_id,
+            slot,
+            auction_id,
+        }
+        .publish(e);
         Ok(auction_id)
+    }
+
+    /// Returns a market's terms and whether it is paused.
+    pub fn market(
+        e: &Env,
+        purchase_token: Address,
+        collateral_token: Address,
+        term_days: u32,
+    ) -> Result<Market, Error> {
+        storage::get_market(e, &purchase_token, &collateral_token, term_days)
+            .ok_or(Error::MarketNotFound)
+    }
+
+    /// Returns a calendar and whether it has ended.
+    pub fn schedule(e: &Env, schedule_id: u32) -> Result<Calendar, Error> {
+        storage::get_calendar(e, schedule_id).ok_or(Error::ScheduleNotFound)
+    }
+
+    /// Returns the auction a calendar's slot opened, if it has opened.
+    pub fn opened(e: &Env, schedule_id: u32, slot: u32) -> Option<u32> {
+        storage::get_opened(e, schedule_id, slot)
+    }
+
+    /// Returns the price guard every auction reads.
+    pub fn oracle(e: &Env) -> Result<Address, Error> {
+        storage::get_oracle(e).ok_or(Error::OracleFailed)
     }
 
     /// Locks USDC and a sealed minimum rate for a lender.
@@ -518,31 +678,127 @@ fn validate(e: &Env, config: &AuctionConfig) -> Result<(), Error> {
     if !scheduled || window_end(config).is_none() {
         return Err(Error::InvalidSchedule);
     }
-    if config.rate_cap_ticks > MAX_TICK {
+    validate_terms(&Terms {
+        purchase_token: config.purchase_token.clone(),
+        collateral_token: config.collateral_token.clone(),
+        term_days: config.term_days,
+        rate_cap_ticks: config.rate_cap_ticks,
+        min_funding: config.min_funding,
+        min_order: config.min_order,
+        bond_bps: config.bond_bps,
+        initial_margin_bps: config.initial_margin_bps,
+        maintenance_margin_bps: config.maintenance_margin_bps,
+        servicing_fee_bps: config.servicing_fee_bps,
+        repurchase_window: config.repurchase_window,
+        liquidation: config.liquidation.clone(),
+    })
+}
+
+fn validate_terms(terms: &Terms) -> Result<(), Error> {
+    if terms.rate_cap_ticks > MAX_TICK {
         return Err(Error::InvalidRateCap);
     }
-    if config.term_days == 0 {
+    if terms.term_days == 0 {
         return Err(Error::InvalidTerm);
     }
-    if config.min_order <= 0 || config.min_funding < 0 {
+    if terms.min_order <= 0 || terms.min_funding < 0 {
         return Err(Error::InvalidLimits);
     }
-    if config.bond_bps > BPS {
+    if terms.bond_bps > BPS {
         return Err(Error::InvalidBond);
     }
-    let maintenance = config.maintenance_margin_bps;
-    if maintenance < BPS || maintenance > config.initial_margin_bps {
+    let maintenance = terms.maintenance_margin_bps;
+    if maintenance < BPS || maintenance > terms.initial_margin_bps {
         return Err(Error::InvalidMargin);
     }
-    if config.servicing_fee_bps > BPS {
+    if terms.servicing_fee_bps > BPS {
         return Err(Error::InvalidFee);
     }
-    if !valid_liquidation(&config.liquidation) {
+    if !valid_liquidation(&terms.liquidation) {
         return Err(Error::InvalidLiquidation);
     }
-    if config.purchase_token == config.collateral_token {
+    if terms.purchase_token == terms.collateral_token {
         return Err(Error::SameToken);
     }
+    Ok(())
+}
+
+fn config_of(e: &Env, terms: Terms, window: Window) -> Result<AuctionConfig, Error> {
+    Ok(AuctionConfig {
+        purchase_token: terms.purchase_token,
+        collateral_token: terms.collateral_token,
+        oracle: storage::get_oracle(e).ok_or(Error::OracleFailed)?,
+        term_days: terms.term_days,
+        commit_start: window.commit_start,
+        commit_end: window.commit_end,
+        reveal_end: window.reveal_end,
+        rate_cap_ticks: terms.rate_cap_ticks,
+        min_funding: terms.min_funding,
+        min_order: terms.min_order,
+        bond_bps: terms.bond_bps,
+        initial_margin_bps: terms.initial_margin_bps,
+        maintenance_margin_bps: terms.maintenance_margin_bps,
+        servicing_fee_bps: terms.servicing_fee_bps,
+        repurchase_window: terms.repurchase_window,
+        liquidation: terms.liquidation,
+    })
+}
+
+fn create(e: &Env, config: AuctionConfig) -> Result<u32, Error> {
+    if storage::get_locker(e).is_none() {
+        return Err(Error::LockerNotSet);
+    }
+    validate(e, &config)?;
+    claim_role(e, &config.purchase_token, Side::Offer)?;
+    claim_role(e, &config.collateral_token, Side::Bid)?;
+    let auction = Auction {
+        purchase_decimals: TokenClient::new(e, &config.purchase_token).decimals(),
+        collateral_decimals: TokenClient::new(e, &config.collateral_token).decimals(),
+        config: config.clone(),
+        next_order_id: 0,
+        status: AuctionStatus::Open,
+    };
+    let auction_id = storage::take_auction_id(e).ok_or(Error::Arithmetic)?;
+    storage::set_auction(e, auction_id, &auction);
+    storage::extend_instance(e);
+    AuctionCreated { auction_id, config }.publish(e);
+    Ok(auction_id)
+}
+
+fn slot_window(schedule: &Schedule, slot: u32) -> Option<Window> {
+    let shift = schedule.every.checked_mul(u64::from(slot))?;
+    Some(Window {
+        commit_start: schedule.first.commit_start.checked_add(shift)?,
+        commit_end: schedule.first.commit_end.checked_add(shift)?,
+        reveal_end: schedule.first.reveal_end.checked_add(shift)?,
+    })
+}
+
+fn ensure_admin_or_guardian(e: &Env, caller: &Address) {
+    caller.require_auth();
+    if access_control::get_admin(e).as_ref() != Some(caller) {
+        access_control::ensure_role(e, &Symbol::new(e, GUARDIAN), caller);
+    }
+}
+
+fn set_paused(
+    e: &Env,
+    purchase_token: Address,
+    collateral_token: Address,
+    term_days: u32,
+    paused: bool,
+) -> Result<(), Error> {
+    let mut market = storage::get_market(e, &purchase_token, &collateral_token, term_days)
+        .ok_or(Error::MarketNotFound)?;
+    market.paused = paused;
+    storage::set_market(e, &market);
+    MarketPaused {
+        purchase_token,
+        collateral_token,
+        term_days,
+        paused,
+    }
+    .publish(e);
     Ok(())
 }
 

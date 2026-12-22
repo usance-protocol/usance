@@ -19,7 +19,11 @@ fn a_sealed_bid_hashes_to_the_vector_the_sdk_checks() {
     env.register_at(
         &auction,
         AuctionContract,
-        (Address::generate(&env), Address::generate(&env)),
+        (
+            Address::generate(&env),
+            Address::generate(&env),
+            Address::generate(&env),
+        ),
     );
     let owner = Address::from_str(&env, OWNER);
     let salt = BytesN::from_array(&env, &core::array::from_fn(|i| i as u8));

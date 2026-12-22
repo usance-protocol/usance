@@ -49,7 +49,11 @@ fn an_auction_takes_only_a_locker_built_for_it() {
         env,
         &env.register(
             AuctionContract,
-            (fixture.admin.clone(), fixture.guardian.clone()),
+            (
+                fixture.admin.clone(),
+                fixture.guardian.clone(),
+                fixture.oracle.address.clone(),
+            ),
         ),
     );
     assert_eq!(

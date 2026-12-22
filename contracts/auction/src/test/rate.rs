@@ -24,8 +24,8 @@ fn the_feed_counts_what_the_auction_cleared_and_nothing_else() {
     };
 
     let cleared = fixture.in_commit_phase();
-    let failed = fixture.client.create_auction(&fixture.config());
-    let cancelled = fixture.client.create_auction(&fixture.config());
+    let failed = fixture.create(&fixture.config());
+    let cancelled = fixture.create(&fixture.config());
     let (_, cheap) = fixture.offer(cleared, 600 * UNIT, 300);
     let (_, offer) = fixture.offer(cleared, 1_000 * UNIT, 350);
     let (_, bid) = fixture.bid(cleared, 1_000 * UNIT, 450);

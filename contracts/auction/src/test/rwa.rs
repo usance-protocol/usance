@@ -151,7 +151,7 @@ fn a_token_that_is_short_takes_no_new_collateral_and_lets_none_out_early() {
     config.commit_start += 100_000;
     config.commit_end += 100_000;
     config.reveal_end += 100_000;
-    let next = fixture.client.create_auction(&config);
+    let next = fixture.create(&config);
     fixture.set_time(config.commit_start);
     let newcomer = fixture.funded(K, COLLATERAL);
     let bid = || {
@@ -274,7 +274,7 @@ fn a_loan_of_ten_million_tokens_with_18_decimals_can_be_made_and_sold() {
 
     let mut config = fixture.config();
     config.collateral_token = share.clone();
-    let id = fixture.client.create_auction(&config);
+    let id = fixture.create(&config);
     fixture.set_time(config.commit_start);
     let (lender, offer) = fixture.offer(id, amount, 400);
     let sealed = fixture.seal(id, &borrower, Side::Bid, 400, 1);

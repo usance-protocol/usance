@@ -270,15 +270,11 @@ async function fund(state: State) {
   }
 }
 
-function config(commitStart: number, minFunding: bigint) {
-  return JSON.stringify({
+function auctionArgs(commitStart: number, minFunding: bigint): string[] {
+  const terms = {
     purchase_token: USDC.contractId(PASSPHRASE),
     collateral_token: CETES.contractId(PASSPHRASE),
-    oracle: ORACLE_GUARD,
     term_days: 1,
-    commit_start: commitStart,
-    commit_end: commitStart + 20 * MINUTE,
-    reveal_end: commitStart + 40 * MINUTE,
     rate_cap_ticks: 5_000,
     min_funding: minFunding.toString(),
     min_order: (UNIT / 2n).toString(),
@@ -298,7 +294,13 @@ function config(commitStart: number, minFunding: bigint) {
       dust: "100000",
       cap: (1_000n * UNIT).toString(),
     },
-  });
+  };
+  const window = {
+    commit_start: commitStart,
+    commit_end: commitStart + 20 * MINUTE,
+    reveal_end: commitStart + 40 * MINUTE,
+  };
+  return [JSON.stringify(terms), JSON.stringify(window)];
 }
 
 async function createAuctions(state: State) {
@@ -309,7 +311,11 @@ async function createAuctions(state: State) {
     save(state);
     const output = execFileSync(
       "scripts/testnet/create-auction.sh",
-      [config(commitStart, UNIT), config(commitStart, UNIT), config(commitStart, 100n * UNIT)],
+      [
+        ...auctionArgs(commitStart, UNIT),
+        ...auctionArgs(commitStart, UNIT),
+        ...auctionArgs(commitStart, 100n * UNIT),
+      ],
       {
         cwd: join(import.meta.dirname, "../../.."),
         encoding: "utf8",

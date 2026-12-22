@@ -21,7 +21,7 @@ const FEES: [i128; 2] = [1_166_667, 2_566_667];
 #[test]
 fn a_loan_runs_from_sealed_bids_to_redemption_at_par() {
     let fixture = Fixture::new();
-    let id = fixture.client.create_auction(&fixture.config());
+    let id = fixture.create(&fixture.config());
     assert_eq!(fixture.client.phase(&id), Phase::Pending);
 
     fixture.set_time(START + HOUR);
