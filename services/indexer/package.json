@@ -14,6 +14,7 @@
   "dependencies": {
     "@stellar/stellar-sdk": "17.5.0",
     "@usance/sdk": "workspace:*",
+    "@usance/store": "workspace:*",
     "kysely": "0.29.10",
     "pg": "8.23.1",
     "pino": "10.4.0",

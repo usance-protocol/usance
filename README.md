@@ -22,7 +22,7 @@ In trade finance, usance is the agreed time allowed to pay a bill.
 | TypeScript SDK: generated contract clients, sealed-bid hashing         | Done, tested                          |
 | Indexer: permanent event archive in Postgres, tables folded from it    | Done, tested; follows Testnet         |
 | Keeper: clears, settles, refunds, records rates, liquidates, pays rent | Tested on a local network             |
-| API                                                                    | Not started                           |
+| API: read-only history of auctions, rates, accounts and sales          | Done, tested                          |
 | Web app and docs site                                                  | Not started                           |
 
 This table is updated in the same change that moves a row.
@@ -82,8 +82,8 @@ pnpm build       # compile contracts to Wasm
 
 ```
 contracts/   Soroban contracts and pure Rust libraries (Cargo workspace)
-packages/    the TypeScript SDK: generated contract clients and the sealed-bid hash
-services/    the indexer and the keeper; the API follows
+packages/    the TypeScript SDK (contract clients, the sealed-bid hash) and the store (the indexed tables)
+services/    the indexer, the keeper and the read-only API
 docs/        product requirements, architecture, standards, decision records
 scripts/     preflight, checks and the Testnet scripts
 ```

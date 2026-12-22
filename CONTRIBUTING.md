@@ -51,6 +51,12 @@ The indexer and its tests need PostgreSQL 18. On macOS: `brew install postgresql
 - Run it: `pnpm --filter @usance/keeper run build`, then `pnpm --filter @usance/keeper start` with the variables in `services/keeper/src/config.ts`. `USANCE_KEEPER_SECRET_FILE` names a file holding the operator's secret key; the keeper refuses a file that group or others can read, and a key that is the admin of, or holds any role in, a Usance contract. `GET /health` answers 503 with the reasons when a job stays due, the guard refuses a price, the operator runs low or cannot pay 30 more days of rent, or a cycle fails. Every `USANCE_KEEPER_RENT_EVERY_LEDGERS` (720) it extends every Usance instance, its code and every live shared record with under 60 days left to 120 days, spending at most `USANCE_KEEPER_RENT_CEILING` stroops per transaction.
 - `pnpm --filter @usance/keeper run e2e:local` runs two keepers with separate accounts against a local Stellar network and fails unless every call lands exactly once, and checks that a calendar's auction is never opened while the guard has no price; then it pays rent once and checks every shared record has at least 60 days left, the ones that were due 120, users' orders untouched, and that a second pass extends nothing. It needs the network running (`./scripts/local-network.sh up`, then `down`) and the contracts built (`pnpm build`). The full preflight does all of this and needs Docker.
 
+## API
+
+- Run it: `pnpm --filter @usance/api run build`, then `pnpm --filter @usance/api start` with the variables in `services/api/src/config.ts` and `DATABASE_URL` pointing at the indexer's database (a role with `SELECT` only in deployment). It answers `GET` under `/v1` and publishes its OpenAPI document at `/openapi.json`; `GET /health` answers 503 when the database is unreachable.
+- Its connections are read-only and cut off any statement after two seconds; `USANCE_API_ORIGINS` lists the origins allowed to call it from a browser.
+- Its tests fill a throwaway database by folding the recorded market run with the indexer's own code, and compare every answer with the contracts' values in that recording.
+
 ## Commit messages
 
 [Conventional Commits](https://www.conventionalcommits.org/), checked by the `commit-msg` hook.
@@ -77,6 +83,8 @@ Do not bypass hooks with `--no-verify`. If a hook is wrong, fix the hook in its 
 ## Dependencies
 
 Add a crate or package only in the change that uses it, at an exact version, with the reason in the pull request.
+
+When an advisory reaches a package we only get through another one, and that one has no fixed release yet, pin the patched version in `overrides` in `pnpm-workspace.yaml`, scoped to the exact parent version (`"@stellar/stellar-sdk@17.5.0>axios"`). The override stops matching when the parent is upgraded; delete it then.
 
 ## Working with AI agents
 
