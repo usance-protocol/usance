@@ -4,6 +4,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { pino } from "pino";
 
 import { holdsNoRole, RpcChainReader, RpcNetwork, RpcSubmitter } from "./adapters/rpc.js";
+import { RpcRent } from "./adapters/rent.js";
 import { readSecret } from "./adapters/secret.js";
 import { config } from "./config.js";
 import { key } from "./domain/plan.js";
@@ -23,17 +24,17 @@ if (roles.length > 0) {
   process.exit(1);
 }
 
+const network = new RpcNetwork(settings.connection, 1_000);
 const keeper = new Keeper(
   new RpcChainReader(settings.connection, settings.contracts, operator),
-  new RpcSubmitter(
-    settings.connection,
-    settings.contracts,
-    keypair,
-    settings.fees,
-    new RpcNetwork(settings.connection, 1_000)
-  ),
+  new RpcSubmitter(settings.connection, settings.contracts, keypair, settings.fees, network),
   settings.limits,
-  () => Date.now()
+  () => Date.now(),
+  {
+    rent: new RpcRent(settings.connection, keypair, network, settings.rent.ceiling),
+    everyLedgers: settings.rent.everyLedgers,
+    contracts: settings.contracts,
+  }
 );
 
 const state = { problems: ["no cycle has finished yet"], ledger: 0, tracked: 0 };
@@ -75,6 +76,16 @@ for (;;) {
       } else {
         log.warn(entry, "due but not done");
       }
+    }
+    if (report.rent !== null) {
+      log.info(
+        {
+          extended: report.rent.extended,
+          paid: report.rent.paid.toString(),
+          dailyCost: report.rent.dailyCost.toString(),
+        },
+        "paid rent"
+      );
     }
     for (const problem of report.problems) {
       log.warn({ problem }, "unhealthy");

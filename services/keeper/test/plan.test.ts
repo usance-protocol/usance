@@ -12,7 +12,17 @@ import { plan } from "../src/domain/plan.js";
 const REVEAL_END = 1_000n;
 
 function auction(changes: Partial<AuctionView> = {}): AuctionView {
-  return { id: 0, status: "Open", revealEnd: REVEAL_END, nextOrderId: 0, matched: 0n, ...changes };
+  return {
+    id: 0,
+    status: "Open",
+    revealEnd: REVEAL_END,
+    nextOrderId: 0,
+    matched: 0n,
+    purchase: "CUSD",
+    collateral: "CCOL",
+    termDays: 7,
+    ...changes,
+  };
 }
 
 function order(id: number, changes: Partial<OrderView> = {}): OrderView {
@@ -96,7 +106,7 @@ describe("isDone", () => {
 
   function finished(): Tracked {
     const entry = market(auction({ status: "Cleared", matched: 5n }), settled);
-    entry.series = { id: 0, nextSaleId: 1, openSales: 0 };
+    entry.series = { id: 0, claimToken: "CCLAIM", nextSaleId: 1, openSales: 0 };
     entry.recorded = true;
     return entry;
   }
@@ -117,7 +127,7 @@ describe("isDone", () => {
     expect(isDone(owing)).toBe(false);
 
     const selling = finished();
-    selling.series = { id: 0, nextSaleId: 1, openSales: 1 };
+    selling.series = { id: 0, claimToken: "CCLAIM", nextSaleId: 1, openSales: 1 };
     expect(isDone(selling)).toBe(false);
 
     const unseen = finished();

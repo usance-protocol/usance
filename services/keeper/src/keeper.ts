@@ -8,7 +8,9 @@ import {
   type Tracked,
 } from "./domain/market.js";
 import { key, plan, type Job } from "./domain/plan.js";
+import type { Holdings } from "./domain/rent.js";
 import type { ChainReader, Ledger } from "./ports/chain.js";
+import type { Rent, RentReport } from "./ports/rent.js";
 import type { Outcome, Submitter } from "./ports/submitter.js";
 
 export const RECORD_SETTLED = new Set(["AlreadyRecorded", "TooOld", "WrongMarket", "NotCleared"]);
@@ -20,6 +22,22 @@ export interface Limits {
   minBalance: bigint;
 }
 
+export interface Watched {
+  auction: string;
+  locker: string;
+  rateFeed: string;
+  oracleGuard: string;
+  timelock: string;
+}
+
+export interface RentSchedule {
+  rent: Rent;
+  everyLedgers: number;
+  contracts: Watched;
+}
+
+const RENT_RESERVE_DAYS = 30n;
+
 export interface Attempt {
   job: Job;
   outcome: Outcome;
@@ -30,6 +48,7 @@ export interface Report {
   attempts: Attempt[];
   problems: string[];
   tracked: number;
+  rent: RentReport | null;
 }
 
 export class Keeper {
@@ -40,13 +59,28 @@ export class Keeper {
   readonly #market = new Map<number, Tracked>();
   readonly #dueSince = new Map<string, { kind: Job["kind"]; since: number }>();
   readonly #priceRefused = new Map<number, string>();
+  readonly #rent: RentSchedule | null;
+  readonly #purchaseTokens = new Set<string>();
+  readonly #collateralTokens = new Set<string>();
+  readonly #terms = new Set<number>();
+  readonly #redeemable = new Map<number, string>();
   #nextAuction = 0;
+  #lastRent: number | null = null;
+  #rentProblems: string[] = [];
+  #dailyRent = 0n;
 
-  constructor(chain: ChainReader, submitter: Submitter, limits: Limits, now: () => number) {
+  constructor(
+    chain: ChainReader,
+    submitter: Submitter,
+    limits: Limits,
+    now: () => number,
+    rent: RentSchedule | null = null
+  ) {
     this.#chain = chain;
     this.#submitter = submitter;
     this.#limits = limits;
     this.#now = now;
+    this.#rent = rent;
   }
 
   async cycle(): Promise<Report> {
@@ -68,7 +102,21 @@ export class Keeper {
     for (const [id, entry] of this.#market) {
       if (isDone(entry)) {
         this.#market.delete(id);
+        if (entry.series !== null) {
+          this.#redeemable.set(id, entry.series.claimToken);
+        }
       }
+    }
+    let rent: RentReport | null = null;
+    const schedule = this.#rent;
+    if (
+      schedule !== null &&
+      (this.#lastRent === null || ledger.sequence - this.#lastRent >= schedule.everyLedgers)
+    ) {
+      this.#lastRent = ledger.sequence;
+      rent = await schedule.rent.pass(await this.#holdings(schedule.contracts));
+      this.#rentProblems = rent.problems;
+      this.#dailyRent = rent.dailyCost;
     }
     const balance = await this.#chain.balance();
     return {
@@ -76,6 +124,47 @@ export class Keeper {
       attempts,
       problems: this.#problems(ledger, balance),
       tracked: this.#market.size,
+      rent,
+    };
+  }
+
+  async #holdings(contracts: Watched): Promise<Holdings> {
+    for (const [id, token] of this.#redeemable) {
+      if ((await this.#chain.claimSupply(token)) === 0n) {
+        this.#redeemable.delete(id);
+      }
+    }
+    const live = [...this.#market.values()];
+    const series = live.flatMap((entry) =>
+      entry.series === null ? [] : [{ id: entry.auction.id, claimToken: entry.series.claimToken }]
+    );
+    for (const [id, claimToken] of this.#redeemable) {
+      series.push({ id, claimToken });
+    }
+    const roles = [];
+    for (const contract of [
+      contracts.auction,
+      contracts.locker,
+      contracts.oracleGuard,
+      contracts.timelock,
+    ]) {
+      roles.push(...(await this.#chain.roles(contract)));
+    }
+    return {
+      ...contracts,
+      purchaseTokens: [...this.#purchaseTokens],
+      collateralTokens: [...this.#collateralTokens],
+      terms: [...this.#terms],
+      auctions: live.map((entry) => ({
+        id: entry.auction.id,
+        cleared: entry.auction.status === "Cleared",
+      })),
+      series,
+      sales: live.flatMap((entry) =>
+        [...entry.sales.keys()].map((sale) => ({ series: entry.auction.id, sale }))
+      ),
+      recorded: live.filter((entry) => entry.recorded).map((entry) => entry.auction.id),
+      roles,
     };
   }
 
@@ -86,6 +175,9 @@ export class Keeper {
         return;
       }
       this.#market.set(auction.id, tracked(auction));
+      this.#purchaseTokens.add(auction.purchase);
+      this.#collateralTokens.add(auction.collateral);
+      this.#terms.add(auction.termDays);
       this.#nextAuction += 1;
     }
   }
@@ -191,6 +283,13 @@ export class Keeper {
     }
     if (balance < this.#limits.minBalance) {
       problems.push(`operator balance ${balance} stroops is below ${this.#limits.minBalance}`);
+    }
+    problems.push(...this.#rentProblems);
+    const reserve = this.#dailyRent * RENT_RESERVE_DAYS;
+    if (balance < reserve) {
+      problems.push(
+        `operator balance ${balance} stroops covers fewer than 30 days of rent (${reserve})`
+      );
     }
     return problems;
   }

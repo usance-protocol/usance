@@ -1,4 +1,5 @@
 import type { AuctionView, OrderView, SaleView, SeriesView } from "../domain/market.js";
+import type { Roles } from "../domain/rent.js";
 
 export interface Ledger {
   sequence: number;
@@ -13,4 +14,6 @@ export interface ChainReader {
   hasObligation(seriesId: number, borrower: string): Promise<boolean>;
   sale(seriesId: number, saleId: number): Promise<SaleView | null>;
   balance(): Promise<bigint>;
+  roles(contract: string): Promise<Roles[]>;
+  claimSupply(token: string): Promise<bigint>;
 }

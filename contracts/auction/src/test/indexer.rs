@@ -7,7 +7,7 @@ use std::string::{String, ToString};
 use soroban_sdk::testutils::{Address as _, Events as _, Ledger as _};
 use soroban_sdk::token::TokenClient;
 use soroban_sdk::xdr::{self, Limits, ScAddress, ToXdr, WriteXdr};
-use soroban_sdk::{Address, Bytes, Env, Vec};
+use soroban_sdk::{Address, Bytes, Env, Symbol, Vec};
 use usance_rate_feed::{Index, RateFeed, RateFeedClient};
 
 use super::setup::{claim_wasm, Fixture, EUR_USD, HOUR, START, UNIT, WINDOW_END};
@@ -15,6 +15,10 @@ use super::setup::{claim_wasm, Fixture, EUR_USD, HOUR, START, UNIT, WINDOW_END};
 const FIXTURE: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../services/indexer/test/fixtures/lifecycle.json"
+);
+const STORAGE_FIXTURE: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../services/keeper/test/fixtures/storage.json"
 );
 const FIRST_LEDGER: u32 = 1_000;
 
@@ -150,6 +154,158 @@ fn address_hex(env: &Env, address: &Address) -> String {
     bytes_hex(&address.clone().to_xdr(env))
 }
 
+fn storage_checkpoint(
+    env: &Env,
+    fixture: &Fixture,
+    feed: &Address,
+    name: &str,
+    auctions: &[u32],
+    recorded: &[u32],
+) -> String {
+    let (auction, locker) = (&fixture.client, &fixture.locker);
+    let mut owners = std::vec![
+        ("auction".to_string(), auction.address.clone()),
+        ("locker".to_string(), locker.address.clone()),
+        ("rateFeed".to_string(), feed.clone()),
+    ];
+    let mut views = std::vec::Vec::new();
+    let mut series = std::vec::Vec::new();
+    let mut sales = std::vec::Vec::new();
+    for &id in auctions {
+        let view = auction.auction(&id);
+        views.push(format!(
+            "{{ \"id\": {id}, \"status\": \"{:?}\", \"purchase\": \"{}\", \"collateral\": \"{}\", \"termDays\": {} }}",
+            view.status,
+            address_hex(env, &view.config.purchase_token),
+            address_hex(env, &view.config.collateral_token),
+            view.config.term_days
+        ));
+        if let Ok(Ok(open)) = locker.try_series(&id) {
+            owners.push((format!("claim:{id}"), open.claim_token.clone()));
+            series.push(format!(
+                "{{ \"id\": {id}, \"claimToken\": \"{}\" }}",
+                address_hex(env, &open.claim_token)
+            ));
+            for sale_id in 0..open.next_sale_id {
+                if locker
+                    .try_sale(&id, &sale_id)
+                    .is_ok_and(|sale| sale.is_ok())
+                {
+                    sales.push(format!("{{ \"series\": {id}, \"sale\": {sale_id} }}"));
+                }
+            }
+        }
+    }
+    let mut roles = std::vec::Vec::new();
+    for (owner, members) in [
+        (
+            "auction",
+            role_members(
+                env,
+                &auction.get_existing_roles(),
+                |role, i| auction.get_role_member(role, &i),
+                |role| auction.get_role_member_count(role),
+            ),
+        ),
+        (
+            "locker",
+            role_members(
+                env,
+                &locker.get_existing_roles(),
+                |role, i| locker.get_role_member(role, &i),
+                |role| locker.get_role_member_count(role),
+            ),
+        ),
+    ] {
+        for (role, accounts) in members {
+            roles.push(format!(
+                "{{ \"owner\": \"{owner}\", \"role\": \"{role}\", \"accounts\": [{}] }}",
+                accounts
+                    .iter()
+                    .map(|account| format!("\"{account}\""))
+                    .collect::<std::vec::Vec<_>>()
+                    .join(", ")
+            ));
+        }
+    }
+    let mut entries = std::vec::Vec::new();
+    for (key, _) in env.to_ledger_snapshot().ledger_entries {
+        let xdr::LedgerKey::ContractData(data) = *key else {
+            continue;
+        };
+        let Some((owner, _)) = owners
+            .iter()
+            .find(|(_, address)| ScAddress::from(address) == data.contract)
+        else {
+            continue;
+        };
+        let durability = match data.durability {
+            xdr::ContractDataDurability::Persistent => "persistent",
+            xdr::ContractDataDurability::Temporary => "temporary",
+        };
+        entries.push(format!(
+            "{{ \"owner\": \"{owner}\", \"durability\": \"{durability}\", \"key\": \"{}\" }}",
+            scval_hex(&data.key)
+        ));
+    }
+    entries.sort();
+    let owners = owners
+        .iter()
+        .map(|(owner, address)| format!("\"{owner}\": \"{}\"", address_hex(env, address)))
+        .collect::<std::vec::Vec<_>>();
+    let recorded = recorded
+        .iter()
+        .map(ToString::to_string)
+        .collect::<std::vec::Vec<_>>();
+    let list = |items: &[String], indent: &str| {
+        if items.is_empty() {
+            return "[]".to_string();
+        }
+        format!(
+            "[\n{indent}  {}\n{indent}]",
+            items.join(&format!(",\n{indent}  "))
+        )
+    };
+    format!(
+        "    {{\n      \"name\": \"{name}\",\n      \"owners\": {{ {} }},\n      \"auctions\": {},\n      \"series\": {},\n      \"sales\": {},\n      \"recorded\": [{}],\n      \"roles\": {},\n      \"entries\": {}\n    }}",
+        owners.join(", "),
+        list(&views, "      "),
+        list(&series, "      "),
+        list(&sales, "      "),
+        recorded.join(", "),
+        list(&roles, "      "),
+        list(&entries, "      ")
+    )
+}
+
+fn role_members(
+    env: &Env,
+    roles: &Vec<Symbol>,
+    member: impl Fn(&Symbol, u32) -> Address,
+    count: impl Fn(&Symbol) -> u32,
+) -> std::vec::Vec<(String, std::vec::Vec<String>)> {
+    roles
+        .iter()
+        .map(|role| {
+            let accounts = (0..count(&role))
+                .map(|i| address_hex(env, &member(&role, i)))
+                .collect();
+            (role.to_string(), accounts)
+        })
+        .collect()
+}
+
+fn check_fixture(path: &str, json: &str, command: &str) {
+    if std::env::var_os("USANCE_WRITE_FIXTURE").is_some() {
+        if let Some(dir) = std::path::Path::new(path).parent() {
+            std::fs::create_dir_all(dir).expect("the fixture folder can be made");
+        }
+        std::fs::write(path, json).expect("the fixture can be written");
+    }
+    let committed = std::fs::read_to_string(path).unwrap_or_default();
+    assert!(committed == json, "{path} is out of date: run {command}");
+}
+
 struct State(std::vec::Vec<(String, String)>);
 
 impl State {
@@ -226,6 +382,9 @@ fn the_indexer_fixture_records_every_market_event_and_the_state_it_leads_to() {
     rec.call(|| fixture.reveal(stuck, stuck_bid, 400));
     rec.call(|| fixture.reveal(short, short_offer, 400));
     rec.call(|| fixture.reveal(short, short_bid, 400));
+
+    let all = [cleared, liquidated, failed, cancelled, stuck, short];
+    let before_clearing = storage_checkpoint(env, &fixture, &feed.address, "revealed", &all, &[]);
 
     rec.next_ledger();
     fixture.after_reveal();
@@ -478,17 +637,19 @@ fn the_indexer_fixture_records_every_market_event_and_the_state_it_leads_to() {
         &recorded,
         &state,
     );
-    if std::env::var_os("USANCE_WRITE_FIXTURE").is_some() {
-        if let Some(dir) = std::path::Path::new(FIXTURE).parent() {
-            std::fs::create_dir_all(dir).expect("the fixture folder can be made");
-        }
-        std::fs::write(FIXTURE, &json).expect("the fixture can be written");
-    }
-    let committed = std::fs::read_to_string(FIXTURE).unwrap_or_default();
-    assert!(
-        committed == json,
-        "services/indexer/test/fixtures/lifecycle.json is out of date: run USANCE_WRITE_FIXTURE=1 cargo test -p usance-auction indexer"
+    let command = "USANCE_WRITE_FIXTURE=1 cargo test -p usance-auction indexer";
+    check_fixture(FIXTURE, &json, command);
+
+    let at_the_end = storage_checkpoint(
+        env,
+        &fixture,
+        &feed.address,
+        "end",
+        &all,
+        &[cleared, liquidated],
     );
+    let storage = format!("{{\n  \"checkpoints\": [\n{before_clearing},\n{at_the_end}\n  ]\n}}\n");
+    check_fixture(STORAGE_FIXTURE, &storage, command);
 }
 
 fn render(

@@ -11,7 +11,7 @@ import {
   type AssembledTransaction,
   type MethodOptions,
 } from "@stellar/stellar-sdk/contract";
-import { auction, locker, oracleGuard, rateFeed, timelock } from "@usance/sdk";
+import { auction, claimToken, locker, oracleGuard, rateFeed, timelock } from "@usance/sdk";
 
 import type {
   AuctionView,
@@ -21,6 +21,7 @@ import type {
   SeriesView,
 } from "../domain/market.js";
 import { isUrgent, type Job } from "../domain/plan.js";
+import type { Roles } from "../domain/rent.js";
 import type { ChainReader, Ledger } from "../ports/chain.js";
 import type { Outcome, Submitter } from "../ports/submitter.js";
 import { deliver, type Network, type Seen, type Sent } from "./deliver.js";
@@ -112,12 +113,14 @@ function found<T>(call: Simulated<T>, table: ErrorTable, missing: string): T | n
 }
 
 export class RpcChainReader implements ChainReader {
+  readonly #connection: Connection;
   readonly #server: rpc.Server;
   readonly #operator: string;
   readonly #auction: auction.Client;
   readonly #locker: locker.Client;
 
   constructor(connection: Connection, contracts: Contracts, operator: string) {
+    this.#connection = connection;
     this.#server = server(connection);
     this.#operator = operator;
     this.#auction = new auction.Client(options(connection, contracts.auction));
@@ -147,6 +150,9 @@ export class RpcChainReader implements ChainReader {
       revealEnd: read.config.reveal_end,
       nextOrderId: read.next_order_id,
       matched: result?.matched ?? 0n,
+      purchase: read.config.purchase_token,
+      collateral: read.config.collateral_token,
+      termDays: read.config.term_days,
     };
   }
 
@@ -172,7 +178,12 @@ export class RpcChainReader implements ChainReader {
     if (read === null) {
       return null;
     }
-    return { id, nextSaleId: read.next_sale_id, openSales: read.open_sales };
+    return {
+      id,
+      claimToken: read.claim_token,
+      nextSaleId: read.next_sale_id,
+      openSales: read.open_sales,
+    };
   }
 
   async hasObligation(seriesId: number, borrower: string): Promise<boolean> {
@@ -189,6 +200,25 @@ export class RpcChainReader implements ChainReader {
   async balance(): Promise<bigint> {
     const entry = await this.#server.getAccountEntry(this.#operator);
     return entry.balance;
+  }
+
+  async roles(contract: string): Promise<Roles[]> {
+    const client = new auction.Client(options(this.#connection, contract));
+    const roles: Roles[] = [];
+    for (const role of (await client.get_existing_roles()).result) {
+      const count = (await client.get_role_member_count({ role })).result;
+      const accounts: string[] = [];
+      for (let index = 0; index < count; index += 1) {
+        accounts.push((await client.get_role_member({ role, index })).result);
+      }
+      roles.push({ owner: contract, role, accounts });
+    }
+    return roles;
+  }
+
+  async claimSupply(token: string): Promise<bigint> {
+    const client = new claimToken.Client(options(this.#connection, token));
+    return (await client.total_supply()).result;
   }
 }
 

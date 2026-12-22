@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import type { AuctionView, OrderView, SaleView, SeriesView } from "../src/domain/market.js";
 import { key, type Job } from "../src/domain/plan.js";
 import { Keeper, type Limits } from "../src/keeper.js";
+import type { Holdings, Roles } from "../src/domain/rent.js";
 import type { ChainReader, Ledger } from "../src/ports/chain.js";
+import type { Rent, RentReport } from "../src/ports/rent.js";
 import type { Outcome, Submitter } from "../src/ports/submitter.js";
 
 class Chain implements ChainReader {
@@ -52,6 +54,17 @@ class Chain implements ChainReader {
     return this.funds;
   }
 
+  supplies = new Map<string, bigint>();
+  roleList: Roles[] = [];
+
+  async roles(contract: string): Promise<Roles[]> {
+    return this.roleList.filter((entry) => entry.owner === contract);
+  }
+
+  async claimSupply(token: string): Promise<bigint> {
+    return this.supplies.get(token) ?? 0n;
+  }
+
   setOrder(auctionId: number, order: OrderView): void {
     this.orders.set(`${auctionId}:${order.id}`, order);
   }
@@ -76,7 +89,17 @@ const landed: Outcome = { kind: "landed", hash: "h", ledger: 1 };
 const clock = () => 0;
 
 function auction(id: number, changes: Partial<AuctionView> = {}): AuctionView {
-  return { id, status: "Cleared", revealEnd: 1_000n, nextOrderId: 0, matched: 0n, ...changes };
+  return {
+    id,
+    status: "Cleared",
+    revealEnd: 1_000n,
+    nextOrderId: 0,
+    matched: 0n,
+    purchase: "CUSD",
+    collateral: "CCOL",
+    termDays: 7,
+    ...changes,
+  };
 }
 
 describe("Keeper", () => {
@@ -130,7 +153,7 @@ describe("Keeper", () => {
   it("stops asking to record once the rate feed says the auction is recorded", async () => {
     const chain = new Chain();
     chain.auctions = [auction(0, { matched: 5n })];
-    chain.allSeries.set(0, { id: 0, nextSaleId: 0, openSales: 0 });
+    chain.allSeries.set(0, { id: 0, claimToken: "CCLAIM", nextSaleId: 0, openSales: 0 });
     const contracts = new Contracts(() => ({ kind: "refused", reason: "AlreadyRecorded" }));
     const keeper = new Keeper(chain, contracts, limits, clock);
     await keeper.cycle();
@@ -141,7 +164,7 @@ describe("Keeper", () => {
   it("keeps asking to record after a refusal that can change", async () => {
     const chain = new Chain();
     chain.auctions = [auction(0, { matched: 5n })];
-    chain.allSeries.set(0, { id: 0, nextSaleId: 0, openSales: 0 });
+    chain.allSeries.set(0, { id: 0, claimToken: "CCLAIM", nextSaleId: 0, openSales: 0 });
     const contracts = new Contracts(() => ({ kind: "refused", reason: "Paused" }));
     const keeper = new Keeper(chain, contracts, limits, clock);
     await keeper.cycle();
@@ -181,7 +204,7 @@ describe("Keeper", () => {
     const chain = new Chain();
     chain.auctions = [auction(0, { matched: 5n, nextOrderId: 1 })];
     chain.setOrder(0, { id: 0, side: "Bid", status: "Settled", owner: "GBORROWER" });
-    chain.allSeries.set(0, { id: 0, nextSaleId: 0, openSales: 0 });
+    chain.allSeries.set(0, { id: 0, claimToken: "CCLAIM", nextSaleId: 0, openSales: 0 });
     chain.obligations.add("0:GBORROWER");
     let reason = "OracleFailed";
     const contracts = new Contracts((job) =>
@@ -204,7 +227,7 @@ describe("Keeper", () => {
     chain.auctions = [auction(0, { matched: 5n, nextOrderId: 2 })];
     chain.setOrder(0, { id: 0, side: "Bid", status: "Settled", owner: "GBORROWER" });
     chain.setOrder(0, { id: 1, side: "Bid", status: "Revealed", owner: "GBORROWER" });
-    chain.allSeries.set(0, { id: 0, nextSaleId: 0, openSales: 0 });
+    chain.allSeries.set(0, { id: 0, claimToken: "CCLAIM", nextSaleId: 0, openSales: 0 });
     const contracts = new Contracts((job) => {
       if (job.kind === "settle") {
         chain.setOrder(0, { id: 1, side: "Bid", status: "Settled", owner: "GBORROWER" });
@@ -222,7 +245,7 @@ describe("Keeper", () => {
   it("follows each open sale until it closes and warns when the operator runs low", async () => {
     const chain = new Chain();
     chain.auctions = [auction(0, { matched: 5n })];
-    chain.allSeries.set(0, { id: 0, nextSaleId: 1, openSales: 1 });
+    chain.allSeries.set(0, { id: 0, claimToken: "CCLAIM", nextSaleId: 1, openSales: 1 });
     chain.sales.set("0:0", { id: 0, needsRestart: true });
     chain.funds = 1n;
     const contracts = new Contracts((job) => {
@@ -237,9 +260,121 @@ describe("Keeper", () => {
     expect(report.problems).toEqual([`operator balance 1 stroops is below ${limits.minBalance}`]);
 
     chain.sales.delete("0:0");
-    chain.allSeries.set(0, { id: 0, nextSaleId: 1, openSales: 0 });
+    chain.allSeries.set(0, { id: 0, claimToken: "CCLAIM", nextSaleId: 1, openSales: 0 });
     chain.reads = [];
     expect((await keeper.cycle()).tracked).toBe(0);
     expect(chain.reads).toContain("sale:0:0");
+  });
+});
+
+class Landlord implements Rent {
+  readonly passes: Holdings[] = [];
+  report: RentReport = { extended: 0, paid: 0n, dailyCost: 0n, problems: [] };
+
+  async pass(holdings: Holdings): Promise<RentReport> {
+    this.passes.push(holdings);
+    return this.report;
+  }
+}
+
+const watched = {
+  auction: "CAUCTION",
+  locker: "CLOCKER",
+  rateFeed: "CFEED",
+  oracleGuard: "CGUARD",
+  timelock: "CTIMELOCK",
+};
+
+describe("Keeper rent", () => {
+  it("pays rent on the first cycle and then once every interval", async () => {
+    const chain = new Chain();
+    const landlord = new Landlord();
+    const keeper = new Keeper(chain, new Contracts(() => landed), limits, clock, {
+      rent: landlord,
+      everyLedgers: 720,
+      contracts: watched,
+    });
+    await keeper.cycle();
+    chain.ledger = { sequence: 100 + 719, closeTime: 9_000n };
+    await keeper.cycle();
+    expect(landlord.passes).toHaveLength(1);
+    chain.ledger = { sequence: 100 + 720, closeTime: 9_005n };
+    expect((await keeper.cycle()).rent).not.toBeNull();
+    expect(landlord.passes).toHaveLength(2);
+  });
+
+  it("keeps a finished series alive while claims are outstanding, with every token, term and role", async () => {
+    const chain = new Chain();
+    chain.auctions = [
+      auction(0, { matched: 5n, purchase: "CUSD", collateral: "CCOL", termDays: 7 }),
+      auction(1, { status: "Failed", purchase: "CUSD", collateral: "CGOLD", termDays: 28 }),
+    ];
+    chain.allSeries.set(0, { id: 0, claimToken: "CCLAIM", nextSaleId: 0, openSales: 0 });
+    chain.supplies.set("CCLAIM", 10n);
+    chain.roleList = [
+      { owner: "CAUCTION", role: "guardian", accounts: ["CGUARDIAN"] },
+      { owner: "CTIMELOCK", role: "proposer", accounts: ["CADMIN", "CBACKUP"] },
+    ];
+    const landlord = new Landlord();
+    const keeper = new Keeper(chain, new Contracts(() => landed), limits, clock, {
+      rent: landlord,
+      everyLedgers: 1,
+      contracts: watched,
+    });
+    expect((await keeper.cycle()).tracked).toBe(0);
+
+    const held = landlord.passes[0];
+    expect(held?.purchaseTokens).toEqual(["CUSD"]);
+    expect(held?.collateralTokens).toEqual(["CCOL", "CGOLD"]);
+    expect(held?.terms).toEqual([7, 28]);
+    expect(held?.auctions).toEqual([]);
+    expect(held?.series).toEqual([{ id: 0, claimToken: "CCLAIM" }]);
+    expect(held?.roles.map((entry) => `${entry.owner} ${entry.role}`)).toEqual([
+      "CAUCTION guardian",
+      "CTIMELOCK proposer",
+    ]);
+
+    chain.supplies.set("CCLAIM", 0n);
+    chain.ledger = { sequence: 101, closeTime: 5_005n };
+    await keeper.cycle();
+    expect(landlord.passes[1]?.series).toEqual([]);
+  });
+
+  it("lists the records of a live auction, its open sale and its recorded rate", async () => {
+    const chain = new Chain();
+    chain.auctions = [auction(0, { matched: 5n })];
+    chain.allSeries.set(0, { id: 0, claimToken: "CCLAIM", nextSaleId: 1, openSales: 1 });
+    chain.sales.set("0:0", { id: 0, needsRestart: false });
+    const landlord = new Landlord();
+    const keeper = new Keeper(
+      chain,
+      new Contracts((job) =>
+        job.kind === "writeOff" ? { kind: "refused", reason: "CollateralLeft" } : landed
+      ),
+      limits,
+      clock,
+      { rent: landlord, everyLedgers: 1, contracts: watched }
+    );
+    await keeper.cycle();
+    const held = landlord.passes[0];
+    expect(held?.auctions).toEqual([{ id: 0, cleared: true }]);
+    expect(held?.sales).toEqual([{ series: 0, sale: 0 }]);
+    expect(held?.recorded).toEqual([0]);
+  });
+
+  it("warns when the operator cannot pay 30 more days of rent, and passes on rent problems", async () => {
+    const chain = new Chain();
+    chain.funds = 2_000_000_000n;
+    const landlord = new Landlord();
+    landlord.report = { extended: 3, paid: 5n, dailyCost: 70_000_000n, problems: ["too dear"] };
+    const keeper = new Keeper(chain, new Contracts(() => landed), limits, clock, {
+      rent: landlord,
+      everyLedgers: 1,
+      contracts: watched,
+    });
+    expect((await keeper.cycle()).problems).toEqual([
+      "too dear",
+      "operator balance 2000000000 stroops covers fewer than 30 days of rent (2100000000)",
+    ]);
   });
 });
