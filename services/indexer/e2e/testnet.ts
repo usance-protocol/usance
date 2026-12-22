@@ -1,5 +1,5 @@
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import { existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -48,7 +48,7 @@ const ROLES = [
   "borrower1",
   "borrower2",
   "holder",
-  "starter",
+  "keeper",
   "buyer",
 ] as const;
 type Role = (typeof ROLES)[number];
@@ -72,6 +72,7 @@ interface State {
   creation?: { from: number; executed: string[] };
   orders: Record<string, Order>;
   sale?: number;
+  keeperPid?: number;
   steps: Record<string, string>;
 }
 
@@ -92,6 +93,10 @@ const LOCKER = contractOf("LOCKER");
 const RATE_FEED = contractOf("RATE_FEED");
 const ORACLE_GUARD = contractOf("ORACLE_GUARD");
 const TIMELOCK = contractOf("TIMELOCK");
+
+const KEEPER_DIR = join(import.meta.dirname, "../../keeper");
+const KEEPER_LOG = join(KEYS, "e2e", "keeper.log");
+const KEEPER_SECRET = join(KEYS, "e2e", "keeper.secret");
 
 const log = (message: string) =>
   console.log(`[${new Date().toISOString().slice(11, 19)}] ${message}`);
@@ -182,6 +187,24 @@ async function classic(signer: Keypair, operations: xdr.Operation[]): Promise<st
   return sent.hash;
 }
 
+async function held(account: string): Promise<{ USDC: bigint; CETES: bigint }> {
+  const response = await fetch(`${HORIZON}/accounts/${account}`);
+  if (!response.ok) throw new Error(`Horizon refused ${account}: ${response.status}`);
+  const body: unknown = await response.json();
+  const balances: unknown =
+    typeof body === "object" && body !== null ? Reflect.get(body, "balances") : [];
+  const whole = { USDC: 0n, CETES: 0n };
+  if (!Array.isArray(balances)) return whole;
+  for (const line of balances) {
+    const code: unknown = Reflect.get(line, "asset_code");
+    const amount: unknown = Reflect.get(line, "balance");
+    if ((code === "USDC" || code === "CETES") && typeof amount === "string") {
+      whole[code] = BigInt(amount.split(".")[0] ?? "0");
+    }
+  }
+  return whole;
+}
+
 async function guardPrice(state: State): Promise<bigint> {
   const guard = new oracleGuard.Client(options(state, "buyer", ORACLE_GUARD));
   const tx = await guard.price({
@@ -225,17 +248,20 @@ async function fund(state: State) {
   for (const role of ROLES) {
     const signer = keypair(state, role);
     if (state.steps[`fund ${role}`] !== undefined) continue;
-    const usdc = {
+    const usdcWanted = {
       lender1: 5n,
       lender2: 5n,
       lender3: 3n,
       borrower1: 3n,
       borrower2: 1n,
       holder: 0n,
-      starter: 0n,
+      keeper: 0n,
       buyer: 5n,
     }[role];
-    const cetes = { borrower1: 40n, borrower2: 32n }[role as "borrower1"] ?? 0n;
+    const cetesWanted = { borrower1: 40n, borrower2: 32n }[role as "borrower1"] ?? 0n;
+    const have = await held(signer.publicKey());
+    const usdc = usdcWanted > have.USDC ? usdcWanted - have.USDC : 0n;
+    const cetes = cetesWanted > have.CETES ? cetesWanted - have.CETES : 0n;
     const operations = [
       Operation.changeTrust({ asset: USDC }),
       Operation.changeTrust({ asset: CETES }),
@@ -303,64 +329,166 @@ function auctionArgs(commitStart: number, minFunding: bigint): string[] {
   return [JSON.stringify(terms), JSON.stringify(window)];
 }
 
+function timelocked(script: string, args: string[]): string[] {
+  const output = execFileSync(join("scripts/testnet", script), args, {
+    cwd: join(import.meta.dirname, "../../.."),
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  return output
+    .trim()
+    .split("\n")
+    .flatMap((line) => {
+      const [kind, hash] = line.split(" ");
+      return kind === "executed" && hash !== undefined ? [hash] : [];
+    });
+}
+
+async function waitFor(what: string, deadline: number, done: () => Promise<boolean>) {
+  log(`waiting for ${what}`);
+  while (!(await done())) {
+    if ((await now()) > deadline) {
+      throw new Error(`gave up waiting for ${what}`);
+    }
+    await sleep(15_000);
+  }
+}
+
 async function createAuctions(state: State) {
   if (state.auctions !== undefined) return;
   if (state.creation === undefined) {
-    const commitStart = (await now()) + 20 * MINUTE;
+    const commitStart = (await now()) + 40 * MINUTE;
     state.creation = { from: (await server.getLatestLedger()).sequence, executed: [] };
     save(state);
-    const output = execFileSync(
-      "scripts/testnet/create-auction.sh",
-      [
-        ...auctionArgs(commitStart, UNIT),
-        ...auctionArgs(commitStart, UNIT),
-        ...auctionArgs(commitStart, 100n * UNIT),
-      ],
-      {
-        cwd: join(import.meta.dirname, "../../.."),
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "inherit"],
-      }
+    const [terms, window] = auctionArgs(commitStart, UNIT);
+    if (terms === undefined || window === undefined) throw new Error("no auction arguments");
+    const schedule = JSON.stringify({
+      purchase_token: USDC.contractId(PASSPHRASE),
+      collateral_token: CETES.contractId(PASSPHRASE),
+      term_days: 1,
+      first: JSON.parse(window),
+      every: 2 * MINUTE,
+      open_ahead: 2 * MINUTE,
+      slots: 2,
+    });
+    state.creation.executed.push(...timelocked("add-calendar.sh", [terms, schedule]));
+    save(state);
+    state.creation.executed.push(
+      ...timelocked("create-auction.sh", auctionArgs(commitStart, 100n * UNIT))
     );
-    for (const line of output.trim().split("\n")) {
-      const [kind, hash] = line.split(" ");
-      if (kind === "executed" && hash !== undefined) state.creation.executed.push(hash);
-    }
     save(state);
   }
   const { from, executed } = state.creation;
-  if (executed.length !== 3) {
-    throw new Error(
-      "the timelock script did not report three executions; check the log before rerunning"
-    );
+  const [marketTx, scheduleTx, createTx] = executed;
+  if (marketTx === undefined || scheduleTx === undefined || createTx === undefined) {
+    throw new Error("the timelock scripts did not report three executions; check the log");
   }
   const decode = decoder({ passphrase: PASSPHRASE, rpcUrl: RPC_URL });
   const latest = (await server.getLatestLedger()).sequence;
   const events = await new RpcSource(RPC_URL).events(from, latest + 1, [AUCTION]);
-  const created = executed.map((hash) => {
-    const event = events.find((candidate) => candidate.txHash === hash);
-    const decoded = event && decode("auction", event);
-    if (decoded?.source !== "auction" || decoded.event.name !== "AuctionCreated") {
-      throw new Error(`no AuctionCreated event in transaction ${hash}`);
+  const emitted = (hash: string, name: string) => {
+    for (const event of events.filter((candidate) => candidate.txHash === hash)) {
+      const decoded = decode("auction", event);
+      if (decoded?.source === "auction" && decoded.event.name === name) return decoded.event;
     }
-    return decoded.event.data;
-  });
-  const [a, b, c] = created;
-  if (a === undefined || b === undefined || c === undefined)
-    throw new Error("expected three auctions");
-  const commitStart = Number(a.config.commit_start);
-  state.auctions = { A: a.auction_id, B: b.auction_id, C: c.auction_id };
-  state.schedule = {
-    commitStart,
-    commitEnd: Number(a.config.commit_end),
-    revealEnd: Number(a.config.reveal_end),
-    windowEnd:
-      Number(a.config.reveal_end) +
-      a.config.term_days * 86_400 +
-      Number(a.config.repurchase_window),
+    throw new Error(`no ${name} event in transaction ${hash}`);
   };
+  const added = emitted(scheduleTx, "ScheduleAdded");
+  const created = emitted(createTx, "AuctionCreated");
+  if (added.name !== "ScheduleAdded" || created.name !== "AuctionCreated") {
+    throw new Error("unexpected events");
+  }
+  const scheduleId = added.data.schedule_id;
+  const reader = new auction.Client({
+    contractId: AUCTION,
+    networkPassphrase: PASSPHRASE,
+    rpcUrl: RPC_URL,
+  });
+  const opened = async (slot: number) =>
+    (await reader.opened({ schedule_id: scheduleId, slot })).result ?? null;
+  const lastSlotStart = Number(added.data.schedule.first.commit_start) + 2 * MINUTE;
+  await waitFor("the keeper to open both calendar slots", lastSlotStart, async () => {
+    return (await opened(0)) !== null && (await opened(1)) !== null;
+  });
+  const a = await opened(0);
+  const b = await opened(1);
+  if (a === null || b === null) throw new Error("the calendar slots are not open");
+  const bConfig = ok((await reader.auction({ auction_id: b })).result).config;
+  state.auctions = { A: a, B: b, C: created.data.auction_id };
+  state.schedule = {
+    commitStart: Number(bConfig.commit_start),
+    commitEnd: Number(bConfig.commit_end),
+    revealEnd: Number(bConfig.reveal_end),
+    windowEnd:
+      Number(bConfig.reveal_end) + bConfig.term_days * 86_400 + Number(bConfig.repurchase_window),
+  };
+  state.steps["set market"] = marketTx;
+  state.steps["add calendar"] = scheduleTx;
+  state.steps["create auction C"] = createTx;
+  recordKeeper(state);
   save(state);
-  log(`auctions A ${a.auction_id}, B ${b.auction_id}, C ${c.auction_id}`);
+  log(
+    `the keeper opened A ${a} and B ${b} from calendar ${scheduleId}; C is ${created.data.auction_id}`
+  );
+}
+
+function keeperSent(): Map<string, string> {
+  const sent = new Map<string, string>();
+  if (!existsSync(KEEPER_LOG)) return sent;
+  for (const line of readFileSync(KEEPER_LOG, "utf8").split("\n")) {
+    if (!line.startsWith("{")) continue;
+    const entry: unknown = JSON.parse(line);
+    if (typeof entry !== "object" || entry === null) continue;
+    const msg: unknown = Reflect.get(entry, "msg");
+    const job: unknown = Reflect.get(entry, "job");
+    const hash: unknown = Reflect.get(entry, "hash");
+    if (msg === "sent" && typeof job === "string" && typeof hash === "string") sent.set(job, hash);
+  }
+  return sent;
+}
+
+function recordKeeper(state: State) {
+  for (const [job, hash] of keeperSent()) state.steps[`keeper ${job}`] = hash;
+  save(state);
+}
+
+function alive(pid: number | undefined): boolean {
+  if (pid === undefined) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error instanceof Error && Reflect.get(error, "code") === "EPERM";
+  }
+}
+
+function startKeeper(state: State) {
+  if (alive(state.keeperPid)) return;
+  writeFileSync(KEEPER_SECRET, `${state.secrets.keeper}\n`, { mode: 0o600 });
+  const out = openSync(KEEPER_LOG, "a");
+  const child = spawn("node", ["dist/main.js"], {
+    cwd: KEEPER_DIR,
+    detached: true,
+    stdio: ["ignore", out, out],
+    env: {
+      ...process.env,
+      USANCE_NETWORK_PASSPHRASE: PASSPHRASE,
+      USANCE_RPC_URL: RPC_URL,
+      USANCE_AUCTION: AUCTION,
+      USANCE_LOCKER: LOCKER,
+      USANCE_RATE_FEED: RATE_FEED,
+      USANCE_ORACLE_GUARD: ORACLE_GUARD,
+      USANCE_TIMELOCK: TIMELOCK,
+      USANCE_KEEPER_SECRET_FILE: KEEPER_SECRET,
+      USANCE_KEEPER_RENT_CEILING: "10000000",
+      USANCE_KEEPER_FEE_CEILING: "4200000000",
+    },
+  });
+  child.unref();
+  if (child.pid === undefined) throw new Error("the keeper did not start");
+  state.keeperPid = child.pid;
+  save(state);
+  log(`keeper started as process ${child.pid}, logging to ${KEEPER_LOG}`);
 }
 
 function plan(state: State) {
@@ -483,35 +611,49 @@ async function revealAll(state: State) {
   }
 }
 
-async function clearAndSettle(state: State) {
-  const anyone = as(state, "starter");
-  for (const name of ["A", "B", "C"] as const) {
-    await step(state, `clear ${name}`, () =>
-      anyone.auction.clear({ auction_id: auctionId(state, name) })
-    );
-  }
-  await step(state, "record A", () =>
-    anyone.rateFeed.record({ auction_id: auctionId(state, "A") })
-  );
-  await step(state, "record B", () =>
-    anyone.rateFeed.record({ auction_id: auctionId(state, "B") })
-  );
-  for (const name of ["lent", "dear", "borrowed", "riskLent", "risky"]) {
+async function keeperSettles(state: State) {
+  const reader = as(state, "holder");
+  const status = async (name: "A" | "B" | "C") =>
+    ok((await reader.auction.auction({ auction_id: auctionId(state, name) })).result).status.tag;
+  const orderStatus = async (name: string) => {
     const order = state.orders[name];
-    if (order === undefined) continue;
-    await step(state, `settle ${name}`, () =>
-      anyone.auction.settle({
+    if (order === undefined) throw new Error(`no order ${name}`);
+    const read = (
+      await reader.auction.order({
         auction_id: auctionId(state, order.auction),
         order_id: orderId(state, name),
       })
-    );
-  }
-  await step(state, "refund silent", () =>
-    anyone.auction.refund({ auction_id: auctionId(state, "A"), order_id: orderId(state, "silent") })
+    ).result;
+    return read.isOk() ? read.unwrap().status.tag : "missing";
+  };
+  const expected: Record<string, string> = {
+    lent: "Settled",
+    dear: "Settled",
+    borrowed: "Settled",
+    riskLent: "Settled",
+    risky: "Settled",
+    silent: "Refunded",
+    lonely: "Refunded",
+  };
+  const schedule = state.schedule;
+  if (schedule === undefined) throw new Error("no schedule");
+  await waitFor(
+    "the keeper to clear, record, settle and refund",
+    schedule.revealEnd + 30 * MINUTE,
+    async () => {
+      if ((await status("A")) !== "Cleared" || (await status("B")) !== "Cleared") return false;
+      if ((await status("C")) !== "Failed") return false;
+      for (const [name, want] of Object.entries(expected)) {
+        if ((await orderStatus(name)) !== want) return false;
+      }
+      const sent = keeperSent();
+      return (
+        sent.has(`record:${auctionId(state, "A")}`) && sent.has(`record:${auctionId(state, "B")}`)
+      );
+    }
   );
-  await step(state, "refund lonely", () =>
-    anyone.auction.refund({ auction_id: auctionId(state, "C"), order_id: orderId(state, "lonely") })
-  );
+  recordKeeper(state);
+  log("the keeper cleared A, B and C, recorded A and B, settled five orders and refunded two");
 }
 
 async function duringTheLoan(state: State) {
@@ -549,18 +691,21 @@ async function duringTheLoan(state: State) {
 
 async function afterTheWindow(state: State) {
   const b = auctionId(state, "B");
-  const starter = as(state, "starter");
   if (state.sale === undefined) {
-    const tx = await starter.locker.start_liquidation({
-      series_id: b,
-      borrower: keypair(state, "borrower2").publicKey(),
-      starter: keypair(state, "starter").publicKey(),
-    });
-    state.sale = ok(tx.result);
-    const sent = await tx.signAndSend();
-    state.steps["start liquidation"] = sent.sendTransactionResponse?.hash ?? "unknown";
-    save(state);
-    log(`start liquidation ${state.sale}: ${state.steps["start liquidation"]}`);
+    const schedule = state.schedule;
+    if (schedule === undefined) throw new Error("no schedule");
+    const series = async () =>
+      ok((await as(state, "holder").locker.series({ series_id: b })).result);
+    await waitFor(
+      "the keeper to start the liquidation",
+      schedule.windowEnd + 20 * MINUTE,
+      async () => {
+        return (await series()).next_sale_id > 0;
+      }
+    );
+    state.sale = (await series()).next_sale_id - 1;
+    recordKeeper(state);
+    log(`the keeper started sale ${state.sale}`);
   }
   const sale = state.sale;
   await step(state, "take", () =>
@@ -631,7 +776,7 @@ async function index(state: State) {
 
 async function verify(state: State) {
   const archive = await PostgresArchive.connect(DATABASE);
-  const chain = as(state, "starter");
+  const chain = as(state, "keeper");
   const problems: string[] = [];
   const same = (what: string, stored: unknown, onChain: unknown) => {
     const text = (value: unknown) =>
@@ -769,6 +914,7 @@ async function main() {
   if ((after > before ? after - before : before - after) * 100n > before * 2n) {
     throw new Error("buying collateral moved the oracle price by more than 2%; stopping");
   }
+  startKeeper(state);
   await createAuctions(state);
   plan(state);
   const schedule = state.schedule;
@@ -780,13 +926,15 @@ async function main() {
   await revealAll(state);
   await index(state);
   await until(schedule.revealEnd, "clearing");
-  await clearAndSettle(state);
+  await keeperSettles(state);
   await duringTheLoan(state);
   await index(state);
   await until(schedule.windowEnd, "the end of the repurchase window");
   await afterTheWindow(state);
   await index(state);
+  recordKeeper(state);
   await verify(state);
+  if (alive(state.keeperPid) && state.keeperPid !== undefined) process.kill(state.keeperPid);
   log(`every step and its transaction: ${STATE}`);
 }
 

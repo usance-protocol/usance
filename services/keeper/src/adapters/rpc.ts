@@ -293,6 +293,19 @@ function resultName(result: xdr.TransactionResult | undefined): string {
   return `txFailed ${codes.join(",")}`;
 }
 
+const FEE_OVERFLOW = /exceeds the maximum uint32 value \(\d+\)\. Got (\d+)/;
+
+export function feeOverflow(error: unknown): Outcome | null {
+  const got = error instanceof Error ? FEE_OVERFLOW.exec(error.message)?.[1] : undefined;
+  if (got === undefined) {
+    return null;
+  }
+  return {
+    kind: "refused",
+    reason: `the fee is more than one transaction can carry (${got} stroops)`,
+  };
+}
+
 export class RpcSubmitter implements Submitter {
   readonly #connection: Connection;
   readonly #server: rpc.Server;
@@ -322,13 +335,19 @@ export class RpcSubmitter implements Submitter {
 
   async attempt(job: Job): Promise<Outcome> {
     const fee = await this.#inclusionFee(isUrgent(job));
-    let call = await this.#call(job, { fee: String(fee), timeoutInSeconds: TIMEOUT_SECONDS });
+    let call = await this.#simulated(job, fee);
+    if ("kind" in call) {
+      return call;
+    }
     if (call.simulation !== undefined && rpc.Api.isSimulationRestore(call.simulation)) {
       const restored = await this.#restore(call.simulation.restorePreamble, fee);
       if (restored.kind !== "landed") {
         return restored;
       }
-      call = await this.#call(job, { fee: String(fee), timeoutInSeconds: TIMEOUT_SECONDS });
+      call = await this.#simulated(job, fee);
+      if ("kind" in call) {
+        return call;
+      }
     }
     const reason = refusal(call, TABLES[job.kind]);
     if (reason !== null) {
@@ -347,6 +366,21 @@ export class RpcSubmitter implements Submitter {
       return { kind: "refused", reason: `fee ${total} is above the ceiling ${this.#fees.ceiling}` };
     }
     return deliver(this.#network, signed);
+  }
+
+  async #simulated(
+    job: Job,
+    fee: number
+  ): Promise<AssembledTransaction<Answer<unknown>> | Outcome> {
+    try {
+      return await this.#call(job, { fee: String(fee), timeoutInSeconds: TIMEOUT_SECONDS });
+    } catch (error) {
+      const refused = feeOverflow(error);
+      if (refused === null) {
+        throw error;
+      }
+      return refused;
+    }
   }
 
   async #inclusionFee(urgent: boolean): Promise<number> {

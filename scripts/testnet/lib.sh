@@ -30,7 +30,10 @@ send() {
   local tx hash
   tx=$(stellar tx sign "${NET[@]}" --sign-with-key "$PAYER" <<<"$1")
   hash=$(stellar tx hash "${NET[@]}" <<<"$tx")
-  stellar tx send "${NET[@]}" <<<"$tx" >/dev/null
+  if ! stellar tx send "${NET[@]}" <<<"$tx" >/dev/null; then
+    log "transaction $hash was not accepted"
+    return 1
+  fi
   echo "$hash"
 }
 

@@ -414,13 +414,18 @@ describe("Keeper calendars", () => {
     chain.ledger = { sequence: 300, closeTime: 5_900n };
     answer = { kind: "refused", reason: "OracleFailed" };
     expect((await keeper.cycle()).problems).toEqual([
-      "calendar 0: the guard refused a price for its next auction (OracleFailed)",
+      "calendar 0: its next auction was refused (OracleFailed)",
+    ]);
+    answer = { kind: "refused", reason: "HostError: Error(Budget, ExceededLimit)" };
+    expect((await keeper.cycle()).problems).toEqual([
+      "calendar 0: its next auction was refused (HostError: Error(Budget, ExceededLimit))",
     ]);
     answer = { kind: "refused", reason: "SlotOpened" };
     expect((await keeper.cycle()).problems).toEqual([]);
     await keeper.cycle();
     expect(contracts.tried).toEqual([
       "openScheduled:0:0",
+      "openScheduled:0:1",
       "openScheduled:0:1",
       "openScheduled:0:1",
     ]);

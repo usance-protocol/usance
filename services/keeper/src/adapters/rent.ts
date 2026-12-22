@@ -26,6 +26,14 @@ const CODE_KEYS_PER_READ = 4;
 const KEYS_PER_EXTENSION = 100;
 const TIMEOUT_SECONDS = 30;
 
+export type RentServer = Pick<
+  rpc.Server,
+  "getLedgerEntries" | "getLatestLedger" | "getAccount" | "simulateTransaction"
+>;
+
+const INCLUSION_FEE = 100;
+export const MAX_TRANSACTION_FEE = 4_294_967_295;
+
 interface Live {
   key: xdr.LedgerKey;
   liveFor: number;
@@ -33,17 +41,26 @@ interface Live {
 
 export class RpcRent implements Rent {
   readonly #connection: Connection;
-  readonly #server: rpc.Server;
+  readonly #server: RentServer;
   readonly #network: Network;
   readonly #keypair: Keypair;
   readonly #ceiling: number;
   readonly #dailyRates = new Map<string, bigint>();
 
-  constructor(connection: Connection, keypair: Keypair, network: Network, ceiling: number) {
+  constructor(
+    connection: Connection,
+    server: RentServer,
+    keypair: Keypair,
+    network: Network,
+    ceiling: number
+  ) {
+    if (ceiling > MAX_TRANSACTION_FEE) {
+      throw new Error(
+        `a rent ceiling above ${MAX_TRANSACTION_FEE} stroops cannot fit a transaction`
+      );
+    }
     this.#connection = connection;
-    this.#server = new rpc.Server(connection.rpcUrl, {
-      allowHttp: new URL(connection.rpcUrl).protocol === "http:",
-    });
+    this.#server = server;
     this.#network = network;
     this.#keypair = keypair;
     this.#ceiling = ceiling;
@@ -97,9 +114,10 @@ export class RpcRent implements Rent {
     const shortest = Math.min(...group.map((entry) => entry.liveFor));
     let target = EXTEND_TO_LEDGERS;
     for (let tries = 0; tries < 4; tries += 1) {
-      const prepared = await this.#prepare(group, target);
-      const fee = BigInt(prepared.fee);
+      const quote = await this.#quote(group, target);
+      const fee = quote.fee;
       if (fee <= BigInt(this.#ceiling)) {
+        const prepared = quote.build();
         prepared.sign(this.#keypair);
         const outcome = await deliver(this.#network, prepared);
         if (outcome.kind !== "landed") {
@@ -127,17 +145,24 @@ export class RpcRent implements Rent {
     return "done";
   }
 
-  async #prepare(group: Live[], extendTo: number) {
+  async #quote(group: Live[], extendTo: number) {
     const account = await this.#server.getAccount(this.#keypair.publicKey());
     const transaction = new TransactionBuilder(account, {
-      fee: "100",
+      fee: String(INCLUSION_FEE),
       networkPassphrase: this.#connection.passphrase,
     })
       .setSorobanData(new SorobanDataBuilder().setReadOnly(group.map((entry) => entry.key)).build())
       .addOperation(Operation.extendFootprintTtl({ extendTo }))
       .setTimeout(TIMEOUT_SECONDS)
       .build();
-    return this.#server.prepareTransaction(transaction);
+    const simulation = await this.#server.simulateTransaction(transaction);
+    if (!rpc.Api.isSimulationSuccess(simulation)) {
+      throw new Error(`a rent extension did not simulate: ${JSON.stringify(simulation)}`);
+    }
+    return {
+      fee: BigInt(INCLUSION_FEE) + BigInt(simulation.minResourceFee),
+      build: () => rpc.assembleTransaction(transaction, simulation).build(),
+    };
   }
 
   async #read(keys: xdr.LedgerKey[], perRead: number): Promise<rpc.Api.LedgerEntryResult[]> {

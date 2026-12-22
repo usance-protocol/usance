@@ -454,8 +454,8 @@ async function main(): Promise<void> {
     "no auction was opened without a price"
   );
   check(
-    problems.some((problem) =>
-      problem.startsWith(`calendar ${scheduleId}: the guard refused a price`)
+    problems.some(
+      (problem) => problem === `calendar ${scheduleId}: its next auction was refused (OracleFailed)`
     ),
     "health reported the refused price"
   );
@@ -497,7 +497,7 @@ async function main(): Promise<void> {
 
   const seen: Holdings[] = [];
   let livesBeforeRent = new Map<string, number>();
-  const paying = new RpcRent(connection, keeperA, network, 2_000_000_000);
+  const paying = new RpcRent(connection, server, keeperA, network, 2_000_000_000);
   const watching: Rent = {
     async pass(holdings: Holdings): Promise<RentReport> {
       seen.push(holdings);

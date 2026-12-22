@@ -20,7 +20,12 @@ const schema = z.object({
   USANCE_KEEPER_CYCLE_MS: z.coerce.number().int().min(5_000).default(30_000),
   USANCE_KEEPER_MAX_DUE_LEDGERS: z.coerce.number().int().positive().default(12),
   USANCE_KEEPER_RENT_EVERY_LEDGERS: z.coerce.number().int().positive().default(720),
-  USANCE_KEEPER_RENT_CEILING: z.coerce.number().int().positive().default(1_000_000_000),
+  USANCE_KEEPER_RENT_CEILING: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(4_294_967_295)
+    .default(1_000_000_000),
   USANCE_POLL_MS: z.coerce.number().int().min(500).default(5_000),
   USANCE_HEALTH_PORT: z.coerce.number().int().min(1).max(65_535).default(8_082),
 });
