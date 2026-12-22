@@ -6,8 +6,9 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.e2e.json",
+    "test": "vitest run",
+    "e2e:local": "node e2e/local.ts"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "17.5.0",
