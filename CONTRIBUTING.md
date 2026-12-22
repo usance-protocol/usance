@@ -45,6 +45,11 @@ The indexer and its tests need PostgreSQL 18. On macOS: `brew install postgresql
 - `pnpm --filter @usance/indexer run rebuild` empties the tables and folds them again from the stored events.
 - `pnpm --filter @usance/indexer run e2e:testnet` runs a whole market on the Testnet deployment: new accounts, auctions created through the timelock, commits, reveals, clearing, settlement, a repayment, a liquidation and redemptions, with the indexer following. It takes a little over a day (the shortest loan is one day), saves its progress in `~/.config/usance/testnet/e2e/state.json` and resumes where it stopped. It signs admin actions with the Testnet keys `scripts/testnet/deploy.sh` created.
 
+## Keeper
+
+- Run it: `pnpm --filter @usance/keeper run build`, then `pnpm --filter @usance/keeper start` with the variables in `services/keeper/src/config.ts`. `USANCE_KEEPER_SECRET_FILE` names a file holding the operator's secret key; the keeper refuses a file that group or others can read, and a key that is the admin of, or holds any role in, a Usance contract. `GET /health` answers 503 with the reasons when a job stays due, the guard refuses a price, the operator runs low, or a cycle fails.
+- `pnpm --filter @usance/keeper run e2e:local` runs two keepers with separate accounts against a local Stellar network and fails unless every call lands exactly once. It needs the network running (`./scripts/local-network.sh up`, then `down`) and the contracts built (`pnpm build`). The full preflight does all of this and needs Docker.
+
 ## Commit messages
 
 [Conventional Commits](https://www.conventionalcommits.org/), checked by the `commit-msg` hook.

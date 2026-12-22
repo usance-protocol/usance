@@ -1,8 +1,8 @@
 # ADR: Keeper
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-22
-- Decided by: (filled in by the maintainer)
+- Decided by: Signor1, 22 Dec 2026
 
 ## In plain words
 
@@ -49,6 +49,17 @@ Option 1.
 8. **Rent.** The storage-lifetime job: the keeper derives the ledger keys of every instance, code entry and live shared record, reads their TTL with `getLedgerEntries`, and extends whatever has under 60 days to 120 days with `ExtendFootprintTTL`, in groups within the network limits. It warns when the account cannot cover 30 more days.
 9. **Health** on `GET /health`: 503 when an auction has been clearable, a liquidation startable, or a sale restartable for more than a configured number of ledgers; when the guard refuses a price for a collateral in use; when the operator balance is below its threshold; or when the RPC is unhealthy. The body names each problem.
 10. **Layout** as `docs/architecture.md`: `services/keeper/src/` with `domain/` (planning, pure), `ports/` (chain reader, submitter, clock), `adapters/` (Stellar RPC), `keeper.ts`, `main.ts`. Dependencies already in use: `@stellar/stellar-sdk` 17.5.0, `@usance/sdk`, `zod` 4.6.7, `pino` 10.4.0. No Postgres.
+
+## Built
+
+Step 1, the market jobs (22 Dec 2026):
+
+- `services/keeper`: planning in `domain/` (pure), the chain reader and submitter behind ports, the Stellar RPC adapters, the loop, `main.ts` with `GET /health`. No database.
+- Found in `@stellar/stellar-sdk` 17.5.0 (`contract/method_call.js`): a contract error comes back with the error's doc comment as its message, not its name, and our errors carry no doc comment, so every name read as empty. The keeper names an error from the code in the simulation (`Error(Contract, #N)`) and the contract's own table in `packages/sdk`.
+- Tests: the plan at the second each job falls due and the second before, and its order; the loop against an in-memory chain (stops reading final orders, keeps a borrower while another bid can open a loan, records once, the due and balance problems, the time budget); every send outcome, including a queued copy at its expiry; the secret file. Eleven faults planted in those paths each fail a test.
+- On a local network (`stellar/quickstart` pinned by digest, protocol 30), two keepers with separate accounts raced one failed auction and one cancelled by the guardian: the clear and all six refunds landed exactly once, each loser's copy failed on chain after both had simulated, every lender got every unit back, and the role check found the admin's roles and none for the keeper key. It runs in the full preflight and in CI (`keeper-network`).
+
+Still to come: the rent job with its key list checked against the Rust contracts, and the Testnet lifecycle with the keeper doing every permissionless step.
 
 ## Consequences
 

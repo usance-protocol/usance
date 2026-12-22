@@ -26,6 +26,8 @@ jobs:
     timeout-minutes: 5
     outputs:
       code: ${{ steps.plan.outputs.code }}
+      typescript: ${{ steps.plan.outputs.typescript }}
+      generated: ${{ steps.plan.outputs.generated }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -143,6 +145,32 @@ jobs:
         run: |
           read -ra crates <<<"$CRATES"
           cargo test "${crates[@]}"
+
+  keeper-network:
+    name: keeper on a local network
+    needs: changes
+    if: needs.changes.outputs.typescript == 'true' || needs.changes.outputs.generated == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start a local Stellar network
+        run: ./scripts/local-network.sh up
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: rustup show
+      - uses: stellar/stellar-cli@v30.0.1
+      - run: stellar contract build
+      - run: pnpm -r --if-present run build
+      - name: Two keepers race on one market
+        run: pnpm --filter @usance/keeper run e2e:local
+      - name: Network log
+        if: failure()
+        run: ./scripts/local-network.sh logs
 
   secrets:
     name: secrets
