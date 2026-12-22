@@ -22,6 +22,16 @@ import {
   type Contracts,
 } from "../dist/adapters/rpc.js";
 import { key } from "../dist/domain/plan.js";
+import {
+  EXTEND_TO_LEDGERS,
+  KEEP_ABOVE_LEDGERS,
+  instances,
+  sharedRecords,
+  type Holdings,
+} from "../dist/domain/rent.js";
+import { instanceKey, recordKey } from "../dist/adapters/keys.js";
+import { RpcRent } from "../dist/adapters/rent.js";
+import type { Rent, RentReport } from "../dist/ports/rent.js";
 import { Keeper, type Attempt } from "../dist/keeper.js";
 
 const RPC_URL = process.env.USANCE_LOCAL_RPC_URL ?? "http://localhost:8000/rpc";
@@ -422,6 +432,87 @@ async function main(): Promise<void> {
   }
   log(
     `passed: ${expected.length} calls landed once each across two keepers; ${attempts.length} attempts in all`
+  );
+
+  const orderKeys = sealed.map((order) =>
+    recordKey({
+      owner: contracts.auction,
+      parts: [{ symbol: "Order" }, { u32: order.auctionId }, { u32: order.orderId }],
+    })
+  );
+  const lives = async (keys: ReturnType<typeof recordKey>[]) => {
+    const latest = (await server.getLatestLedger()).sequence;
+    const found = (await server.getLedgerEntries(...keys)).entries;
+    return new Map(
+      found.map((entry) => [entry.key.toXDR("hex"), (entry.liveUntilLedgerSeq ?? 0) - latest])
+    );
+  };
+  const ordersBefore = await lives(orderKeys);
+
+  const seen: Holdings[] = [];
+  let livesBeforeRent = new Map<string, number>();
+  const paying = new RpcRent(connection, keeperA, network, 2_000_000_000);
+  const watching: Rent = {
+    async pass(holdings: Holdings): Promise<RentReport> {
+      seen.push(holdings);
+      livesBeforeRent = await lives([
+        ...instances(holdings).map(instanceKey),
+        ...sharedRecords(holdings).map(recordKey),
+      ]);
+      return paying.pass(holdings);
+    },
+  };
+  const landlord = new Keeper(
+    new RpcChainReader(connection, contracts, keeperA.publicKey()),
+    new RpcSubmitter(connection, contracts, keeperA, { floor: 100, ceiling: 100_000_000 }, network),
+    limits,
+    () => Date.now(),
+    { rent: watching, everyLedgers: 1, contracts }
+  );
+  const first = await landlord.cycle();
+  const firstRent = first.rent;
+  check(
+    firstRent !== null && firstRent.extended > 0,
+    `the first rent pass extended entries: ${JSON.stringify(firstRent, (_, v) => (typeof v === "bigint" ? v.toString() : v))}`
+  );
+  check(
+    firstRent !== null && firstRent.problems.length === 0,
+    `rent raised no problem: ${firstRent?.problems.join("; ")}`
+  );
+  const held = seen[0];
+  check(held !== undefined, "the keeper handed its holdings to the rent job");
+  if (held === undefined || firstRent === null) {
+    return;
+  }
+  const shared = [...instances(held).map(instanceKey), ...sharedRecords(held).map(recordKey)];
+  const after = await lives(shared);
+  check(after.size >= 9, `the shared records exist: ${after.size}`);
+  let lifted = 0;
+  for (const [keyHex, liveFor] of after) {
+    check(liveFor >= KEEP_ABOVE_LEDGERS, `entry ${keyHex.slice(0, 24)} lives ${liveFor} ledgers`);
+    if ((livesBeforeRent.get(keyHex) ?? 0) < KEEP_ABOVE_LEDGERS) {
+      check(
+        liveFor >= EXTEND_TO_LEDGERS - 100,
+        `due entry ${keyHex.slice(0, 24)} reached 120 days`
+      );
+      lifted += 1;
+    }
+  }
+  check(lifted > 0, "some shared records were below 60 days and were lifted");
+  const ordersAfter = await lives(orderKeys);
+  for (const [keyHex, liveFor] of ordersAfter) {
+    const earlier = ordersBefore.get(keyHex) ?? 0;
+    check(
+      liveFor <= earlier,
+      `a user's order was not extended by the keeper (${earlier} -> ${liveFor})`
+    );
+  }
+
+  await new Promise((resolve) => setTimeout(resolve, 2_000));
+  const second = await landlord.cycle();
+  check(second.rent !== null && second.rent.extended === 0, "a second rent pass extends nothing");
+  log(
+    `rent: ${firstRent.extended} entries extended to 120 days (${lifted} of ${after.size} shared records were below 60 days, plus their code) for ${firstRent.paid} stroops; users' orders untouched; a second pass extended nothing`
   );
 }
 
