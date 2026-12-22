@@ -6,10 +6,12 @@ import type { ChainEvent } from "../../domain/events.js";
 import type {
   AuctionRow,
   AuctionStatus,
+  CalendarRow,
   ClaimBalanceRow,
   ClaimTokenRow,
   HeldRow,
   Market,
+  MarketTermsRow,
   ObligationRow,
   ObligationStatus,
   OrderRow,
@@ -19,10 +21,11 @@ import type {
   SaleRow,
   SeriesRow,
   Side,
+  SlotRow,
 } from "../../domain/rows.js";
 import type { Archive, ArchivedEvent, Deployment, Folder, Window } from "../../ports/archive.js";
 import type { Projection } from "../../ports/projection.js";
-import { auctionConfig, seriesParams, toJson } from "./codecs.js";
+import { auctionConfig, schedule, seriesParams, terms, toJson } from "./codecs.js";
 import { migrations } from "./migrations.js";
 import { PROJECTION_TABLES, type Database } from "./schema.js";
 
@@ -352,6 +355,99 @@ class PostgresProjection implements Projection {
         matched: text(row.matched),
         reveal_end: text(row.revealEnd),
         ledger: text(row.ledger),
+      })
+      .execute();
+  }
+
+  async marketTerms(
+    purchase: string,
+    collateral: string,
+    termDays: number
+  ): Promise<MarketTermsRow | undefined> {
+    const row = await this.tx
+      .selectFrom("market_terms")
+      .selectAll()
+      .where("purchase", "=", purchase)
+      .where("collateral", "=", collateral)
+      .where("term_days", "=", text(termDays))
+      .executeTakeFirst();
+    return (
+      row && {
+        purchase: row.purchase,
+        collateral: row.collateral,
+        termDays: num(row.term_days),
+        terms: terms.parse(row.terms),
+        paused: row.paused,
+      }
+    );
+  }
+
+  async putMarketTerms(row: MarketTermsRow) {
+    const values = {
+      purchase: row.purchase,
+      collateral: row.collateral,
+      term_days: text(row.termDays),
+      terms: JSON.stringify(terms.encode(row.terms)),
+      paused: row.paused,
+    };
+    await this.tx
+      .insertInto("market_terms")
+      .values(values)
+      .onConflict((oc) => oc.columns(["purchase", "collateral", "term_days"]).doUpdateSet(values))
+      .execute();
+  }
+
+  async calendar(scheduleId: number): Promise<CalendarRow | undefined> {
+    const row = await this.tx
+      .selectFrom("calendars")
+      .selectAll()
+      .where("schedule_id", "=", text(scheduleId))
+      .executeTakeFirst();
+    return (
+      row && {
+        scheduleId: num(row.schedule_id),
+        schedule: schedule.parse(row.schedule),
+        ended: row.ended,
+      }
+    );
+  }
+
+  async putCalendar(row: CalendarRow) {
+    const values = {
+      schedule_id: text(row.scheduleId),
+      schedule: JSON.stringify(schedule.encode(row.schedule)),
+      ended: row.ended,
+    };
+    await this.tx
+      .insertInto("calendars")
+      .values(values)
+      .onConflict((oc) => oc.column("schedule_id").doUpdateSet(values))
+      .execute();
+  }
+
+  async slot(scheduleId: number, slot: number): Promise<SlotRow | undefined> {
+    const row = await this.tx
+      .selectFrom("calendar_slots")
+      .selectAll()
+      .where("schedule_id", "=", text(scheduleId))
+      .where("slot", "=", text(slot))
+      .executeTakeFirst();
+    return (
+      row && {
+        scheduleId: num(row.schedule_id),
+        slot: num(row.slot),
+        auctionId: num(row.auction_id),
+      }
+    );
+  }
+
+  async addSlot(row: SlotRow) {
+    await this.tx
+      .insertInto("calendar_slots")
+      .values({
+        schedule_id: text(row.scheduleId),
+        slot: text(row.slot),
+        auction_id: text(row.auctionId),
       })
       .execute();
   }

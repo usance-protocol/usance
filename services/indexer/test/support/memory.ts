@@ -1,5 +1,8 @@
 import type {
   AuctionRow,
+  CalendarRow,
+  MarketTermsRow,
+  SlotRow,
   ClaimBalanceRow,
   ClaimTokenRow,
   HeldRow,
@@ -24,6 +27,28 @@ export class MemoryProjection implements Projection {
   readonly reserves = new Map<string, ReserveRow>();
   readonly rates: RateRow[] = [];
   readonly claimTokens = new Map<string, ClaimTokenRow>();
+  readonly marketTermsRows = new Map<string, MarketTermsRow>();
+  readonly calendars = new Map<number, CalendarRow>();
+  readonly slots = new Map<string, SlotRow>();
+
+  async marketTerms(purchase: string, collateral: string, termDays: number) {
+    return this.marketTermsRows.get(`${purchase}/${collateral}/${termDays}`);
+  }
+  async putMarketTerms(row: MarketTermsRow) {
+    this.marketTermsRows.set(`${row.purchase}/${row.collateral}/${row.termDays}`, row);
+  }
+  async calendar(scheduleId: number) {
+    return this.calendars.get(scheduleId);
+  }
+  async putCalendar(row: CalendarRow) {
+    this.calendars.set(row.scheduleId, row);
+  }
+  async slot(scheduleId: number, slot: number) {
+    return this.slots.get(`${scheduleId}/${slot}`);
+  }
+  async addSlot(row: SlotRow) {
+    this.slots.set(`${row.scheduleId}/${row.slot}`, row);
+  }
 
   async auction(auctionId: number) {
     return this.auctions.get(auctionId);

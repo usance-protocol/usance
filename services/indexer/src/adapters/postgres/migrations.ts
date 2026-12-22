@@ -146,8 +146,35 @@ const initial: Migration = {
   },
 };
 
+const calendar: Migration = {
+  async up(db: Kysely<unknown>) {
+    await db.schema
+      .createTable("market_terms")
+      .addColumn("purchase", "text", (c) => c.notNull())
+      .addColumn("collateral", "text", (c) => c.notNull())
+      .addColumn("term_days", "bigint", (c) => c.notNull())
+      .addColumn("terms", "jsonb", (c) => c.notNull())
+      .addColumn("paused", "boolean", (c) => c.notNull())
+      .addPrimaryKeyConstraint("market_terms_pk", ["purchase", "collateral", "term_days"])
+      .execute();
+    await db.schema
+      .createTable("calendars")
+      .addColumn("schedule_id", "bigint", (c) => c.primaryKey())
+      .addColumn("schedule", "jsonb", (c) => c.notNull())
+      .addColumn("ended", "boolean", (c) => c.notNull())
+      .execute();
+    await db.schema
+      .createTable("calendar_slots")
+      .addColumn("schedule_id", "bigint", (c) => c.notNull())
+      .addColumn("slot", "bigint", (c) => c.notNull())
+      .addColumn("auction_id", "bigint", (c) => c.notNull().unique())
+      .addPrimaryKeyConstraint("calendar_slots_pk", ["schedule_id", "slot"])
+      .execute();
+  },
+};
+
 export const migrations: MigrationProvider = {
   async getMigrations() {
-    return { "2026-12-21-initial": initial };
+    return { "2026-12-21-initial": initial, "2026-12-22-calendar": calendar };
   },
 };

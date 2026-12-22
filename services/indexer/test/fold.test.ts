@@ -185,6 +185,35 @@ describe("folding the contracts' own lifecycle", async () => {
     );
   });
 
+  it("rebuilds every market, calendar and opened slot", () => {
+    for (const [key, hex] of entries("market")) {
+      const chain = returned<auction.Market>("auction", "market", hex);
+      const row = store.marketTermsRows.get(
+        `${chain.terms.purchase_token}/${chain.terms.collateral_token}/${chain.terms.term_days}`
+      );
+      expect(row?.terms).toEqual(chain.terms);
+      expect(row?.paused).toBe(chain.paused);
+      check(key);
+    }
+    for (const [key, hex] of entries("schedule")) {
+      const chain = returned<auction.Calendar>("auction", "schedule", hex);
+      const row = store.calendars.get(Number(key.split(".")[1]));
+      expect(row?.schedule).toEqual(chain.schedule);
+      expect(row?.ended).toBe(chain.ended);
+      check(key);
+    }
+    for (const [key, hex] of entries("opened")) {
+      const [, scheduleId, slot] = key.split(".");
+      const row = store.slots.get(`${scheduleId}/${slot}`);
+      if (hex === "missing") {
+        expect(row).toBeUndefined();
+      } else {
+        expect(row?.auctionId).toBe(returned<number>("auction", "opened", hex));
+      }
+      check(key);
+    }
+  });
+
   it("compared every value the contracts reported", () => {
     expect([...checked].sort()).toEqual(Object.keys(state).sort());
   });
