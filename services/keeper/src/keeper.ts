@@ -318,7 +318,7 @@ export class Keeper {
     if (settled) {
       calendar.nextSlot = Math.max(calendar.nextSlot, slot + 1);
       this.#calendarRefused.delete(scheduleId);
-    } else if (outcome.kind === "refused" && outcome.reason === "OracleFailed") {
+    } else if (outcome.kind === "refused" && outcome.reason !== "SlotNotDue") {
       this.#calendarRefused.set(scheduleId, outcome.reason);
     }
   }
@@ -339,9 +339,7 @@ export class Keeper {
       }
     }
     for (const [scheduleId, reason] of this.#calendarRefused) {
-      problems.push(
-        `calendar ${scheduleId}: the guard refused a price for its next auction (${reason})`
-      );
+      problems.push(`calendar ${scheduleId}: its next auction was refused (${reason})`);
     }
     for (const [seriesId, reason] of this.#priceRefused) {
       problems.push(`series ${seriesId}: the guard refused a price (${reason})`);

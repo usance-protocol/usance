@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
 
+import { rpc } from "@stellar/stellar-sdk";
 import { pino } from "pino";
 
 import { holdsNoRole, RpcChainReader, RpcNetwork, RpcSubmitter } from "./adapters/rpc.js";
@@ -31,7 +32,15 @@ const keeper = new Keeper(
   settings.limits,
   () => Date.now(),
   {
-    rent: new RpcRent(settings.connection, keypair, network, settings.rent.ceiling),
+    rent: new RpcRent(
+      settings.connection,
+      new rpc.Server(settings.connection.rpcUrl, {
+        allowHttp: new URL(settings.connection.rpcUrl).protocol === "http:",
+      }),
+      keypair,
+      network,
+      settings.rent.ceiling
+    ),
     everyLedgers: settings.rent.everyLedgers,
     contracts: settings.contracts,
   }
