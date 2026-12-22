@@ -1,0 +1,808 @@
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+
+import {
+  Asset,
+  BASE_FEE,
+  Keypair,
+  Operation,
+  TransactionBuilder,
+  contract,
+  rpc,
+  type xdr,
+} from "@stellar/stellar-sdk";
+import {
+  auction,
+  claimToken,
+  commitment,
+  locker,
+  newSalt,
+  oracleGuard,
+  rateFeed,
+} from "@usance/sdk";
+import pg from "pg";
+
+import { decoder } from "../dist/adapters/decode.js";
+import { PostgresArchive } from "../dist/adapters/postgres/store.js";
+import { RpcSource } from "../dist/adapters/rpc.js";
+import { Indexer } from "../dist/indexer.js";
+
+const PASSPHRASE = "Test SDF Network ; September 2015";
+const RPC_URL = "https://soroban-testnet.stellar.org";
+const HORIZON = "https://horizon-testnet.stellar.org";
+const KEYS = process.env.USANCE_KEYS ?? join(homedir(), ".config/usance/testnet");
+const STATE = join(KEYS, "e2e", "state.json");
+const DATABASE =
+  process.env.USANCE_E2E_DATABASE_URL ?? "postgres://localhost:5432/usance_testnet_e2e";
+const USDC = new Asset("USDC", "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5");
+const CETES = new Asset("CETES", "GC3CW7EDYRTWQ635VDIGY6S4ZUF5L6TQ7AA4MWS7LEQDBLUSZXV7UPS4");
+const UNIT = 10_000_000n;
+const MINUTE = 60;
+const ROLES = [
+  "lender1",
+  "lender2",
+  "lender3",
+  "borrower1",
+  "borrower2",
+  "holder",
+  "starter",
+  "buyer",
+] as const;
+type Role = (typeof ROLES)[number];
+
+interface Order {
+  auction: "A" | "B" | "C";
+  owner: Role;
+  side: "Offer" | "Bid";
+  amount: string;
+  collateral: string;
+  tick: number;
+  salt: string;
+  id?: number;
+}
+
+interface State {
+  secrets: Record<Role, string>;
+  startLedger: number;
+  schedule?: { commitStart: number; commitEnd: number; revealEnd: number; windowEnd: number };
+  auctions?: Record<"A" | "B" | "C", number>;
+  creation?: { from: number; executed: string[] };
+  orders: Record<string, Order>;
+  sale?: number;
+  steps: Record<string, string>;
+}
+
+const server = new rpc.Server(RPC_URL);
+const deployed = Object.fromEntries(
+  readFileSync(join(KEYS, "contracts.env"), "utf8")
+    .split("\n")
+    .filter((line) => line.includes("="))
+    .map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)])
+);
+function contractOf(name: string): string {
+  const id = deployed[name];
+  if (id === undefined) throw new Error(`${name} is missing from contracts.env`);
+  return id;
+}
+const AUCTION = contractOf("AUCTION");
+const LOCKER = contractOf("LOCKER");
+const RATE_FEED = contractOf("RATE_FEED");
+const ORACLE_GUARD = contractOf("ORACLE_GUARD");
+const TIMELOCK = contractOf("TIMELOCK");
+
+const log = (message: string) =>
+  console.log(`[${new Date().toISOString().slice(11, 19)}] ${message}`);
+
+function load(): State | undefined {
+  return existsSync(STATE) ? (JSON.parse(readFileSync(STATE, "utf8")) as State) : undefined;
+}
+
+function save(state: State) {
+  mkdirSync(join(KEYS, "e2e"), { recursive: true, mode: 0o700 });
+  writeFileSync(STATE, JSON.stringify(state, null, 2), { mode: 0o600 });
+}
+
+function keypair(state: State, role: Role): Keypair {
+  return Keypair.fromSecret(state.secrets[role]);
+}
+
+function options(state: State, role: Role, contractId: string) {
+  const signer = keypair(state, role);
+  return {
+    contractId,
+    networkPassphrase: PASSPHRASE,
+    rpcUrl: RPC_URL,
+    publicKey: signer.publicKey(),
+    ...contract.basicNodeSigner(signer, PASSPHRASE),
+  };
+}
+
+const as = (state: State, role: Role) => ({
+  auction: new auction.Client(options(state, role, AUCTION)),
+  locker: new locker.Client(options(state, role, LOCKER)),
+  rateFeed: new rateFeed.Client(options(state, role, RATE_FEED)),
+  claims: (token: string) => new claimToken.Client(options(state, role, token)),
+});
+
+async function step(
+  state: State,
+  name: string,
+  run: () => Promise<{ signAndSend(): Promise<{ sendTransactionResponse?: { hash: string } }> }>
+) {
+  if (state.steps[name] !== undefined) return;
+  const sent = await (await run()).signAndSend();
+  const hash = sent.sendTransactionResponse?.hash;
+  if (hash === undefined) throw new Error(`${name} was not sent`);
+  state.steps[name] = hash;
+  save(state);
+  log(`${name}: ${hash}`);
+}
+
+function ok<T>(result: { isOk(): boolean; unwrap(): T }): T {
+  if (!result.isOk()) throw new Error("the contract returned an error");
+  return result.unwrap();
+}
+
+async function now(): Promise<number> {
+  const latest = await server.getLatestLedger();
+  const ledger = await server.getLedgers({
+    startLedger: latest.sequence,
+    pagination: { limit: 1 },
+  });
+  const closed = ledger.ledgers[0]?.ledgerCloseTime;
+  if (closed === undefined) throw new Error("no ledger close time");
+  return Number(closed);
+}
+
+async function until(timestamp: number, what: string) {
+  for (;;) {
+    const current = await now();
+    if (current >= timestamp) return;
+    log(`waiting ${Math.ceil((timestamp - current) / 60)} min for ${what}`);
+    await sleep(Math.min(timestamp - current, 300) * 1000);
+  }
+}
+
+async function classic(signer: Keypair, operations: xdr.Operation[]): Promise<string> {
+  const account = await server.getAccount(signer.publicKey());
+  const builder = new TransactionBuilder(account, {
+    fee: (BigInt(BASE_FEE) * 10n).toString(),
+    networkPassphrase: PASSPHRASE,
+  });
+  for (const operation of operations) builder.addOperation(operation);
+  const tx = builder.setTimeout(120).build();
+  tx.sign(signer);
+  const sent = await server.sendTransaction(tx);
+  if (sent.status === "ERROR") throw new Error(`classic transaction refused: ${sent.hash}`);
+  const result = await server.pollTransaction(sent.hash, { attempts: 30 });
+  if (result.status !== "SUCCESS") throw new Error(`classic transaction failed: ${sent.hash}`);
+  return sent.hash;
+}
+
+async function guardPrice(state: State): Promise<bigint> {
+  const guard = new oracleGuard.Client(options(state, "buyer", ORACLE_GUARD));
+  const tx = await guard.price({
+    base: CETES.contractId(PASSPHRASE),
+    quote: USDC.contractId(PASSPHRASE),
+  });
+  return ok(tx.result).value;
+}
+
+async function setup(): Promise<State> {
+  const existing = load();
+  if (existing !== undefined) return existing;
+  const latest = await server.getLatestLedger();
+  const state: State = {
+    secrets: Object.fromEntries(ROLES.map((role) => [role, Keypair.random().secret()])) as Record<
+      Role,
+      string
+    >,
+    startLedger: latest.sequence,
+    orders: {},
+    steps: {},
+  };
+  save(state);
+  log(`new accounts; indexing from ledger ${state.startLedger}`);
+  return state;
+}
+
+async function friendbot(state: State) {
+  for (const role of ROLES) {
+    if (state.steps[`friendbot ${role}`] !== undefined) continue;
+    const response = await fetch(
+      `https://friendbot.stellar.org?addr=${keypair(state, role).publicKey()}`
+    );
+    if (!response.ok) throw new Error(`friendbot refused ${role}`);
+    state.steps[`friendbot ${role}`] = "funded";
+    save(state);
+  }
+}
+
+async function fund(state: State) {
+  for (const role of ROLES) {
+    const signer = keypair(state, role);
+    if (state.steps[`fund ${role}`] !== undefined) continue;
+    const usdc = {
+      lender1: 5n,
+      lender2: 5n,
+      lender3: 3n,
+      borrower1: 3n,
+      borrower2: 1n,
+      holder: 0n,
+      starter: 0n,
+      buyer: 5n,
+    }[role];
+    const cetes = { borrower1: 40n, borrower2: 32n }[role as "borrower1"] ?? 0n;
+    const operations = [
+      Operation.changeTrust({ asset: USDC }),
+      Operation.changeTrust({ asset: CETES }),
+    ];
+    if (usdc > 0n) {
+      operations.push(
+        Operation.pathPaymentStrictReceive({
+          sendAsset: Asset.native(),
+          sendMax: "200",
+          destination: signer.publicKey(),
+          destAsset: USDC,
+          destAmount: usdc.toString(),
+          path: [],
+        })
+      );
+    }
+    if (cetes > 0n) {
+      operations.push(
+        Operation.pathPaymentStrictReceive({
+          sendAsset: Asset.native(),
+          sendMax: "20",
+          destination: signer.publicKey(),
+          destAsset: CETES,
+          destAmount: cetes.toString(),
+          path: [USDC],
+        })
+      );
+    }
+    state.steps[`fund ${role}`] = await classic(signer, operations);
+    save(state);
+    log(`funded ${role}: ${state.steps[`fund ${role}`]}`);
+  }
+}
+
+function config(commitStart: number, minFunding: bigint) {
+  return JSON.stringify({
+    purchase_token: USDC.contractId(PASSPHRASE),
+    collateral_token: CETES.contractId(PASSPHRASE),
+    oracle: ORACLE_GUARD,
+    term_days: 1,
+    commit_start: commitStart,
+    commit_end: commitStart + 20 * MINUTE,
+    reveal_end: commitStart + 40 * MINUTE,
+    rate_cap_ticks: 5_000,
+    min_funding: minFunding.toString(),
+    min_order: (UNIT / 2n).toString(),
+    bond_bps: 50,
+    initial_margin_bps: 12_000,
+    maintenance_margin_bps: 11_000,
+    servicing_fee_bps: 30,
+    repurchase_window: 30 * MINUTE,
+    liquidation: {
+      buf_bps: 12_000,
+      cut_bps: 9_900,
+      step: 60,
+      tail: 3_600,
+      cusp_bps: 6_000,
+      penalty_bps: 500,
+      starter_share_bps: 2_000,
+      dust: "100000",
+      cap: (1_000n * UNIT).toString(),
+    },
+  });
+}
+
+async function createAuctions(state: State) {
+  if (state.auctions !== undefined) return;
+  if (state.creation === undefined) {
+    const commitStart = (await now()) + 20 * MINUTE;
+    state.creation = { from: (await server.getLatestLedger()).sequence, executed: [] };
+    save(state);
+    const output = execFileSync(
+      "scripts/testnet/create-auction.sh",
+      [config(commitStart, UNIT), config(commitStart, UNIT), config(commitStart, 100n * UNIT)],
+      {
+        cwd: join(import.meta.dirname, "../../.."),
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "inherit"],
+      }
+    );
+    for (const line of output.trim().split("\n")) {
+      const [kind, hash] = line.split(" ");
+      if (kind === "executed" && hash !== undefined) state.creation.executed.push(hash);
+    }
+    save(state);
+  }
+  const { from, executed } = state.creation;
+  if (executed.length !== 3) {
+    throw new Error(
+      "the timelock script did not report three executions; check the log before rerunning"
+    );
+  }
+  const decode = decoder({ passphrase: PASSPHRASE, rpcUrl: RPC_URL });
+  const latest = (await server.getLatestLedger()).sequence;
+  const events = await new RpcSource(RPC_URL).events(from, latest + 1, [AUCTION]);
+  const created = executed.map((hash) => {
+    const event = events.find((candidate) => candidate.txHash === hash);
+    const decoded = event && decode("auction", event);
+    if (decoded?.source !== "auction" || decoded.event.name !== "AuctionCreated") {
+      throw new Error(`no AuctionCreated event in transaction ${hash}`);
+    }
+    return decoded.event.data;
+  });
+  const [a, b, c] = created;
+  if (a === undefined || b === undefined || c === undefined)
+    throw new Error("expected three auctions");
+  const commitStart = Number(a.config.commit_start);
+  state.auctions = { A: a.auction_id, B: b.auction_id, C: c.auction_id };
+  state.schedule = {
+    commitStart,
+    commitEnd: Number(a.config.commit_end),
+    revealEnd: Number(a.config.reveal_end),
+    windowEnd:
+      Number(a.config.reveal_end) +
+      a.config.term_days * 86_400 +
+      Number(a.config.repurchase_window),
+  };
+  save(state);
+  log(`auctions A ${a.auction_id}, B ${b.auction_id}, C ${c.auction_id}`);
+}
+
+function plan(state: State) {
+  if (Object.keys(state.orders).length > 0) return;
+  const order = (
+    auctionName: "A" | "B" | "C",
+    owner: Role,
+    side: "Offer" | "Bid",
+    amount: bigint,
+    collateral: bigint,
+    tick: number
+  ): Order => ({
+    auction: auctionName,
+    owner,
+    side,
+    amount: amount.toString(),
+    collateral: collateral.toString(),
+    tick,
+    salt: Buffer.from(newSalt()).toString("hex"),
+  });
+  state.orders = {
+    lent: order("A", "lender1", "Offer", UNIT, 0n, 400),
+    dear: order("A", "lender2", "Offer", (UNIT * 6n) / 10n, 0n, 450),
+    withdrawn: order("A", "lender3", "Offer", UNIT / 2n, 0n, 350),
+    silent: order("A", "lender3", "Offer", UNIT / 2n, 0n, 300),
+    borrowed: order("A", "borrower1", "Bid", UNIT, 30n * UNIT, 450),
+    risky: order("B", "borrower2", "Bid", UNIT, 30n * UNIT, 400),
+    riskLent: order("B", "lender2", "Offer", UNIT, 0n, 400),
+    lonely: order("C", "lender1", "Offer", UNIT / 2n, 0n, 400),
+  };
+  save(state);
+}
+
+function sealed(state: State, order: Order): Buffer {
+  const auctions = state.auctions;
+  if (auctions === undefined) throw new Error("no auctions yet");
+  return Buffer.from(
+    commitment({
+      networkPassphrase: PASSPHRASE,
+      auction: AUCTION,
+      auctionId: auctions[order.auction],
+      owner: keypair(state, order.owner).publicKey(),
+      side: order.side,
+      rateTick: order.tick,
+      salt: Buffer.from(order.salt, "hex"),
+    })
+  );
+}
+
+function auctionId(state: State, name: "A" | "B" | "C"): number {
+  if (state.auctions === undefined) throw new Error("no auctions yet");
+  return state.auctions[name];
+}
+
+function orderId(state: State, name: string): number {
+  const id = state.orders[name]?.id;
+  if (id === undefined) throw new Error(`order ${name} has no id`);
+  return id;
+}
+
+async function commitAll(state: State) {
+  for (const [name, order] of Object.entries(state.orders)) {
+    if (state.steps[`commit ${name}`] !== undefined) continue;
+    const owner = keypair(state, order.owner).publicKey();
+    const clients = as(state, order.owner);
+    if (order.id !== undefined) {
+      const onChain = (
+        await clients.auction.order({
+          auction_id: auctionId(state, order.auction),
+          order_id: order.id,
+        })
+      ).result;
+      if (onChain.isOk() && onChain.unwrap().owner === owner) {
+        state.steps[`commit ${name}`] = "found on chain after a restart";
+        save(state);
+        continue;
+      }
+    }
+    const tx =
+      order.side === "Offer"
+        ? await clients.auction.commit_offer({
+            auction_id: auctionId(state, order.auction),
+            lender: owner,
+            amount: BigInt(order.amount),
+            commitment: sealed(state, order),
+          })
+        : await clients.auction.commit_bid({
+            auction_id: auctionId(state, order.auction),
+            borrower: owner,
+            amount: BigInt(order.amount),
+            collateral: BigInt(order.collateral),
+            commitment: sealed(state, order),
+          });
+    order.id = ok(tx.result);
+    save(state);
+    const sent = await tx.signAndSend();
+    state.steps[`commit ${name}`] = sent.sendTransactionResponse?.hash ?? "unknown";
+    save(state);
+    log(`commit ${name} as order ${order.id}: ${state.steps[`commit ${name}`]}`);
+  }
+  await step(state, "cancel withdrawn", () =>
+    as(state, "lender3").auction.cancel_commit({
+      auction_id: auctionId(state, "A"),
+      order_id: orderId(state, "withdrawn"),
+    })
+  );
+}
+
+async function revealAll(state: State) {
+  for (const [name, order] of Object.entries(state.orders)) {
+    if (name === "withdrawn" || name === "silent") continue;
+    await step(state, `reveal ${name}`, () =>
+      as(state, order.owner).auction.reveal({
+        auction_id: auctionId(state, order.auction),
+        order_id: orderId(state, name),
+        rate_tick: order.tick,
+        salt: Buffer.from(order.salt, "hex"),
+      })
+    );
+  }
+}
+
+async function clearAndSettle(state: State) {
+  const anyone = as(state, "starter");
+  for (const name of ["A", "B", "C"] as const) {
+    await step(state, `clear ${name}`, () =>
+      anyone.auction.clear({ auction_id: auctionId(state, name) })
+    );
+  }
+  await step(state, "record A", () =>
+    anyone.rateFeed.record({ auction_id: auctionId(state, "A") })
+  );
+  await step(state, "record B", () =>
+    anyone.rateFeed.record({ auction_id: auctionId(state, "B") })
+  );
+  for (const name of ["lent", "dear", "borrowed", "riskLent", "risky"]) {
+    const order = state.orders[name];
+    if (order === undefined) continue;
+    await step(state, `settle ${name}`, () =>
+      anyone.auction.settle({
+        auction_id: auctionId(state, order.auction),
+        order_id: orderId(state, name),
+      })
+    );
+  }
+  await step(state, "refund silent", () =>
+    anyone.auction.refund({ auction_id: auctionId(state, "A"), order_id: orderId(state, "silent") })
+  );
+  await step(state, "refund lonely", () =>
+    anyone.auction.refund({ auction_id: auctionId(state, "C"), order_id: orderId(state, "lonely") })
+  );
+}
+
+async function duringTheLoan(state: State) {
+  const a = auctionId(state, "A");
+  const lender = as(state, "lender1");
+  const token = ok((await lender.locker.series({ series_id: a })).result).claim_token;
+  const face = (
+    await lender.claims(token).balance({ account: keypair(state, "lender1").publicKey() })
+  ).result;
+  await step(state, "transfer claims", () =>
+    lender.claims(token).transfer({
+      from: keypair(state, "lender1").publicKey(),
+      to: keypair(state, "holder").publicKey(),
+      amount: face / 4n,
+    })
+  );
+  const borrower = as(state, "borrower1");
+  const me = keypair(state, "borrower1").publicKey();
+  await step(state, "add collateral", () =>
+    borrower.locker.add_collateral({ series_id: a, borrower: me, from: me, amount: 5n * UNIT })
+  );
+  await step(state, "withdraw collateral", () =>
+    borrower.locker.withdraw_collateral({ series_id: a, borrower: me, amount: 2n * UNIT })
+  );
+  await step(state, "repay part", () =>
+    borrower.locker.repay({ series_id: a, borrower: me, payer: me, amount: (UNIT * 4n) / 10n })
+  );
+  if (state.steps["repay rest"] === undefined) {
+    const debt = ok((await borrower.locker.obligation({ series_id: a, borrower: me })).result).debt;
+    await step(state, "repay rest", () =>
+      borrower.locker.repay({ series_id: a, borrower: me, payer: me, amount: debt })
+    );
+  }
+}
+
+async function afterTheWindow(state: State) {
+  const b = auctionId(state, "B");
+  const starter = as(state, "starter");
+  if (state.sale === undefined) {
+    const tx = await starter.locker.start_liquidation({
+      series_id: b,
+      borrower: keypair(state, "borrower2").publicKey(),
+      starter: keypair(state, "starter").publicKey(),
+    });
+    state.sale = ok(tx.result);
+    const sent = await tx.signAndSend();
+    state.steps["start liquidation"] = sent.sendTransactionResponse?.hash ?? "unknown";
+    save(state);
+    log(`start liquidation ${state.sale}: ${state.steps["start liquidation"]}`);
+  }
+  const sale = state.sale;
+  await step(state, "take", () =>
+    as(state, "buyer").locker.take({
+      series_id: b,
+      sale_id: sale,
+      buyer: keypair(state, "buyer").publicKey(),
+      max_amount: 1n << 120n,
+      max_price: 1n << 120n,
+    })
+  );
+  for (const [role, series] of [
+    ["holder", "A"],
+    ["lender1", "A"],
+    ["lender2", "B"],
+  ] as const) {
+    if (state.steps[`redeem ${role}`] !== undefined) continue;
+    const clients = as(state, role);
+    const id = auctionId(state, series);
+    const token = ok((await clients.locker.series({ series_id: id })).result).claim_token;
+    const held = (
+      await clients.claims(token).balance({ account: keypair(state, role).publicKey() })
+    ).result;
+    await step(state, `redeem ${role}`, () =>
+      clients.locker.redeem({
+        series_id: id,
+        holder: keypair(state, role).publicKey(),
+        amount: held,
+      })
+    );
+  }
+}
+
+async function index(state: State) {
+  const admin = new pg.Client({ connectionString: new URL("/postgres", DATABASE).toString() });
+  await admin.connect();
+  const name = new URL(DATABASE).pathname.slice(1);
+  const exists = await admin.query("select 1 from pg_database where datname = $1", [name]);
+  if (exists.rowCount === 0) await admin.query(`create database ${name}`);
+  await admin.end();
+  const archive = await PostgresArchive.connect(DATABASE);
+  try {
+    const indexer = await Indexer.open(
+      new RpcSource(RPC_URL),
+      archive,
+      decoder({ passphrase: PASSPHRASE, rpcUrl: RPC_URL }),
+      PASSPHRASE,
+      {
+        auction: AUCTION,
+        locker: LOCKER,
+        rateFeed: RATE_FEED,
+        oracleGuard: ORACLE_GUARD,
+        timelock: TIMELOCK,
+      },
+      state.startLedger
+    );
+    for (;;) {
+      const stepped = await indexer.step();
+      if (stepped.kind === "idle") break;
+      if (stepped.undecoded.length > 0)
+        throw new Error(`${stepped.undecoded.length} events did not decode`);
+    }
+    log(`indexer caught up to ledger ${indexer.position}`);
+  } finally {
+    await archive.close();
+  }
+}
+
+async function verify(state: State) {
+  const archive = await PostgresArchive.connect(DATABASE);
+  const chain = as(state, "starter");
+  const problems: string[] = [];
+  const same = (what: string, stored: unknown, onChain: unknown) => {
+    const text = (value: unknown) =>
+      JSON.stringify(value, (_k, v: unknown) => (typeof v === "bigint" ? v.toString() : v));
+    if (text(stored) !== text(onChain))
+      problems.push(`${what}: indexer ${text(stored)} chain ${text(onChain)}`);
+  };
+  let compared = 0;
+  try {
+    await archive.projection(async (stored) => {
+      for (const name of ["A", "B", "C"] as const) {
+        const id = auctionId(state, name);
+        const live = ok((await chain.auction.auction({ auction_id: id })).result);
+        const row = await stored.auction(id);
+        same(`auction ${name} status`, row?.status, live.status.tag);
+        same(`auction ${name} orders`, row?.nextOrderId, live.next_order_id);
+        same(`auction ${name} config`, row?.config, live.config);
+        compared += 3;
+        for (let orderIdNumber = 0; orderIdNumber < live.next_order_id; orderIdNumber += 1) {
+          const order = await stored.order(id, orderIdNumber);
+          const read = (await chain.auction.order({ auction_id: id, order_id: orderIdNumber }))
+            .result;
+          if (!read.isOk()) {
+            same(`order ${name}/${orderIdNumber} cancelled`, order?.status, "Cancelled");
+          } else {
+            const value = read.unwrap();
+            same(
+              `order ${name}/${orderIdNumber}`,
+              [order?.status, order?.amount, order?.bond, order?.rateTick ?? 0],
+              [value.status.tag, value.amount, value.bond, value.rate_tick]
+            );
+          }
+          compared += 1;
+        }
+      }
+      for (const name of ["A", "B"] as const) {
+        const id = auctionId(state, name);
+        const live = ok((await chain.locker.series({ series_id: id })).result);
+        const row = await stored.series(id);
+        same(
+          `series ${name}`,
+          [
+            row?.lent,
+            row?.borrowed,
+            row?.debt,
+            row?.collected,
+            row?.claims,
+            row?.onSale,
+            row?.openSales,
+            row?.nextSaleId,
+            row?.recoveredCash,
+            row?.recoveredClaims,
+          ],
+          [
+            live.lent,
+            live.borrowed,
+            live.debt,
+            live.collected,
+            live.claims,
+            live.on_sale,
+            live.open_sales,
+            live.next_sale_id,
+            live.recovered_cash,
+            live.recovered_claims,
+          ]
+        );
+        compared += 1;
+        for (const role of ROLES) {
+          const account = keypair(state, role).publicKey();
+          const balance = (await chain.claims(live.claim_token).balance({ account })).result;
+          same(
+            `claims ${name} ${role}`,
+            (await stored.claimBalance(id, account))?.balance ?? 0n,
+            balance
+          );
+          const obligation = (await chain.locker.obligation({ series_id: id, borrower: account }))
+            .result;
+          const row = await stored.obligation(id, account);
+          same(
+            `obligation ${name} ${role}`,
+            row?.status === "Open" ? [row.debt, row.collateral] : null,
+            obligation.isOk() ? [obligation.unwrap().debt, obligation.unwrap().collateral] : null
+          );
+          compared += 2;
+        }
+      }
+      const usdc = USDC.contractId(PASSPHRASE);
+      for (const role of ROLES) {
+        const account = keypair(state, role).publicKey();
+        same(
+          `auction held ${role}`,
+          (await stored.held("auction", usdc, account))?.amount ?? 0n,
+          (await chain.auction.held({ token: usdc, owner: account })).result
+        );
+        same(
+          `locker held ${role}`,
+          (await stored.held("locker", usdc, account))?.amount ?? 0n,
+          (await chain.locker.held({ token: usdc, owner: account })).result
+        );
+        compared += 2;
+      }
+      same(
+        "auction reserve",
+        (await stored.reserve("auction", usdc))?.amount ?? 0n,
+        (await chain.auction.reserve({ token: usdc })).result
+      );
+      same(
+        "locker reserve",
+        (await stored.reserve("locker", usdc))?.amount ?? 0n,
+        (await chain.locker.reserve({ token: usdc })).result
+      );
+      compared += 2;
+    });
+  } finally {
+    await archive.close();
+  }
+  log(`compared ${compared} values; ${problems.length} differ`);
+  for (const problem of problems) log(`  ${problem}`);
+  if (problems.length > 0) process.exitCode = 1;
+}
+
+async function main() {
+  const command = process.argv[2] ?? "run";
+  const state = await setup();
+  if (command === "verify") {
+    await index(state);
+    await verify(state);
+    return;
+  }
+  await friendbot(state);
+  const before = await guardPrice(state);
+  await fund(state);
+  const after = await guardPrice(state);
+  log(`guard price of CETES in USDC before buying collateral ${before}, after ${after}`);
+  if ((after > before ? after - before : before - after) * 100n > before * 2n) {
+    throw new Error("buying collateral moved the oracle price by more than 2%; stopping");
+  }
+  await createAuctions(state);
+  plan(state);
+  const schedule = state.schedule;
+  if (schedule === undefined) throw new Error("no schedule");
+  await until(schedule.commitStart, "the commit window");
+  await commitAll(state);
+  await index(state);
+  await until(schedule.commitEnd, "the reveal window");
+  await revealAll(state);
+  await index(state);
+  await until(schedule.revealEnd, "clearing");
+  await clearAndSettle(state);
+  await duringTheLoan(state);
+  await index(state);
+  await until(schedule.windowEnd, "the end of the repurchase window");
+  await afterTheWindow(state);
+  await index(state);
+  await verify(state);
+  log(`every step and its transaction: ${STATE}`);
+}
+
+function transient(error: unknown): boolean {
+  const text =
+    error instanceof Error
+      ? `${error.name} ${error.message} ${String(error.cause ?? "")}`
+      : String(error);
+  return /fetch failed|Account not found|AxiosError|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up|status code (429|5\d\d)/.test(
+    text
+  );
+}
+
+for (let attempt = 1; ; attempt += 1) {
+  try {
+    await main();
+    break;
+  } catch (error) {
+    if (!transient(error) || attempt >= 20) throw error;
+    log(
+      `network error (${error instanceof Error ? error.message : String(error)}); resuming in 30 s`
+    );
+    await sleep(30_000);
+  }
+}
