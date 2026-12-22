@@ -20,6 +20,12 @@ step "4/8" "Tests"
 pnpm test
 
 step "5/8" "TypeScript"
+export USANCE_TEST_DATABASE_URL="${USANCE_TEST_DATABASE_URL:-postgres://localhost:5432/postgres}"
+if ! pg_isready -q -d "$USANCE_TEST_DATABASE_URL"; then
+  printf 'Postgres is not reachable at %s; the indexer tests need it (see CONTRIBUTING.md).\n' "$USANCE_TEST_DATABASE_URL" >&2
+  exit 1
+fi
+pnpm -r --if-present run build
 pnpm -r --if-present run typecheck
 pnpm -r --if-present run test
 
