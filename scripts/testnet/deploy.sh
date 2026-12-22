@@ -8,7 +8,7 @@ OZ_REV=c7e9cc845ccffc21a4caf24fca02eb84727db66f
 USDC_ISSUER=GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5
 CETES_ISSUER=GC3CW7EDYRTWQ635VDIGY6S4ZUF5L6TQ7AA4MWS7LEQDBLUSZXV7UPS4
 OZ=target/oz-$OZ_REV
-KEEP=2073600
+KEEP=${USANCE_KEEP_LEDGERS:-2073600}
 REFLECTOR_FX=CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63
 REFLECTOR_DEX=CA7MY6TYNL5Z5H5FYGMN7YWSY3JIZG7LFY3DZ26EEGRBQ2UKTFWHD4ZJ
 CHAINLINK=CBUF6IADAWPWIDWRTHJNINKXHG2UTIQ6TU2F2HRAXWAI7OT3KJPKK6O4
@@ -97,7 +97,9 @@ RATE_FEED=$(deploy usance_rate_feed -- --index "$INDEX")
 log "guard $GUARD, auction $AUCTION, locker $LOCKER, rate feed $RATE_FEED, claim token Wasm $CLAIM"
 
 BEFORE=$(curl -s "https://horizon-testnet.stellar.org/accounts/$(stellar keys address "$PAYER")" | jq -r '[.balances[] | select(.asset_type=="native")][0].balance')
-keep_alive "$ED" "$PQ" "$ADMIN" "$GUARDIAN" "$BACKUP" "$TIMELOCK" "$GUARD" "$AUCTION" "$LOCKER" "$RATE_FEED"
+if [ "$KEEP" -gt 0 ]; then
+  keep_alive "$ED" "$PQ" "$ADMIN" "$GUARDIAN" "$BACKUP" "$TIMELOCK" "$GUARD" "$AUCTION" "$LOCKER" "$RATE_FEED"
+fi
 AFTER=$(curl -s "https://horizon-testnet.stellar.org/accounts/$(stellar keys address "$PAYER")" | jq -r '[.balances[] | select(.asset_type=="native")][0].balance')
 log "every instance and code entry extended to $KEEP ledgers ahead: $(echo "$BEFORE - $AFTER" | bc) XLM"
 
