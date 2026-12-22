@@ -21,6 +21,8 @@ interface Checkpoint {
   sales: { series: number; sale: number }[];
   recorded: number[];
   roles: { owner: string; role: string; accounts: string[] }[];
+  calendars: { id: number; openedBefore: number }[];
+  markets: { purchase: string; collateral: string; termDays: number }[];
   entries: { owner: string; durability: string; key: string }[];
 }
 
@@ -31,7 +33,15 @@ const fixture: { checkpoints: Checkpoint[] } = JSON.parse(
 const UNWATCHED_GUARD = "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFCT4";
 const UNWATCHED_TIMELOCK = "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYRE5";
 const USER_RECORDS = new Set(["Order", "Held", "Obligation", "Balance"]);
-const MAY_BE_ABSENT = new Set(["Reserve", "Recorded", "Entries", "Role", "Paused", "Record"]);
+const MAY_BE_ABSENT = new Set([
+  "Reserve",
+  "Recorded",
+  "Entries",
+  "Role",
+  "Paused",
+  "Record",
+  "Opened",
+]);
 
 function strkey(hex: string): string {
   const native: unknown = scValToNative(xdr.ScVal.fromXDR(hex, "hex"));
@@ -98,6 +108,12 @@ function holdings(checkpoint: Checkpoint): { holdings: Holdings; owners: Map<str
         role,
         accounts: accounts.map(strkey),
       })),
+      markets: checkpoint.markets.map(({ purchase, collateral, termDays }) => ({
+        purchase: strkey(purchase),
+        collateral: strkey(collateral),
+        termDays,
+      })),
+      calendars: checkpoint.calendars,
     },
   };
 }

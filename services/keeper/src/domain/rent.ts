@@ -30,6 +30,8 @@ export interface Holdings {
   sales: { series: number; sale: number }[];
   recorded: number[];
   roles: Roles[];
+  markets: { purchase: string; collateral: string; termDays: number }[];
+  calendars: { id: number; openedBefore: number }[];
 }
 
 const u32 = (value: number): Part => ({ u32: value });
@@ -101,6 +103,15 @@ export function sharedRecords(holdings: Holdings): Record[] {
   }
   for (const { series, sale } of holdings.sales) {
     add(locker, name("Sale"), u32(series), u32(sale));
+  }
+  for (const { purchase, collateral, termDays } of holdings.markets) {
+    add(auction, name("Market"), address(purchase), address(collateral), u32(termDays));
+  }
+  for (const { id, openedBefore } of holdings.calendars) {
+    add(auction, name("Schedule"), u32(id));
+    for (let slot = 0; slot < openedBefore; slot += 1) {
+      add(auction, name("Opened"), u32(id), u32(slot));
+    }
   }
   for (const term of holdings.terms) {
     add(rateFeed, name("Entries"), u32(term));

@@ -1,9 +1,11 @@
+import { dueSlot, type TrackedCalendar } from "./calendar.js";
 import { hasSeries, type Tracked } from "./market.js";
 
 export type Job =
   | { kind: "startLiquidation"; seriesId: number; borrower: string }
   | { kind: "restartLiquidation"; seriesId: number; saleId: number }
   | { kind: "writeOff"; seriesId: number; saleId: number }
+  | { kind: "openScheduled"; scheduleId: number; slot: number }
   | { kind: "clear"; auctionId: number }
   | { kind: "record"; auctionId: number }
   | { kind: "settle"; auctionId: number; orderId: number }
@@ -13,10 +15,11 @@ const ORDER: Record<Job["kind"], number> = {
   startLiquidation: 0,
   restartLiquidation: 1,
   writeOff: 2,
-  clear: 3,
-  record: 4,
-  settle: 5,
-  refund: 6,
+  openScheduled: 3,
+  clear: 4,
+  record: 5,
+  settle: 6,
+  refund: 7,
 };
 
 export function isUrgent(job: Job): boolean {
@@ -30,6 +33,8 @@ export function key(job: Job): string {
     case "restartLiquidation":
     case "writeOff":
       return `${job.kind}:${job.seriesId}:${job.saleId}`;
+    case "openScheduled":
+      return `${job.kind}:${job.scheduleId}:${job.slot}`;
     case "clear":
     case "record":
       return `${job.kind}:${job.auctionId}`;
@@ -39,10 +44,20 @@ export function key(job: Job): string {
   }
 }
 
-export function plan(market: Iterable<Tracked>, now: bigint): Job[] {
+export function plan(
+  market: Iterable<Tracked>,
+  calendars: Iterable<TrackedCalendar>,
+  now: bigint
+): Job[] {
   const jobs: Job[] = [];
   for (const entry of market) {
     jobs.push(...forAuction(entry, now));
+  }
+  for (const calendar of calendars) {
+    const slot = dueSlot(calendar, now);
+    if (slot !== null) {
+      jobs.push({ kind: "openScheduled", scheduleId: calendar.view.id, slot });
+    }
   }
   return jobs.sort((a, b) => ORDER[a.kind] - ORDER[b.kind] || compareIds(a, b));
 }

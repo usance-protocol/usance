@@ -1,3 +1,4 @@
+import type { CalendarView } from "../domain/calendar.js";
 import type { AuctionView, OrderView, SaleView, SeriesView } from "../domain/market.js";
 import type { Roles } from "../domain/rent.js";
 
@@ -9,6 +10,7 @@ export interface Ledger {
 export interface ChainReader {
   latest(): Promise<Ledger>;
   auction(id: number): Promise<AuctionView | null>;
+  calendar(id: number): Promise<CalendarView | null>;
   order(auctionId: number, orderId: number): Promise<OrderView>;
   series(id: number): Promise<SeriesView | null>;
   hasObligation(seriesId: number, borrower: string): Promise<boolean>;

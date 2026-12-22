@@ -13,6 +13,7 @@ import {
 } from "@stellar/stellar-sdk/contract";
 import { auction, claimToken, locker, oracleGuard, rateFeed, timelock } from "@usance/sdk";
 
+import type { CalendarView } from "../domain/calendar.js";
 import type {
   AuctionView,
   OrderStatus,
@@ -65,6 +66,7 @@ const TABLES: Record<Job["kind"], ErrorTable> = {
   startLiquidation: locker.Error,
   restartLiquidation: locker.Error,
   writeOff: locker.Error,
+  openScheduled: auction.Error,
 };
 
 function server(connection: Connection): rpc.Server {
@@ -153,6 +155,29 @@ export class RpcChainReader implements ChainReader {
       purchase: read.config.purchase_token,
       collateral: read.config.collateral_token,
       termDays: read.config.term_days,
+    };
+  }
+
+  async calendar(id: number): Promise<CalendarView | null> {
+    const read = found(
+      await this.#auction.schedule({ schedule_id: id }),
+      auction.Error,
+      "ScheduleNotFound"
+    );
+    if (read === null) {
+      return null;
+    }
+    const { schedule } = read;
+    return {
+      id,
+      purchase: schedule.purchase_token,
+      collateral: schedule.collateral_token,
+      termDays: schedule.term_days,
+      firstCommitStart: schedule.first.commit_start,
+      every: schedule.every,
+      openAhead: schedule.open_ahead,
+      slots: schedule.slots,
+      ended: read.ended,
     };
   }
 
@@ -377,6 +402,11 @@ export class RpcSubmitter implements Submitter {
         );
       case "writeOff":
         return this.#locker.write_off({ series_id: job.seriesId, sale_id: job.saleId }, method);
+      case "openScheduled":
+        return this.#auction.open_scheduled(
+          { schedule_id: job.scheduleId, slot: job.slot },
+          method
+        );
     }
   }
 }
