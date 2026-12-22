@@ -1,0 +1,172 @@
+import cors from "@fastify/cors";
+import rateLimit from "@fastify/rate-limit";
+import swagger from "@fastify/swagger";
+import Fastify, { type FastifyError, type FastifyInstance } from "fastify";
+import {
+  hasZodFastifySchemaValidationErrors,
+  jsonSchemaTransform,
+  serializerCompiler,
+  validatorCompiler,
+  type ZodTypeProvider,
+} from "fastify-type-provider-zod";
+import { z } from "zod";
+
+import {
+  account,
+  addressParam,
+  auctionDetail,
+  auctionsQuery,
+  auctionSummary,
+  calendar,
+  idParam,
+  market,
+  page,
+  pageQuery,
+  problem,
+  rate,
+  sale,
+  salesQuery,
+  series,
+  status,
+  termParam,
+} from "../domain/schemas.js";
+import type { Reads } from "../ports/reads.js";
+
+export interface HttpOptions {
+  origins: string[];
+  requestsPerMinute: number;
+  logLevel: "silent" | "info" | "warn" | "error";
+}
+
+const failure = (code: string, message: string) => ({ error: { code, message } });
+
+export async function buildApp(reads: Reads, options: HttpOptions): Promise<FastifyInstance> {
+  const app = Fastify({
+    logger: { level: options.logLevel },
+    bodyLimit: 1_024,
+    connectionTimeout: 10_000,
+    requestTimeout: 10_000,
+  });
+  app.setValidatorCompiler(validatorCompiler);
+  app.setSerializerCompiler(serializerCompiler);
+
+  await app.register(cors, { origin: options.origins, methods: ["GET"] });
+  await app.register(rateLimit, { max: options.requestsPerMinute, timeWindow: "1 minute" });
+  await app.register(swagger, {
+    openapi: {
+      info: {
+        title: "Usance API",
+        description: "Read-only history of the Usance market.",
+        version: "1.0.0",
+      },
+    },
+    transform: jsonSchemaTransform,
+  });
+
+  app.setErrorHandler((error: FastifyError, request, reply) => {
+    if (hasZodFastifySchemaValidationErrors(error)) {
+      return reply
+        .code(400)
+        .send(failure("invalid_request", "the request does not match the published schema"));
+    }
+    if (error.statusCode === 429) {
+      return reply.code(429).send(failure("rate_limited", "too many requests; try again shortly"));
+    }
+    request.log.error({ err: error }, "request failed");
+    return reply.code(500).send(failure("internal", "the request could not be answered"));
+  });
+  app.setNotFoundHandler((_request, reply) =>
+    reply.code(404).send(failure("not_found", "no such route"))
+  );
+
+  const api = app.withTypeProvider<ZodTypeProvider>();
+  const missing = { 404: problem };
+
+  api.get(
+    "/v1/auctions",
+    {
+      schema: { querystring: auctionsQuery, response: { 200: page(auctionSummary) } },
+    },
+    async (request) => reads.auctions(request.query)
+  );
+
+  api.get(
+    "/v1/auctions/:id",
+    {
+      schema: { params: idParam, response: { 200: auctionDetail, ...missing } },
+    },
+    async (request, reply) => {
+      const found = await reads.auction(request.params.id);
+      return found ?? reply.code(404).send(failure("not_found", "no such auction"));
+    }
+  );
+
+  api.get(
+    "/v1/rates/:termDays",
+    {
+      schema: { params: termParam, querystring: pageQuery, response: { 200: page(rate) } },
+    },
+    async (request) => reads.rates(request.params.termDays, request.query)
+  );
+
+  api.get(
+    "/v1/accounts/:address",
+    {
+      schema: { params: addressParam, response: { 200: account } },
+    },
+    async (request) => reads.account(request.params.address)
+  );
+
+  api.get(
+    "/v1/series/:id",
+    {
+      schema: { params: idParam, response: { 200: series, ...missing } },
+    },
+    async (request, reply) => {
+      const found = await reads.series(request.params.id);
+      return found ?? reply.code(404).send(failure("not_found", "no such series"));
+    }
+  );
+
+  api.get(
+    "/v1/sales",
+    {
+      schema: { querystring: salesQuery, response: { 200: page(sale) } },
+    },
+    async (request) => {
+      const { open, ...rest } = request.query;
+      return reads.sales({ ...rest, open: open === undefined ? undefined : open === "true" });
+    }
+  );
+
+  api.get(
+    "/v1/calendars",
+    {
+      schema: { response: { 200: z.object({ items: z.array(calendar) }) } },
+    },
+    async () => ({ items: await reads.calendars() })
+  );
+
+  api.get(
+    "/v1/markets",
+    {
+      schema: { response: { 200: z.object({ items: z.array(market) }) } },
+    },
+    async () => ({ items: await reads.markets() })
+  );
+
+  api.get("/v1/status", { schema: { response: { 200: status } } }, async () => reads.status());
+
+  api.get("/health", { schema: { hide: true } }, async (_request, reply) => {
+    const ok = await reads.alive().catch((error: unknown) => {
+      app.log.error({ err: error }, "database unreachable");
+      return false;
+    });
+    return reply.code(ok ? 200 : 503).send({ healthy: ok });
+  });
+
+  api.get("/openapi.json", { schema: { hide: true } }, async () => app.swagger());
+
+  await app.ready();
+  return app;
+}
