@@ -121,6 +121,26 @@ export interface ClaimTokensTable {
   added_by: string;
 }
 
+export interface MarketTermsTable {
+  purchase: string;
+  collateral: string;
+  term_days: string;
+  terms: unknown;
+  paused: boolean;
+}
+
+export interface CalendarsTable {
+  schedule_id: string;
+  schedule: unknown;
+  ended: boolean;
+}
+
+export interface CalendarSlotsTable {
+  schedule_id: string;
+  slot: string;
+  auction_id: string;
+}
+
 export interface Database {
   events: EventsTable;
   meta: MetaTable;
@@ -135,6 +155,9 @@ export interface Database {
   reserves: ReservesTable;
   rates: RatesTable;
   claim_tokens: ClaimTokensTable;
+  market_terms: MarketTermsTable;
+  calendars: CalendarsTable;
+  calendar_slots: CalendarSlotsTable;
 }
 
 export const PROJECTION_TABLES = [
@@ -148,4 +171,7 @@ export const PROJECTION_TABLES = [
   "reserves",
   "rates",
   "claim_tokens",
+  "market_terms",
+  "calendars",
+  "calendar_slots",
 ] as const;

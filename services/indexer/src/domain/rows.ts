@@ -107,3 +107,23 @@ export interface ClaimTokenRow {
   seriesId: number;
   addedBy: string;
 }
+
+export interface MarketTermsRow {
+  purchase: string;
+  collateral: string;
+  termDays: number;
+  terms: auction.Terms;
+  paused: boolean;
+}
+
+export interface CalendarRow {
+  scheduleId: number;
+  schedule: auction.Schedule;
+  ended: boolean;
+}
+
+export interface SlotRow {
+  scheduleId: number;
+  slot: number;
+  auctionId: number;
+}

@@ -30,4 +30,13 @@ pub enum Error {
     NothingOwed = 24,
     TokenRoleTaken = 25,
     WrongLocker = 26,
+    MarketNotFound = 27,
+    MarketPaused = 28,
+    ScheduleNotFound = 29,
+    ScheduleEnded = 30,
+    SlotOutOfRange = 31,
+    SlotOpened = 32,
+    SlotNotDue = 33,
+    SlotMissed = 34,
+    InvalidCalendar = 35,
 }

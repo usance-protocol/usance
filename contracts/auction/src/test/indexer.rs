@@ -10,7 +10,8 @@ use soroban_sdk::xdr::{self, Limits, ScAddress, ToXdr, WriteXdr};
 use soroban_sdk::{Address, Bytes, Env, Symbol, Vec};
 use usance_rate_feed::{Index, RateFeed, RateFeedClient};
 
-use super::setup::{claim_wasm, Fixture, EUR_USD, HOUR, START, UNIT, WINDOW_END};
+use super::setup::{claim_wasm, split, Fixture, EUR_USD, HOUR, START, UNIT, WINDOW_END};
+use crate::Schedule;
 
 const FIXTURE: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -22,7 +23,7 @@ const STORAGE_FIXTURE: &str = concat!(
 );
 const FIRST_LEDGER: u32 = 1_000;
 
-const AUCTION_EVENTS: [&str; 14] = [
+const AUCTION_EVENTS: [&str; 19] = [
     "auction_created",
     "committed",
     "commit_cancelled",
@@ -37,6 +38,11 @@ const AUCTION_EVENTS: [&str; 14] = [
     "settled",
     "payment_held",
     "held_payment_withdrawn",
+    "market_set",
+    "market_paused",
+    "schedule_added",
+    "schedule_ended",
+    "scheduled_auction_opened",
 ];
 const LOCKER_EVENTS: [&str; 15] = [
     "series_opened",
@@ -228,6 +234,27 @@ fn storage_checkpoint(
             ));
         }
     }
+    let mut calendars = std::vec::Vec::new();
+    let mut markets = std::vec::Vec::new();
+    let mut schedule_id = 0;
+    while let Ok(Ok(calendar)) = auction.try_schedule(&schedule_id) {
+        let schedule = calendar.schedule;
+        let opened_before = (0..schedule.slots)
+            .filter(|slot| auction.opened(&schedule_id, slot).is_some())
+            .map(|slot| slot + 1)
+            .max()
+            .unwrap_or(0);
+        calendars.push(format!(
+            "{{ \"id\": {schedule_id}, \"openedBefore\": {opened_before} }}"
+        ));
+        markets.push(format!(
+            "{{ \"purchase\": \"{}\", \"collateral\": \"{}\", \"termDays\": {} }}",
+            address_hex(env, &schedule.purchase_token),
+            address_hex(env, &schedule.collateral_token),
+            schedule.term_days
+        ));
+        schedule_id += 1;
+    }
     let mut entries = std::vec::Vec::new();
     for (key, _) in env.to_ledger_snapshot().ledger_entries {
         let xdr::LedgerKey::ContractData(data) = *key else {
@@ -267,13 +294,15 @@ fn storage_checkpoint(
         )
     };
     format!(
-        "    {{\n      \"name\": \"{name}\",\n      \"owners\": {{ {} }},\n      \"auctions\": {},\n      \"series\": {},\n      \"sales\": {},\n      \"recorded\": [{}],\n      \"roles\": {},\n      \"entries\": {}\n    }}",
+        "    {{\n      \"name\": \"{name}\",\n      \"owners\": {{ {} }},\n      \"auctions\": {},\n      \"series\": {},\n      \"sales\": {},\n      \"recorded\": [{}],\n      \"roles\": {},\n      \"calendars\": {},\n      \"markets\": {},\n      \"entries\": {}\n    }}",
         owners.join(", "),
         list(&views, "      "),
         list(&series, "      "),
         list(&sales, "      "),
         recorded.join(", "),
         list(&roles, "      "),
+        list(&calendars, "      "),
+        list(&markets, "      "),
         list(&entries, "      ")
     )
 }
@@ -323,12 +352,36 @@ fn the_indexer_fixture_records_every_market_event_and_the_state_it_leads_to() {
     let rec = Recorder::new(env);
     rec.take();
 
-    let cleared = rec.call(|| auction.create_auction(&fixture.config()));
-    let liquidated = rec.call(|| auction.create_auction(&fixture.config()));
-    let failed = rec.call(|| auction.create_auction(&fixture.config()));
-    let cancelled = rec.call(|| auction.create_auction(&fixture.config()));
-    let stuck = rec.call(|| auction.create_auction(&fixture.config()));
-    let short = rec.call(|| auction.create_auction(&fixture.config()));
+    let cleared = rec.call(|| fixture.create(&fixture.config()));
+    let liquidated = rec.call(|| fixture.create(&fixture.config()));
+    let failed = rec.call(|| fixture.create(&fixture.config()));
+    let cancelled = rec.call(|| fixture.create(&fixture.config()));
+    let stuck = rec.call(|| fixture.create(&fixture.config()));
+    let short = rec.call(|| fixture.create(&fixture.config()));
+    let (terms, first) = split(&fixture.config());
+    let (usdc, eurc, days) = (
+        &terms.purchase_token,
+        &terms.collateral_token,
+        &terms.term_days,
+    );
+    rec.call(|| auction.set_market(&terms));
+    let calendar = Schedule {
+        purchase_token: usdc.clone(),
+        collateral_token: eurc.clone(),
+        term_days: *days,
+        first,
+        every: 7 * 24 * HOUR,
+        open_ahead: HOUR,
+        slots: 2,
+    };
+    let ended = rec.call(|| auction.add_schedule(&calendar));
+    let scheduled = rec.call(|| auction.open_scheduled(&ended, &0));
+    rec.call(|| auction.end_schedule(&ended, &fixture.guardian));
+    let running = rec.call(|| auction.add_schedule(&calendar));
+    rec.call(|| auction.pause_market(usdc, eurc, days, &fixture.guardian));
+    let mut dearer = terms.clone();
+    dearer.bond_bps = 60;
+    rec.call(|| auction.set_market(&dearer));
     let feed = RateFeedClient::new(
         env,
         &env.register(
@@ -383,7 +436,9 @@ fn the_indexer_fixture_records_every_market_event_and_the_state_it_leads_to() {
     rec.call(|| fixture.reveal(short, short_offer, 400));
     rec.call(|| fixture.reveal(short, short_bid, 400));
 
-    let all = [cleared, liquidated, failed, cancelled, stuck, short];
+    let all = [
+        cleared, liquidated, failed, cancelled, stuck, short, scheduled,
+    ];
     let before_clearing = storage_checkpoint(env, &fixture, &feed.address, "revealed", &all, &[]);
 
     rec.next_ledger();
@@ -615,6 +670,30 @@ fn the_indexer_fixture_records_every_market_event_and_the_state_it_leads_to() {
             format!("locker_held.{key}"),
             Some(locker.held(&fixture.usdc, person).to_xdr(env)),
         );
+    }
+    state.put(
+        "market.0".into(),
+        auction
+            .try_market(usdc, eurc, days)
+            .ok()
+            .and_then(Result::ok)
+            .map(|v| v.to_xdr(env)),
+    );
+    for schedule_id in [ended, running] {
+        state.put(
+            format!("schedule.{schedule_id}"),
+            auction
+                .try_schedule(&schedule_id)
+                .ok()
+                .and_then(Result::ok)
+                .map(|v| v.to_xdr(env)),
+        );
+        for slot in 0..2 {
+            state.put(
+                format!("opened.{schedule_id}.{slot}"),
+                auction.opened(&schedule_id, &slot).map(|v| v.to_xdr(env)),
+            );
+        }
     }
     state.put(
         "feed.last_auction.28".into(),

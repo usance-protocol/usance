@@ -2,7 +2,7 @@ use soroban_sdk::{contracttype, Address, Env};
 use usance_fenwick::NodeStore;
 use usance_interfaces::ttl;
 
-use crate::types::{Auction, ClearingResult, Order, Side};
+use crate::types::{Auction, Calendar, ClearingResult, Market, Order, Side};
 
 #[contracttype]
 #[derive(Clone)]
@@ -16,6 +16,11 @@ enum DataKey {
     Locker,
     Held(Address, Address),
     Role(Address),
+    Oracle,
+    NextScheduleId,
+    Market(Address, Address, u32),
+    Schedule(u32),
+    Opened(u32, u32),
 }
 
 pub fn extend_instance(env: &Env) {
@@ -28,6 +33,81 @@ pub fn get_locker(env: &Env) -> Option<Address> {
 
 pub fn set_locker(env: &Env, locker: &Address) {
     env.storage().instance().set(&DataKey::Locker, locker);
+}
+
+pub fn get_oracle(env: &Env) -> Option<Address> {
+    env.storage().instance().get(&DataKey::Oracle)
+}
+
+pub fn set_oracle(env: &Env, oracle: &Address) {
+    env.storage().instance().set(&DataKey::Oracle, oracle);
+}
+
+pub fn get_market(
+    env: &Env,
+    purchase: &Address,
+    collateral: &Address,
+    term_days: u32,
+) -> Option<Market> {
+    let key = DataKey::Market(purchase.clone(), collateral.clone(), term_days);
+    let market = env.storage().persistent().get(&key);
+    if market.is_some() {
+        ttl::extend_shared(env, &key);
+    }
+    market
+}
+
+pub fn set_market(env: &Env, market: &Market) {
+    let terms = &market.terms;
+    let key = DataKey::Market(
+        terms.purchase_token.clone(),
+        terms.collateral_token.clone(),
+        terms.term_days,
+    );
+    env.storage().persistent().set(&key, market);
+    ttl::extend_shared(env, &key);
+}
+
+pub fn take_schedule_id(env: &Env) -> Option<u32> {
+    let id = env
+        .storage()
+        .instance()
+        .get(&DataKey::NextScheduleId)
+        .unwrap_or(0_u32);
+    env.storage()
+        .instance()
+        .set(&DataKey::NextScheduleId, &id.checked_add(1)?);
+    Some(id)
+}
+
+pub fn get_calendar(env: &Env, schedule_id: u32) -> Option<Calendar> {
+    let key = DataKey::Schedule(schedule_id);
+    let calendar = env.storage().persistent().get(&key);
+    if calendar.is_some() {
+        ttl::extend_shared(env, &key);
+    }
+    calendar
+}
+
+pub fn set_calendar(env: &Env, schedule_id: u32, calendar: &Calendar) {
+    let key = DataKey::Schedule(schedule_id);
+    env.storage().persistent().set(&key, calendar);
+    ttl::extend_shared(env, &key);
+}
+
+pub fn get_opened(env: &Env, schedule_id: u32, slot: u32) -> Option<u32> {
+    let key = DataKey::Opened(schedule_id, slot);
+    let opened = env.storage().persistent().get(&key);
+    if opened.is_some() {
+        ttl::extend_shared(env, &key);
+    }
+    opened
+}
+
+pub fn set_opened(env: &Env, schedule_id: u32, slot: u32, auction_id: u32) {
+    let key = DataKey::Opened(schedule_id, slot);
+    env.storage().persistent().set(&key, &auction_id);
+    ttl::extend_shared(env, &key);
 }
 
 pub fn get_role(env: &Env, token: &Address) -> Option<Side> {

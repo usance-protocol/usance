@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { AuctionView, OrderView, SaleView, SeriesView } from "../src/domain/market.js";
 import { key, type Job } from "../src/domain/plan.js";
 import { Keeper, type Limits } from "../src/keeper.js";
+import type { CalendarView } from "../src/domain/calendar.js";
 import type { Holdings, Roles } from "../src/domain/rent.js";
 import type { ChainReader, Ledger } from "../src/ports/chain.js";
 import type { Rent, RentReport } from "../src/ports/rent.js";
@@ -20,6 +21,12 @@ class Chain implements ChainReader {
 
   async latest(): Promise<Ledger> {
     return this.ledger;
+  }
+
+  calendars: CalendarView[] = [];
+
+  async calendar(id: number): Promise<CalendarView | null> {
+    return this.calendars[id] ?? null;
   }
 
   async auction(id: number): Promise<AuctionView | null> {
@@ -376,5 +383,67 @@ describe("Keeper rent", () => {
       "too dear",
       "operator balance 2000000000 stroops covers fewer than 30 days of rent (2100000000)",
     ]);
+  });
+});
+
+describe("Keeper calendars", () => {
+  const view: CalendarView = {
+    id: 0,
+    purchase: "CUSD",
+    collateral: "CCOL",
+    termDays: 7,
+    firstCommitStart: 5_000n,
+    every: 1_000n,
+    openAhead: 100n,
+    slots: 3,
+    ended: false,
+  };
+
+  it("opens each slot once, moves on when the chain says it is opened, and reports a refused price", async () => {
+    const chain = new Chain();
+    chain.ledger = { sequence: 100, closeTime: 4_900n };
+    chain.calendars = [view];
+    let answer: Outcome = landed;
+    const contracts = new Contracts(() => answer);
+    const keeper = new Keeper(chain, contracts, limits, clock);
+
+    await keeper.cycle();
+    await keeper.cycle();
+    expect(contracts.tried).toEqual(["openScheduled:0:0"]);
+
+    chain.ledger = { sequence: 300, closeTime: 5_900n };
+    answer = { kind: "refused", reason: "OracleFailed" };
+    expect((await keeper.cycle()).problems).toEqual([
+      "calendar 0: the guard refused a price for its next auction (OracleFailed)",
+    ]);
+    answer = { kind: "refused", reason: "SlotOpened" };
+    expect((await keeper.cycle()).problems).toEqual([]);
+    await keeper.cycle();
+    expect(contracts.tried).toEqual([
+      "openScheduled:0:0",
+      "openScheduled:0:1",
+      "openScheduled:0:1",
+    ]);
+  });
+
+  it("forgets an ended or finished calendar and tells rent about live ones", async () => {
+    const chain = new Chain();
+    chain.ledger = { sequence: 100, closeTime: 4_000n };
+    chain.calendars = [view, { ...view, id: 1, ended: true }];
+    const landlord = new Landlord();
+    const keeper = new Keeper(chain, new Contracts(() => landed), limits, clock, {
+      rent: landlord,
+      everyLedgers: 1,
+      contracts: watched,
+    });
+    await keeper.cycle();
+    expect(landlord.passes[0]?.calendars).toEqual([{ id: 0, openedBefore: 0 }]);
+    expect(landlord.passes[0]?.markets).toEqual([
+      { purchase: "CUSD", collateral: "CCOL", termDays: 7 },
+    ]);
+
+    chain.ledger = { sequence: 101, closeTime: 7_000n };
+    await keeper.cycle();
+    expect(landlord.passes[1]?.calendars).toEqual([]);
   });
 });

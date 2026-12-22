@@ -1,7 +1,7 @@
 use soroban_sdk::testutils::Address as _;
 use soroban_sdk::{Address, IntoVal};
 
-use super::setup::{Fixture, HOUR, START, UNIT};
+use super::setup::{split, Fixture, HOUR, START, UNIT};
 use crate::{AuctionConfig, AuctionStatus, Error, OrderStatus, Side};
 
 const K: i128 = 1_000 * UNIT;
@@ -11,7 +11,7 @@ const COLLATERAL_AT_CAP: i128 = 10_100_308_643;
 #[test]
 fn a_sealed_rate_cannot_be_copied_replayed_guessed_or_opened_twice() {
     let fixture = Fixture::new();
-    let other_auction = fixture.client.create_auction(&fixture.config());
+    let other_auction = fixture.create(&fixture.config());
     let id = fixture.in_commit_phase();
     let (victim, honest) = fixture.offer(id, K, 400);
     let copier = fixture.funded(8 * K, 0);
@@ -57,8 +57,8 @@ fn restricted_functions_reject_every_account_but_the_right_one() {
 
     let config = fixture.config();
     for wrong in [&stranger, &fixture.guardian] {
-        fixture.sign_only(wrong, "create_auction", (config.clone(),).into_val(env));
-        assert!(fixture.client.try_create_auction(&config).is_err());
+        fixture.sign_only(wrong, "create_auction", split(&config).into_val(env));
+        assert!(fixture.try_create(&config).is_err());
         fixture.sign_only(wrong, "cancel_commit", (id, order).into_val(env));
         assert!(fixture.client.try_cancel_commit(&id, &order).is_err());
     }
@@ -89,7 +89,7 @@ fn restricted_functions_reject_every_account_but_the_right_one() {
 #[test]
 fn every_phase_boundary_is_exact_to_the_second() {
     let fixture = Fixture::new();
-    let id = fixture.client.create_auction(&fixture.config());
+    let id = fixture.create(&fixture.config());
     let lender = fixture.funded(10 * K, 0);
     let sealed = fixture.seal(id, &lender, Side::Offer, 400, 1);
     let commit = || fixture.client.try_commit_offer(&id, &lender, &K, &sealed);
@@ -241,10 +241,7 @@ fn a_pause_stops_new_business_but_never_an_exit() {
     let (_, silent) = fixture.offer(id, K, 400);
 
     fixture.client.pause(&fixture.guardian);
-    assert!(fixture
-        .client
-        .try_create_auction(&fixture.config())
-        .is_err());
+    assert!(fixture.try_create(&fixture.config()).is_err());
     assert!(fixture
         .client
         .try_commit_offer(&id, &lender, &K, &fixture.sealed())
@@ -265,7 +262,7 @@ fn a_pause_stops_new_business_but_never_an_exit() {
 
     fixture.sign_all();
     fixture.client.unpause(&fixture.guardian);
-    fixture.client.create_auction(&{
+    fixture.create(&{
         let mut config = fixture.config();
         config.commit_end += 100 * HOUR;
         config.reveal_end += 100 * HOUR;
@@ -279,11 +276,7 @@ fn an_auction_only_accepts_parameters_inside_their_ranges() {
     let rejected = |change: fn(&mut AuctionConfig)| {
         let mut config = fixture.config();
         change(&mut config);
-        fixture
-            .client
-            .try_create_auction(&config)
-            .unwrap_err()
-            .unwrap()
+        fixture.try_create(&config).unwrap_err().unwrap()
     };
     assert_eq!(
         rejected(|c| c.commit_start = c.commit_end),
@@ -330,7 +323,7 @@ fn an_auction_only_accepts_parameters_inside_their_ranges() {
         fixture.client.try_auction(&0),
         Err(Ok(Error::AuctionNotFound))
     );
-    fixture.client.create_auction(&fixture.config());
+    fixture.create(&fixture.config());
     assert_eq!(
         rejected(|c| std::mem::swap(&mut c.collateral_token, &mut c.purchase_token)),
         Error::TokenRoleTaken
@@ -384,7 +377,7 @@ fn an_auction_only_accepts_parameters_inside_their_ranges() {
     config.rate_cap_ticks = 8_190;
     config.initial_margin_bps = 10_000;
     config.maintenance_margin_bps = 10_000;
-    let id = fixture.client.create_auction(&config);
+    let id = fixture.create(&config);
     assert_eq!(fixture.client.auction(&id).purchase_decimals, 7);
     fixture.set_time(START + HOUR);
     let (_, bid) = fixture.bid(id, K, 8_190);

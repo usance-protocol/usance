@@ -195,6 +195,7 @@ async function main(): Promise<void> {
     ["contract", "upload"],
     ["--source-account", admin.secret(), "--wasm", join(WASM, "usance_claim_token.wasm")]
   );
+  const guard = deploy(admin, "usance_oracle_guard", "--admin", g, "--guardian", g);
   const contracts: Contracts = {
     timelock: deploy(
       admin,
@@ -206,8 +207,8 @@ async function main(): Promise<void> {
       "--cancellers",
       `["${g}"]`
     ),
-    oracleGuard: deploy(admin, "usance_oracle_guard", "--admin", g, "--guardian", g),
-    auction: deploy(admin, "usance_auction", "--admin", g, "--guardian", g),
+    oracleGuard: guard,
+    auction: deploy(admin, "usance_auction", "--admin", g, "--guardian", g, "--oracle", guard),
     locker: "",
     rateFeed: "",
   };
@@ -261,14 +262,11 @@ async function main(): Promise<void> {
   const start = await now();
   const commitEnd = start + 30n;
   const revealEnd = commitEnd + 20n;
+  const window = { commit_start: start, commit_end: commitEnd, reveal_end: revealEnd };
   const base = {
     purchase_token: usd.contractId(PASSPHRASE),
     collateral_token: col.contractId(PASSPHRASE),
-    oracle: contracts.oracleGuard,
     term_days: 1,
-    commit_start: start,
-    commit_end: commitEnd,
-    reveal_end: revealEnd,
     rate_cap_ticks: 5_000,
     min_order: UNIT,
     bond_bps: 50,
@@ -291,13 +289,13 @@ async function main(): Promise<void> {
   const failing = ok(
     await send(
       "created auction 0",
-      asAdmin.create_auction({ config: { ...base, min_funding: 1_000n * UNIT } })
+      asAdmin.create_auction({ terms: { ...base, min_funding: 1_000n * UNIT }, window })
     )
   );
   const cancelled = ok(
     await send(
       "created auction 1",
-      asAdmin.create_auction({ config: { ...base, min_funding: UNIT } })
+      asAdmin.create_auction({ terms: { ...base, min_funding: UNIT }, window })
     )
   );
 
@@ -344,6 +342,31 @@ async function main(): Promise<void> {
     "the guardian cancelled auction 1",
     asAdmin.cancel_auction({ auction_id: cancelled, caller: g })
   );
+  await send(
+    "the admin set the market's terms",
+    asAdmin.set_market({ terms: { ...base, min_funding: 1_000n * UNIT } })
+  );
+  const slotWindow = {
+    commit_start: revealEnd + 40n,
+    commit_end: revealEnd + 50n,
+    reveal_end: revealEnd + 60n,
+  };
+  const scheduleId = ok(
+    await send(
+      "the admin added a calendar of one auction",
+      asAdmin.add_schedule({
+        schedule: {
+          purchase_token: base.purchase_token,
+          collateral_token: base.collateral_token,
+          term_days: base.term_days,
+          first: slotWindow,
+          every: 86_400n,
+          open_ahead: 3_600n,
+          slots: 1,
+        },
+      })
+    )
+  );
 
   await until(commitEnd, "the reveal window");
   for (const order of sealed.filter((item) => item.auctionId === failing).slice(0, 2)) {
@@ -377,14 +400,21 @@ async function main(): Promise<void> {
     );
   const keepers = [keeper(keeperA), keeper(keeperB)];
   const attempts: Attempt[] = [];
-  for (let round = 0; round < 20; round += 1) {
+  const problems: string[] = [];
+  const deadline = Date.now() + 180_000;
+  while (Date.now() < deadline) {
     const reports = await Promise.all(keepers.map((each) => each.cycle()));
     for (const report of reports) {
       attempts.push(...report.attempts);
     }
-    if (reports.every((report) => report.tracked === 0)) {
+    for (const report of reports) {
+      problems.push(...report.problems);
+    }
+    const settledAll = reports.every((report) => report.tracked === 0);
+    if (settledAll && (await now()) > slotWindow.reveal_end) {
       break;
     }
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
   }
 
   const landed = new Map<string, number>();
@@ -413,6 +443,22 @@ async function main(): Promise<void> {
     rpcUrl: RPC_URL,
     allowHttp: true,
   });
+  const opens = attempts.filter(({ job }) => job.kind === "openScheduled");
+  check(
+    opens.length > 0 &&
+      opens.every(({ outcome }) => outcome.kind === "refused" && outcome.reason === "OracleFailed"),
+    "with no working price, every keeper refused to open the calendar's auction and paid nothing"
+  );
+  check(
+    ((await reader.opened({ schedule_id: scheduleId, slot: 0 })).result ?? null) === null,
+    "no auction was opened without a price"
+  );
+  check(
+    problems.some((problem) =>
+      problem.startsWith(`calendar ${scheduleId}: the guard refused a price`)
+    ),
+    "health reported the refused price"
+  );
   check(
     ok((await reader.auction({ auction_id: failing })).result).status.tag === "Failed",
     "auction 0 failed"

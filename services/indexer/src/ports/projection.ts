@@ -1,15 +1,18 @@
 import type {
   AuctionRow,
+  CalendarRow,
   ClaimBalanceRow,
   ClaimTokenRow,
   HeldRow,
   Market,
+  MarketTermsRow,
   ObligationRow,
   OrderRow,
   RateRow,
   ReserveRow,
   SaleRow,
   SeriesRow,
+  SlotRow,
 } from "../domain/rows.js";
 
 export interface Projection {
@@ -32,4 +35,14 @@ export interface Projection {
   addRate(row: RateRow): Promise<void>;
   claimToken(contract: string): Promise<ClaimTokenRow | undefined>;
   addClaimToken(row: ClaimTokenRow): Promise<void>;
+  marketTerms(
+    purchase: string,
+    collateral: string,
+    termDays: number
+  ): Promise<MarketTermsRow | undefined>;
+  putMarketTerms(row: MarketTermsRow): Promise<void>;
+  calendar(scheduleId: number): Promise<CalendarRow | undefined>;
+  putCalendar(row: CalendarRow): Promise<void>;
+  slot(scheduleId: number, slot: number): Promise<SlotRow | undefined>;
+  addSlot(row: SlotRow): Promise<void>;
 }

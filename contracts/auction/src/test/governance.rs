@@ -102,7 +102,11 @@ fn only_the_timelock_changes_the_market_and_only_after_its_delay() {
         env,
         &env.register(
             AuctionContract,
-            (timelock.address.clone(), guardian.address.clone()),
+            (
+                timelock.address.clone(),
+                guardian.address.clone(),
+                Address::generate(env),
+            ),
         ),
     );
     let claim = env.deployer().upload_contract_wasm(claim_wasm::WASM);

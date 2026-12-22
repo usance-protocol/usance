@@ -7,6 +7,7 @@ import {
   tracked,
   type Tracked,
 } from "./domain/market.js";
+import { isFinished, type TrackedCalendar } from "./domain/calendar.js";
 import { key, plan, type Job } from "./domain/plan.js";
 import type { Holdings } from "./domain/rent.js";
 import type { ChainReader, Ledger } from "./ports/chain.js";
@@ -14,7 +15,13 @@ import type { Rent, RentReport } from "./ports/rent.js";
 import type { Outcome, Submitter } from "./ports/submitter.js";
 
 export const RECORD_SETTLED = new Set(["AlreadyRecorded", "TooOld", "WrongMarket", "NotCleared"]);
-const WATCHED = new Set<Job["kind"]>(["clear", "startLiquidation", "restartLiquidation"]);
+const WATCHED = new Set<Job["kind"]>([
+  "clear",
+  "startLiquidation",
+  "restartLiquidation",
+  "openScheduled",
+]);
+export const SLOT_SETTLED = new Set(["SlotOpened", "SlotMissed"]);
 
 export interface Limits {
   cycleMs: number;
@@ -64,7 +71,10 @@ export class Keeper {
   readonly #collateralTokens = new Set<string>();
   readonly #terms = new Set<number>();
   readonly #redeemable = new Map<number, string>();
+  readonly #calendars = new Map<number, TrackedCalendar>();
+  readonly #calendarRefused = new Map<number, string>();
   #nextAuction = 0;
+  #nextCalendar = 0;
   #lastRent: number | null = null;
   #rentProblems: string[] = [];
   #dailyRent = 0n;
@@ -90,8 +100,9 @@ export class Keeper {
     for (const entry of this.#market.values()) {
       await this.#refresh(entry);
     }
+    await this.#followCalendars(ledger.closeTime);
     const attempts: Attempt[] = [];
-    for (const job of plan(this.#market.values(), ledger.closeTime)) {
+    for (const job of plan(this.#market.values(), this.#calendars.values(), ledger.closeTime)) {
       if (this.#now() - started >= this.#limits.cycleMs) {
         break;
       }
@@ -165,6 +176,15 @@ export class Keeper {
       ),
       recorded: live.filter((entry) => entry.recorded).map((entry) => entry.auction.id),
       roles,
+      markets: [...this.#calendars.values()].map(({ view }) => ({
+        purchase: view.purchase,
+        collateral: view.collateral,
+        termDays: view.termDays,
+      })),
+      calendars: [...this.#calendars.values()].map(({ view, nextSlot }) => ({
+        id: view.id,
+        openedBefore: nextSlot,
+      })),
     };
   }
 
@@ -179,6 +199,28 @@ export class Keeper {
       this.#collateralTokens.add(auction.collateral);
       this.#terms.add(auction.termDays);
       this.#nextAuction += 1;
+    }
+  }
+
+  async #followCalendars(now: bigint): Promise<void> {
+    for (;;) {
+      const view = await this.#chain.calendar(this.#nextCalendar);
+      if (view === null) {
+        break;
+      }
+      this.#calendars.set(view.id, { view, nextSlot: 0 });
+      this.#nextCalendar += 1;
+    }
+    for (const [id, calendar] of this.#calendars) {
+      const view = await this.#chain.calendar(id);
+      if (view === null) {
+        throw new Error(`calendar ${id} disappeared`);
+      }
+      calendar.view = view;
+      if (isFinished(calendar, now)) {
+        this.#calendars.delete(id);
+        this.#calendarRefused.delete(id);
+      }
     }
   }
 
@@ -237,6 +279,9 @@ export class Keeper {
 
   #learn(job: Job, outcome: Outcome, ledger: Ledger): void {
     const name = key(job);
+    if (job.kind === "openScheduled") {
+      this.#learnSlot(job.scheduleId, job.slot, outcome);
+    }
     if (outcome.kind === "refused") {
       this.#dueSince.delete(name);
       if (job.kind === "record" && RECORD_SETTLED.has(outcome.reason)) {
@@ -263,6 +308,21 @@ export class Keeper {
     }
   }
 
+  #learnSlot(scheduleId: number, slot: number, outcome: Outcome): void {
+    const calendar = this.#calendars.get(scheduleId);
+    if (calendar === undefined) {
+      return;
+    }
+    const settled =
+      outcome.kind === "landed" || (outcome.kind === "refused" && SLOT_SETTLED.has(outcome.reason));
+    if (settled) {
+      calendar.nextSlot = Math.max(calendar.nextSlot, slot + 1);
+      this.#calendarRefused.delete(scheduleId);
+    } else if (outcome.kind === "refused" && outcome.reason === "OracleFailed") {
+      this.#calendarRefused.set(scheduleId, outcome.reason);
+    }
+  }
+
   #settleRecord(auctionId: number): void {
     const entry = this.#market.get(auctionId);
     if (entry !== undefined) {
@@ -277,6 +337,11 @@ export class Keeper {
       if (WATCHED.has(kind) && waited > this.#limits.maxDueLedgers) {
         problems.push(`${name} has been due for ${waited} ledgers`);
       }
+    }
+    for (const [scheduleId, reason] of this.#calendarRefused) {
+      problems.push(
+        `calendar ${scheduleId}: the guard refused a price for its next auction (${reason})`
+      );
     }
     for (const [seriesId, reason] of this.#priceRefused) {
       problems.push(`series ${seriesId}: the guard refused a price (${reason})`);

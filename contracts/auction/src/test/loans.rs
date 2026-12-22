@@ -4,7 +4,7 @@ use soroban_sdk::{Address, Error as HostError, IntoVal};
 use usance_interfaces::claim::ClaimTokenClient;
 use usance_locker::{Error as LockerError, Health};
 
-use super::setup::{Fixture, EUR_USD, LOAN_DEBT, LOAN_FACE, UNIT, WINDOW_END};
+use super::setup::{split, Fixture, EUR_USD, LOAN_DEBT, LOAN_FACE, UNIT, WINDOW_END};
 use crate::{AuctionContract, AuctionContractClient, Error, OrderStatus};
 
 const K: i128 = 1_000 * UNIT;
@@ -179,11 +179,18 @@ fn only_the_auction_can_open_series_debts_and_claims() {
     );
     let bare = env.register(
         AuctionContract,
-        (fixture.admin.clone(), fixture.guardian.clone()),
+        (
+            fixture.admin.clone(),
+            fixture.guardian.clone(),
+            fixture.oracle.address.clone(),
+        ),
     );
     let bare = AuctionContractClient::new(env, &bare);
     assert_eq!(
-        bare.try_create_auction(&fixture.config()),
+        {
+            let (terms, window) = split(&fixture.config());
+            bare.try_create_auction(&terms, &window)
+        },
         Err(Ok(Error::LockerNotSet))
     );
     fixture.sign_only_at(

@@ -209,6 +209,56 @@ async function foldAuction(store: Projection, event: ChainEvent, decoded: EventO
     }
     case "ReserveWithdrawn":
       return takeReserve(store, event, "auction", decoded.data.token, decoded.data.amount);
+    case "MarketSet": {
+      const { terms } = decoded.data;
+      const known = await store.marketTerms(
+        terms.purchase_token,
+        terms.collateral_token,
+        terms.term_days
+      );
+      await store.putMarketTerms({
+        purchase: terms.purchase_token,
+        collateral: terms.collateral_token,
+        termDays: terms.term_days,
+        terms,
+        paused: known?.paused ?? false,
+      });
+      return;
+    }
+    case "MarketPaused": {
+      const { purchase_token, collateral_token, term_days, paused } = decoded.data;
+      const row = present(
+        event,
+        await store.marketTerms(purchase_token, collateral_token, term_days),
+        `market ${purchase_token}/${collateral_token}/${term_days}`
+      );
+      await store.putMarketTerms({ ...row, paused });
+      return;
+    }
+    case "ScheduleAdded": {
+      const { schedule_id, schedule } = decoded.data;
+      if (await store.calendar(schedule_id)) {
+        throw new FoldError(event.id, `calendar ${schedule_id} already exists`);
+      }
+      await store.putCalendar({ scheduleId: schedule_id, schedule, ended: false });
+      return;
+    }
+    case "ScheduleEnded": {
+      const { schedule_id } = decoded.data;
+      const row = present(event, await store.calendar(schedule_id), `calendar ${schedule_id}`);
+      await store.putCalendar({ ...row, ended: true });
+      return;
+    }
+    case "ScheduledAuctionOpened": {
+      const { schedule_id, slot, auction_id } = decoded.data;
+      present(event, await store.calendar(schedule_id), `calendar ${schedule_id}`);
+      present(event, await store.auction(auction_id), `auction ${auction_id}`);
+      if (await store.slot(schedule_id, slot)) {
+        throw new FoldError(event.id, `slot ${slot} of calendar ${schedule_id} opened twice`);
+      }
+      await store.addSlot({ scheduleId: schedule_id, slot, auctionId: auction_id });
+      return;
+    }
     default:
       return;
   }

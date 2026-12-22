@@ -7,6 +7,7 @@ import {
   type OrderView,
   type Tracked,
 } from "../src/domain/market.js";
+import type { CalendarView, TrackedCalendar } from "../src/domain/calendar.js";
 import { plan } from "../src/domain/plan.js";
 
 const REVEAL_END = 1_000n;
@@ -40,8 +41,8 @@ function market(view: AuctionView, orders: OrderView[] = []): Tracked {
 describe("plan", () => {
   it("clears at the reveal end and not a second before", () => {
     const entry = market(auction());
-    expect(plan([entry], REVEAL_END - 1n)).toEqual([]);
-    expect(plan([entry], REVEAL_END)).toEqual([{ kind: "clear", auctionId: 0 }]);
+    expect(plan([entry], [], REVEAL_END - 1n)).toEqual([]);
+    expect(plan([entry], [], REVEAL_END)).toEqual([{ kind: "clear", auctionId: 0 }]);
   });
 
   it("settles revealed orders and refunds the ones that can no longer trade", () => {
@@ -52,7 +53,7 @@ describe("plan", () => {
       order(3, { status: "Settled" }),
       order(4, { status: "Refunded" }),
     ]);
-    expect(plan([entry], REVEAL_END)).toEqual([
+    expect(plan([entry], [], REVEAL_END)).toEqual([
       { kind: "settle", auctionId: 0, orderId: 0 },
       { kind: "refund", auctionId: 0, orderId: 1 },
       { kind: "refund", auctionId: 0, orderId: 2 },
@@ -66,7 +67,7 @@ describe("plan", () => {
         order(1, { status: "Committed" }),
         order(2, { status: "Refunded" }),
       ]);
-      expect(plan([entry], REVEAL_END)).toEqual([
+      expect(plan([entry], [], REVEAL_END)).toEqual([
         { kind: "refund", auctionId: 0, orderId: 0 },
         { kind: "refund", auctionId: 0, orderId: 1 },
       ]);
@@ -81,7 +82,7 @@ describe("plan", () => {
     loan.obligations.add("GBORROWER");
     loan.sales.set(0, { id: 0, needsRestart: true });
     const due = market(auction({ id: 2 }));
-    expect(plan([due, loan], REVEAL_END).map((job) => job.kind)).toEqual([
+    expect(plan([due, loan], [], REVEAL_END).map((job) => job.kind)).toEqual([
       "startLiquidation",
       "restartLiquidation",
       "writeOff",
@@ -95,9 +96,9 @@ describe("plan", () => {
   it("orders ids as numbers, so order 10 comes after order 2", () => {
     const orders = [10, 2, 1].map((id) => order(id, { status: "Revealed" }));
     const entry = market(auction({ status: "Cleared", nextOrderId: 11 }), orders);
-    expect(plan([entry], REVEAL_END).map((job) => ("orderId" in job ? job.orderId : -1))).toEqual([
-      1, 2, 10,
-    ]);
+    expect(
+      plan([entry], [], REVEAL_END).map((job) => ("orderId" in job ? job.orderId : -1))
+    ).toEqual([1, 2, 10]);
   });
 });
 
@@ -149,5 +150,61 @@ describe("isDone", () => {
       false
     );
     expect(isDone(market(auction()))).toBe(false);
+  });
+});
+
+function calendar(changes: Partial<CalendarView> = {}, nextSlot = 0): TrackedCalendar {
+  return {
+    view: {
+      id: 4,
+      purchase: "CUSD",
+      collateral: "CCOL",
+      termDays: 7,
+      firstCommitStart: 10_000n,
+      every: 1_000n,
+      openAhead: 100n,
+      slots: 3,
+      ended: false,
+      ...changes,
+    },
+    nextSlot,
+  };
+}
+
+describe("calendars", () => {
+  it("opens a slot from its opening second and not a second before", () => {
+    expect(plan([], [calendar()], 9_899n)).toEqual([]);
+    expect(plan([], [calendar()], 9_900n)).toEqual([
+      { kind: "openScheduled", scheduleId: 4, slot: 0 },
+    ]);
+  });
+
+  it("skips a slot whose commit window has started and never opens past the last slot", () => {
+    expect(plan([], [calendar()], 10_000n)).toEqual([]);
+    expect(plan([], [calendar()], 10_900n)).toEqual([
+      { kind: "openScheduled", scheduleId: 4, slot: 1 },
+    ]);
+    expect(plan([], [calendar({}, 3)], 9_900n)).toEqual([]);
+    expect(plan([], [calendar()], 12_000n)).toEqual([]);
+  });
+
+  it("asks for the next slot once one has opened, and nothing from an ended calendar", () => {
+    expect(plan([], [calendar({}, 1)], 9_900n)).toEqual([]);
+    expect(plan([], [calendar({}, 1)], 10_900n)).toEqual([
+      { kind: "openScheduled", scheduleId: 4, slot: 1 },
+    ]);
+    expect(plan([], [calendar({ ended: true })], 9_900n)).toEqual([]);
+  });
+
+  it("opens auctions after sales and before clearing", () => {
+    const loan = market(auction({ id: 1, status: "Cleared", matched: 5n }));
+    loan.sales.set(0, { id: 0, needsRestart: false });
+    const due = market(auction({ id: 2, revealEnd: 0n }));
+    expect(plan([due, loan], [calendar()], 9_900n).map((job) => job.kind)).toEqual([
+      "writeOff",
+      "openScheduled",
+      "clear",
+      "record",
+    ]);
   });
 });

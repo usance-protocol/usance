@@ -35,6 +35,41 @@ export interface Order {
   { tag: "Cancelled"; values: void };
 
 /**
+ * Struct: Terms
+ */
+export interface Terms {
+  bond_bps: number;
+  collateral_token: string;
+  initial_margin_bps: number;
+  liquidation: LiquidationParams;
+  maintenance_margin_bps: number;
+  min_funding: bigint;
+  min_order: bigint;
+  purchase_token: string;
+  rate_cap_ticks: number;
+  repurchase_window: bigint;
+  servicing_fee_bps: number;
+  term_days: number;
+}
+
+/**
+ * Struct: Market
+ */
+export interface Market {
+  paused: boolean;
+  terms: Terms;
+}
+
+/**
+ * Struct: Window
+ */
+export interface Window {
+  commit_end: bigint;
+  commit_start: bigint;
+  reveal_end: bigint;
+}
+
+/**
  * Struct: Auction
  */
 export interface Auction {
@@ -43,6 +78,27 @@ export interface Auction {
   next_order_id: number;
   purchase_decimals: number;
   status: AuctionStatus;
+}
+
+/**
+ * Struct: Calendar
+ */
+export interface Calendar {
+  ended: boolean;
+  schedule: Schedule;
+}
+
+/**
+ * Struct: Schedule
+ */
+export interface Schedule {
+  collateral_token: string;
+  every: bigint;
+  first: Window;
+  open_ahead: bigint;
+  purchase_token: string;
+  slots: number;
+  term_days: number;
 }
 
 /**
@@ -129,7 +185,16 @@ export const Error = {
   23 : { message: "InvalidLiquidation" },
   24 : { message: "NothingOwed" },
   25 : { message: "TokenRoleTaken" },
-  26 : { message: "WrongLocker" }
+  26 : { message: "WrongLocker" },
+  27 : { message: "MarketNotFound" },
+  28 : { message: "MarketPaused" },
+  29 : { message: "ScheduleNotFound" },
+  30 : { message: "ScheduleEnded" },
+  31 : { message: "SlotOutOfRange" },
+  32 : { message: "SlotOpened" },
+  33 : { message: "SlotNotDue" },
+  34 : { message: "SlotMissed" },
+  35 : { message: "InvalidCalendar" }
 } as const
 
 /**
@@ -215,6 +280,18 @@ export interface LockerSetEvent {
 }
 
 /**
+ * Event: MarketSet
+ */
+export interface MarketSetEvent {
+  name: "MarketSet";
+  data: {
+    purchase_token: string;
+    collateral_token: string;
+    terms?: Terms;
+  };
+}
+
+/**
  * Event: PaymentHeld
  */
 export interface PaymentHeldEvent {
@@ -227,6 +304,19 @@ export interface PaymentHeldEvent {
 }
 
 /**
+ * Event: MarketPaused
+ */
+export interface MarketPausedEvent {
+  name: "MarketPaused";
+  data: {
+    purchase_token: string;
+    collateral_token: string;
+    term_days?: number;
+    paused?: boolean;
+  };
+}
+
+/**
  * Event: AuctionFailed
  */
 export interface AuctionFailedEvent {
@@ -234,6 +324,27 @@ export interface AuctionFailedEvent {
   data: {
     auction_id: number;
     matched?: bigint;
+  };
+}
+
+/**
+ * Event: ScheduleAdded
+ */
+export interface ScheduleAddedEvent {
+  name: "ScheduleAdded";
+  data: {
+    schedule_id: number;
+    schedule?: Schedule;
+  };
+}
+
+/**
+ * Event: ScheduleEnded
+ */
+export interface ScheduleEndedEvent {
+  name: "ScheduleEnded";
+  data: {
+    schedule_id: number;
   };
 }
 
@@ -304,6 +415,18 @@ export interface HeldPaymentWithdrawnEvent {
     owner: string;
     to?: string;
     amount?: bigint;
+  };
+}
+
+/**
+ * Event: ScheduledAuctionOpened
+ */
+export interface ScheduledAuctionOpenedEvent {
+  name: "ScheduledAuctionOpened";
+  data: {
+    schedule_id: number;
+    slot?: number;
+    auction_id?: number;
   };
 }
 
@@ -463,7 +586,7 @@ export interface Observation {
   reveal_end: bigint;
   term_days: number;
 }
-    export type ContractEvent = VoidedEvent | SettledEvent | RefundedEvent | RevealedEvent | CommittedEvent | LockerSetEvent | PaymentHeldEvent | AuctionFailedEvent | AuctionClearedEvent | AuctionCreatedEvent | CommitCancelledEvent | AuctionCancelledEvent | ReserveWithdrawnEvent | HeldPaymentWithdrawnEvent | RoleGrantedEvent | RoleRevokedEvent | AdminRenouncedEvent | RoleAdminChangedEvent | AdminTransferCompletedEvent | AdminTransferInitiatedEvent | PausedEvent | UnpausedEvent;
+    export type ContractEvent = VoidedEvent | SettledEvent | RefundedEvent | RevealedEvent | CommittedEvent | LockerSetEvent | MarketSetEvent | PaymentHeldEvent | MarketPausedEvent | AuctionFailedEvent | ScheduleAddedEvent | ScheduleEndedEvent | AuctionClearedEvent | AuctionCreatedEvent | CommitCancelledEvent | AuctionCancelledEvent | ReserveWithdrawnEvent | HeldPaymentWithdrawnEvent | ScheduledAuctionOpenedEvent | RoleGrantedEvent | RoleRevokedEvent | AdminRenouncedEvent | RoleAdminChangedEvent | AdminTransferCompletedEvent | AdminTransferInitiatedEvent | PausedEvent | UnpausedEvent;
     
 export type Error = (typeof Error)[keyof typeof Error];
 

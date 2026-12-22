@@ -29,7 +29,7 @@ This table is updated in the same change that moves a row.
 
 ## On Testnet
 
-Deployed on 21 Dec 2026 by `scripts/testnet/deploy.sh`. Every change by the admin goes through the timelock, which waits 120 ledgers (about ten minutes) on Testnet and two days on Mainnet; the guardian can cancel it meanwhile. The deployment paid to keep every contract live for 120 days, so no user call pays catch-up rent ([storage record](docs/adr/ADR-2026-12-21-storage-lifetime.md)). Every Usance contract below matches the reviewed build by Wasm hash. A redeployment gives new IDs, and this table changes with it.
+Deployed on 21 Dec 2026 by `scripts/testnet/deploy.sh`. Every change by the admin goes through the timelock, which waits 120 ledgers (about ten minutes) on Testnet and two days on Mainnet; the guardian can cancel it meanwhile. The deployment paid to keep every contract live for 120 days, so no user call pays catch-up rent ([storage record](docs/adr/ADR-2026-12-21-storage-lifetime.md)). Every Usance contract below matches the reviewed build by Wasm hash. A redeployment gives new IDs, and this table changes with it. The auction deployed here predates calendars and the guard fixed at deployment; the next deployment adds them.
 
 | Contract                                         | ID                                                                                                                                                                      |
 | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

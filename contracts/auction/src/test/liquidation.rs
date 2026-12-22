@@ -161,7 +161,7 @@ fn a_sale_starts_only_on_an_unsafe_loan_with_a_working_price_under_the_cap() {
     let fixture = Fixture::new();
     let mut config = fixture.config();
     config.liquidation.cap = TARGET + 1;
-    let id = fixture.client.create_auction(&config);
+    let id = fixture.create(&config);
     fixture.set_time(config.commit_start);
     let offer = fixture.offer(id, 3 * K, 400).1;
     let bids = [2 * K, K].map(|amount| fixture.bid(id, amount, 400));

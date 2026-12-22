@@ -10,7 +10,10 @@ use usance_interfaces::locker::LiquidationParams;
 use usance_interfaces::oracle::{OracleError, Price, PriceOracle};
 use usance_locker::{LockerContract, LockerContractClient};
 
-use crate::{commitment::commitment, AuctionConfig, AuctionContract, AuctionContractClient, Side};
+use crate::{
+    commitment::commitment, AuctionConfig, AuctionContract, AuctionContractClient, Error, Side,
+    Terms, Window,
+};
 
 pub mod claim_wasm {
     soroban_sdk::contractimport!(
@@ -103,7 +106,10 @@ impl Fixture {
         let eurc = eurc.address();
         let oracle = MockOracleClient::new(&env, &env.register(MockOracle, ()));
         oracle.set_price(&EUR_USD);
-        let id = env.register(AuctionContract, (admin.clone(), guardian.clone()));
+        let id = env.register(
+            AuctionContract,
+            (admin.clone(), guardian.clone(), oracle.address.clone()),
+        );
         let client = AuctionContractClient::new(&env, &id);
         let claim_wasm = env.deployer().upload_contract_wasm(claim_wasm::WASM);
         let locker_id = env.register(
@@ -156,6 +162,20 @@ impl Fixture {
         }
     }
 
+    pub fn create(&self, config: &AuctionConfig) -> u32 {
+        let (terms, window) = split(config);
+        self.client.create_auction(&terms, &window)
+    }
+
+    pub fn try_create(
+        &self,
+        config: &AuctionConfig,
+    ) -> Result<Result<u32, soroban_sdk::ConversionError>, Result<Error, soroban_sdk::InvokeError>>
+    {
+        let (terms, window) = split(config);
+        self.client.try_create_auction(&terms, &window)
+    }
+
     pub fn sign_only(&self, signer: &Address, fn_name: &str, args: Vec<Val>) {
         self.sign_only_at(&self.client.address, signer, fn_name, args);
     }
@@ -187,7 +207,7 @@ impl Fixture {
     }
 
     pub fn in_commit_phase(&self) -> u32 {
-        let id = self.client.create_auction(&self.config());
+        let id = self.create(&self.config());
         self.set_time(START + HOUR);
         id
     }
@@ -280,4 +300,28 @@ impl Fixture {
     pub fn after_reveal(&self) {
         self.set_time(START + 25 * HOUR);
     }
+}
+
+pub fn split(config: &AuctionConfig) -> (Terms, Window) {
+    (
+        Terms {
+            purchase_token: config.purchase_token.clone(),
+            collateral_token: config.collateral_token.clone(),
+            term_days: config.term_days,
+            rate_cap_ticks: config.rate_cap_ticks,
+            min_funding: config.min_funding,
+            min_order: config.min_order,
+            bond_bps: config.bond_bps,
+            initial_margin_bps: config.initial_margin_bps,
+            maintenance_margin_bps: config.maintenance_margin_bps,
+            servicing_fee_bps: config.servicing_fee_bps,
+            repurchase_window: config.repurchase_window,
+            liquidation: config.liquidation.clone(),
+        },
+        Window {
+            commit_start: config.commit_start,
+            commit_end: config.commit_end,
+            reveal_end: config.reveal_end,
+        },
+    )
 }
