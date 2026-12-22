@@ -25,9 +25,16 @@ import type {
 } from "../../domain/rows.js";
 import type { Archive, ArchivedEvent, Deployment, Folder, Window } from "../../ports/archive.js";
 import type { Projection } from "../../ports/projection.js";
-import { auctionConfig, schedule, seriesParams, terms, toJson } from "./codecs.js";
-import { migrations } from "./migrations.js";
-import { PROJECTION_TABLES, type Database } from "./schema.js";
+import {
+  auctionConfig,
+  migrations,
+  PROJECTION_TABLES,
+  schedule,
+  seriesParams,
+  terms,
+  toJson,
+  type Database,
+} from "@usance/store";
 
 export class ArchiveError extends Error {
   override name = "ArchiveError";
