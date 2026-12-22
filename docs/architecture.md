@@ -6,7 +6,7 @@ Usance is one repository with three tiers. Each tier uses the pattern that fits 
 usance/
 ├── contracts/     Soroban contracts and pure Rust libraries (Cargo workspace)
 ├── services/      keeper, indexer, read API (TypeScript)
-├── packages/      sdk: contract bindings and shared helpers (TypeScript)
+├── packages/      sdk: contract bindings; store: the indexed tables (TypeScript)
 ├── apps/          web app, docs site (TypeScript)
 ├── docs/          PRD, ADRs, standards
 └── scripts/       preflight and tooling
@@ -19,9 +19,10 @@ usance/
 ```
 apps  ->  packages/sdk  ->  contract interfaces
 services  ->  packages/sdk  ->  contract interfaces
+indexer, api  ->  packages/store
 ```
 
-Nothing in `contracts/` depends on TypeScript. Apps and services never talk to a contract except through `packages/sdk`.
+Nothing in `contracts/` depends on TypeScript. Apps and services never talk to a contract except through `packages/sdk`. Services never import each other: the indexer writes the tables `packages/store` defines (schema, migrations, codecs) and the API reads them.
 
 ## Contracts: functional core, thin contract shell
 
@@ -75,7 +76,7 @@ services/<name>/src/
 - The domain imports ports, never adapters.
 - The indexer is a projection: it keeps every contract event in its own archive and folds them, in order, into tables. Every table can be rebuilt from that archive alone, without the network. A Rust test writes a whole market run and the contracts' final state; folding its events must reach that state.
 - The keeper's jobs are idempotent. Running two copies, or the same job twice, changes nothing.
-- The API is read-only. It never signs and never holds a key that can move funds.
+- The API is read-only. It never signs and never holds a key that can move funds. Its database connections refuse writes (`default_transaction_read_only`) and cut off slow statements, and every answer is serialised through its published schema.
 
 ## Web app: features over layers, atoms for the UI kit
 
