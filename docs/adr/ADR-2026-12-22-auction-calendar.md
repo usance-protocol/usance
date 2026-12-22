@@ -1,8 +1,8 @@
 # ADR: Auction calendar
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-22
-- Decided by: (filled in by the maintainer)
+- Decided by: Signor1, 22 Dec 2026
 
 ## In plain words
 
@@ -64,6 +64,15 @@ Option 5.
 
 - **Tests, red then green, including attacks.** Each refusal in decision 3 at its boundary second; a term changed by governance between two slots appears in the second auction and not the first; a paused source refuses an opening; ending a calendar or pausing a market leaves an open auction able to clear, settle and refund; a stranger cannot set a market, add, end or resume; the guardian can end and pause but not add or resume; `create_auction` no longer accepts an oracle; 27 slots are refused; two keepers race to open one slot on the local network and one auction results. Then on Testnet, through the timelock, with the keeper opening every auction.
 - **Interface and storage change.** The auction gains market and calendar functions, views, records and events, and loses the oracle field from callers' configs. The contracts have no upgrade function, so Testnet gains this through a fresh deployment after the running lifecycle test ends; whether contracts should become upgradeable is a separate decision with its own ADR.
+
+## Built (22 Dec 2026)
+
+- **Contract.** The auction takes the guard at construction (`oracle`); `create_auction(terms, window)` and every calendar auction use it, and no caller can name a price source. The failing test came first: before the change an auction accepted another oracle. `set_market`, `pause_market` (admin or guardian), `resume_market` and `add_schedule` (admin), `end_schedule` (admin or guardian), `open_scheduled` (anyone), and the views `market`, `schedule`, `opened`, `oracle`. Opening is allowed from `commit_start − open_ahead` up to, not at, `commit_start`; `open_ahead` is at most `every`; at most 26 slots. The auction Wasm grew from 55 KB to 66 KB.
+- **Tests.** Six calendar tests cover each refusal at its boundary second, live terms (a change between two slots reaches only the second), a refused price, pause and end leaving an open auction able to clear and refund, and who may call what. Fourteen faults planted in the contract each fail one of them. The recorded market run now sets a market, opens a slot, ends one calendar, keeps another and changes terms while paused; all 19 auction events must fire.
+- **Indexer.** Migration `2026-12-22-calendar` adds `market_terms`, `calendars` and `calendar_slots`, folded from the new events and checked against the contracts' own views; five planted faults each fail the test.
+- **Keeper.** An `openScheduled` job, after sale restarts and before clearing, opens the next slot that has not started, moves on when the chain says a slot is opened or missed, reports a refused price as a health problem, and keeps markets, calendars and opened-slot markers in its rent set; the derived keys match the recorded run.
+- **Local network.** The guard there has no price source, so both keepers refused to open the calendar's auction in simulation, paid nothing, and health reported it: the safety check working on a real network. Opening with a working price is shown by the contract tests and will be shown on Testnet.
+- **Testnet tooling.** `deploy.sh` passes the guard to the auction; `create-auction.sh` takes terms and a window; `add-calendar.sh` sets a market and adds a calendar through the timelock. The fresh deployment follows once the running lifecycle test ends.
 
 ## Open items
 
