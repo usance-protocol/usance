@@ -173,8 +173,44 @@ const calendar: Migration = {
   },
 };
 
+const reads: Migration = {
+  async up(db: Kysely<unknown>) {
+    await db.schema
+      .createIndex("auctions_status")
+      .on("auctions")
+      .columns(["status", "auction_id"])
+      .execute();
+    await db.schema
+      .createIndex("obligations_borrower")
+      .on("obligations")
+      .column("borrower")
+      .execute();
+    await db.schema
+      .createIndex("claim_balances_holder")
+      .on("claim_balances")
+      .column("holder")
+      .execute();
+    await db.schema.createIndex("held_owner").on("held").column("owner").execute();
+    await db.schema
+      .createIndex("sales_open")
+      .on("sales")
+      .columns(["open", "series_id", "sale_id"])
+      .execute();
+    await db.schema
+      .createIndex("events_auction_id")
+      .on("events")
+      .expression(sql`(data ->> 'auction_id')`)
+      .where(sql.ref("source"), "=", "auction")
+      .execute();
+  },
+};
+
 export const migrations: MigrationProvider = {
   async getMigrations() {
-    return { "2026-12-21-initial": initial, "2026-12-22-calendar": calendar };
+    return {
+      "2026-12-21-initial": initial,
+      "2026-12-22-calendar": calendar,
+      "2026-12-22-reads": reads,
+    };
   },
 };
