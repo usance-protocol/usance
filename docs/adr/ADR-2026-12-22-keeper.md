@@ -59,7 +59,14 @@ Step 1, the market jobs (22 Dec 2026):
 - Tests: the plan at the second each job falls due and the second before, and its order; the loop against an in-memory chain (stops reading final orders, keeps a borrower while another bid can open a loan, records once, the due and balance problems, the time budget); every send outcome, including a queued copy at its expiry; the secret file. Eleven faults planted in those paths each fail a test.
 - On a local network (`stellar/quickstart` pinned by digest, protocol 30), two keepers with separate accounts raced one failed auction and one cancelled by the guardian: the clear and all six refunds landed exactly once, each loser's copy failed on chain after both had simulated, every lender got every unit back, and the role check found the admin's roles and none for the keeper key. It runs in the full preflight and in CI (`keeper-network`).
 
-Still to come: the rent job with its key list checked against the Rust contracts, and the Testnet lifecycle with the keeper doing every permissionless step.
+Step 2, rent (22 Dec 2026):
+
+- The keeper derives the ledger key of every Usance instance, its code and every live shared record from what it reads on chain: auctions and results of live auctions, series and claim-token supply while claims are outstanding, open sales, rate-feed windows and markers, reserves, recorded collateral, token roles, the guard's records, and the OpenZeppelin role records of the auction, locker, guard and timelock. It reads their TTL with `getLedgerEntries` (200 keys a request, the limit in `stellar-rpc` `get_ledger_entries.go`) and extends whatever has under 60 days to 120 days in groups of 100, each code entry alone, splitting a group or shortening one entry's extension when a transaction would cost more than the rent ceiling.
+- The order-tree nodes are left out: each is written with 46 days of life and read only inside its auction's reveal window, so a reveal never pays to extend one, while extending every node to 120 days would pay for entries that are never read again.
+- The Rust lifecycle test now also writes every contract data key the auction, locker, rate feed and claim tokens hold, before clearing and at the end, with what the keeper would read; the derived keys must cover every shared record, and anything derived but absent must be a record the contract writes only sometimes. Ten faults planted in the derivation and the schedule each fail a test. The guard's `Record` and `Paused` keys follow the same shape as the auction's checked `Role` key but are not in that fixture; the timelock's `ScheduledBy` records are not derived, because no view lists queued operations.
+- On the local network, one pass extended 29 entries to 120 days (24 of 26 shared records were below 60 days, plus their code) for 190.9 XLM at Testnet-level prices; users' orders were untouched and a second pass extended nothing.
+
+Still to come: the Testnet lifecycle with the keeper doing every permissionless step.
 
 ## Consequences
 
