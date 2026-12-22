@@ -1,0 +1,35 @@
+import type {
+  AuctionRow,
+  ClaimBalanceRow,
+  ClaimTokenRow,
+  HeldRow,
+  Market,
+  ObligationRow,
+  OrderRow,
+  RateRow,
+  ReserveRow,
+  SaleRow,
+  SeriesRow,
+} from "../domain/rows.js";
+
+export interface Projection {
+  auction(auctionId: number): Promise<AuctionRow | undefined>;
+  putAuction(row: AuctionRow): Promise<void>;
+  order(auctionId: number, orderId: number): Promise<OrderRow | undefined>;
+  putOrder(row: OrderRow): Promise<void>;
+  series(seriesId: number): Promise<SeriesRow | undefined>;
+  putSeries(row: SeriesRow): Promise<void>;
+  obligation(seriesId: number, borrower: string): Promise<ObligationRow | undefined>;
+  putObligation(row: ObligationRow): Promise<void>;
+  sale(seriesId: number, saleId: number): Promise<SaleRow | undefined>;
+  putSale(row: SaleRow): Promise<void>;
+  claimBalance(seriesId: number, holder: string): Promise<ClaimBalanceRow | undefined>;
+  putClaimBalance(row: ClaimBalanceRow): Promise<void>;
+  held(market: Market, token: string, owner: string): Promise<HeldRow | undefined>;
+  putHeld(row: HeldRow): Promise<void>;
+  reserve(market: Market, token: string): Promise<ReserveRow | undefined>;
+  putReserve(row: ReserveRow): Promise<void>;
+  addRate(row: RateRow): Promise<void>;
+  claimToken(contract: string): Promise<ClaimTokenRow | undefined>;
+  addClaimToken(row: ClaimTokenRow): Promise<void>;
+}

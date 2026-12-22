@@ -1,0 +1,85 @@
+import type {
+  AuctionRow,
+  ClaimBalanceRow,
+  ClaimTokenRow,
+  HeldRow,
+  Market,
+  ObligationRow,
+  OrderRow,
+  RateRow,
+  ReserveRow,
+  SaleRow,
+  SeriesRow,
+} from "../../src/domain/rows.js";
+import type { Projection } from "../../src/ports/projection.js";
+
+export class MemoryProjection implements Projection {
+  readonly auctions = new Map<number, AuctionRow>();
+  readonly orders = new Map<string, OrderRow>();
+  readonly seriesRows = new Map<number, SeriesRow>();
+  readonly obligations = new Map<string, ObligationRow>();
+  readonly sales = new Map<string, SaleRow>();
+  readonly claimBalances = new Map<string, ClaimBalanceRow>();
+  readonly helds = new Map<string, HeldRow>();
+  readonly reserves = new Map<string, ReserveRow>();
+  readonly rates: RateRow[] = [];
+  readonly claimTokens = new Map<string, ClaimTokenRow>();
+
+  async auction(auctionId: number) {
+    return this.auctions.get(auctionId);
+  }
+  async putAuction(row: AuctionRow) {
+    this.auctions.set(row.auctionId, row);
+  }
+  async order(auctionId: number, orderId: number) {
+    return this.orders.get(`${auctionId}/${orderId}`);
+  }
+  async putOrder(row: OrderRow) {
+    this.orders.set(`${row.auctionId}/${row.orderId}`, row);
+  }
+  async series(seriesId: number) {
+    return this.seriesRows.get(seriesId);
+  }
+  async putSeries(row: SeriesRow) {
+    this.seriesRows.set(row.seriesId, row);
+  }
+  async obligation(seriesId: number, borrower: string) {
+    return this.obligations.get(`${seriesId}/${borrower}`);
+  }
+  async putObligation(row: ObligationRow) {
+    this.obligations.set(`${row.seriesId}/${row.borrower}`, row);
+  }
+  async sale(seriesId: number, saleId: number) {
+    return this.sales.get(`${seriesId}/${saleId}`);
+  }
+  async putSale(row: SaleRow) {
+    this.sales.set(`${row.seriesId}/${row.saleId}`, row);
+  }
+  async claimBalance(seriesId: number, holder: string) {
+    return this.claimBalances.get(`${seriesId}/${holder}`);
+  }
+  async putClaimBalance(row: ClaimBalanceRow) {
+    this.claimBalances.set(`${row.seriesId}/${row.holder}`, row);
+  }
+  async held(market: Market, token: string, owner: string) {
+    return this.helds.get(`${market}/${token}/${owner}`);
+  }
+  async putHeld(row: HeldRow) {
+    this.helds.set(`${row.market}/${row.token}/${row.owner}`, row);
+  }
+  async reserve(market: Market, token: string) {
+    return this.reserves.get(`${market}/${token}`);
+  }
+  async putReserve(row: ReserveRow) {
+    this.reserves.set(`${row.market}/${row.token}`, row);
+  }
+  async addRate(row: RateRow) {
+    this.rates.push(row);
+  }
+  async claimToken(contract: string) {
+    return this.claimTokens.get(contract);
+  }
+  async addClaimToken(row: ClaimTokenRow) {
+    this.claimTokens.set(row.contract, row);
+  }
+}
