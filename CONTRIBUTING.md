@@ -84,6 +84,8 @@ Do not bypass hooks with `--no-verify`. If a hook is wrong, fix the hook in its 
 
 Add a crate or package only in the change that uses it, at an exact version, with the reason in the pull request.
 
+When an advisory reaches a package we only get through another one, and that one has no fixed release yet, pin the patched version in `overrides` in `pnpm-workspace.yaml`, scoped to the exact parent version (`"@stellar/stellar-sdk@17.5.0>axios"`). The override stops matching when the parent is upgraded; delete it then.
+
 ## Working with AI agents
 
 As the person driving an agent, you are responsible for its output: you accept or reject its ADRs, you review and run what it wrote, and you make the commit.
