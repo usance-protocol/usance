@@ -68,11 +68,12 @@ services/<name>/src/
 ├── domain/      rules: what is clearable, what is liquidatable, how an event changes a row
 ├── ports/       interfaces the domain needs: chain reader, transaction sender, store, clock
 ├── adapters/    Stellar RPC, Postgres, HTTP
+├── <name>.ts    the loop that moves data between ports
 └── main.ts      wiring
 ```
 
 - The domain imports ports, never adapters.
-- The indexer is a projection: it folds contract events, in order, into tables. Every table can be rebuilt from events alone.
+- The indexer is a projection: it keeps every contract event in its own archive and folds them, in order, into tables. Every table can be rebuilt from that archive alone, without the network. A Rust test writes a whole market run and the contracts' final state; folding its events must reach that state.
 - The keeper's jobs are idempotent. Running two copies, or the same job twice, changes nothing.
 - The API is read-only. It never signs and never holds a key that can move funds.
 

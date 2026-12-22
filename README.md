@@ -8,20 +8,21 @@ In trade finance, usance is the agreed time allowed to pay a bill.
 
 ## What is built so far
 
-| Part                                                               | State                                 |
-| ------------------------------------------------------------------ | ------------------------------------- |
-| Repository, tooling and standards                                  | Done                                  |
-| Contract libraries: interest maths, order tree, clearing rule      | Done, tested                          |
-| Auction contract: commit, reveal, clear, settle, refund            | Done, tested; on Testnet              |
-| Claim token, locker: repay, collateral, liquidation, redemption    | Done, tested; on Testnet              |
-| Oracle guard: median of independent sources                        | Done, tested; on Testnet              |
-| Rate feed                                                          | Done, tested; on Testnet              |
-| Post-quantum accounts: ML-DSA wallets work with no contract change | Tested with real signatures           |
-| Hybrid admin: ML-DSA verifier for OpenZeppelin smart accounts      | Done, tested; on Testnet, not audited |
-| Timelock: admin changes wait, guardian can cancel                  | Done, tested; on Testnet, not audited |
-| TypeScript SDK: generated contract clients, sealed-bid hashing     | Done, tested                          |
-| Keeper, indexer, API                                               | Not started                           |
-| Web app and docs site                                              | Not started                           |
+| Part                                                                | State                                 |
+| ------------------------------------------------------------------- | ------------------------------------- |
+| Repository, tooling and standards                                   | Done                                  |
+| Contract libraries: interest maths, order tree, clearing rule       | Done, tested                          |
+| Auction contract: commit, reveal, clear, settle, refund             | Done, tested; on Testnet              |
+| Claim token, locker: repay, collateral, liquidation, redemption     | Done, tested; on Testnet              |
+| Oracle guard: median of independent sources                         | Done, tested; on Testnet              |
+| Rate feed                                                           | Done, tested; on Testnet              |
+| Post-quantum accounts: ML-DSA wallets work with no contract change  | Tested with real signatures           |
+| Hybrid admin: ML-DSA verifier for OpenZeppelin smart accounts       | Done, tested; on Testnet, not audited |
+| Timelock: admin changes wait, guardian can cancel                   | Done, tested; on Testnet, not audited |
+| TypeScript SDK: generated contract clients, sealed-bid hashing      | Done, tested                          |
+| Indexer: permanent event archive in Postgres, tables folded from it | Done, tested; follows Testnet         |
+| Keeper, API                                                         | Not started                           |
+| Web app and docs site                                               | Not started                           |
 
 This table is updated in the same change that moves a row.
 
@@ -62,6 +63,7 @@ The flow is described in [the timelock record](docs/adr/ADR-2026-12-21-timelock.
 | Stellar CLI | 30.0.1                                                                    |
 | Node.js     | 26, the active long-term line (see `.nvmrc`)                              |
 | pnpm        | 12, pinned in `package.json`; install any pnpm and it switches to the pin |
+| PostgreSQL  | 18, for the indexer and its tests                                         |
 
 ## Run it
 
@@ -69,7 +71,7 @@ The flow is described in [the timelock record](docs/adr/ADR-2026-12-21-timelock.
 npm install -g pnpm   # once
 pnpm install     # tooling and git hooks
 pnpm test        # contract tests
-pnpm -r test     # TypeScript tests
+pnpm -r test     # TypeScript tests (the indexer's need Postgres, see CONTRIBUTING)
 pnpm build       # compile contracts to Wasm
 ./scripts/preflight.sh
 ```
@@ -78,11 +80,13 @@ pnpm build       # compile contracts to Wasm
 
 ```
 contracts/   Soroban contracts and pure Rust libraries (Cargo workspace)
+packages/    the TypeScript SDK: generated contract clients and the sealed-bid hash
+services/    the indexer; the keeper and the API follow
 docs/        product requirements, architecture, standards, decision records
-scripts/     preflight and checks
+scripts/     preflight, checks and the Testnet scripts
 ```
 
-Services, the SDK and the apps are added as they are built. See [`docs/architecture.md`](docs/architecture.md).
+The apps are added as they are built. See [`docs/architecture.md`](docs/architecture.md).
 
 ## How this is built
 
