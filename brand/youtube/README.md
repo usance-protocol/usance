@@ -6,6 +6,8 @@ For each upload: the video file, the thumbnail and the captions file below, then
 
 ## 1. How Usance works
 
+Published: https://youtu.be/qqXx-rpBMJA
+
 - File: `brand/motion/usance-explained-1080p.mp4` (2:41, 1920 by 1080, 60 fps)
 - Thumbnail: `usance-explained-thumbnail.png` (1280 by 720)
 - Captions: `usance-explained.en.srt`, English
@@ -42,10 +44,12 @@ Chapters
 2:24 A public term rate
 2:32 Live on Testnet
 
-Technical overview: <link to the technical film>
+Technical overview: https://youtu.be/YUA5L8NwBkI
 ```
 
 ## 2. Usance under the hood
+
+Published: https://youtu.be/YUA5L8NwBkI
 
 - File: `brand/motion/usance-technical-1080p.mp4` (4:59, 1920 by 1080, 60 fps)
 - Thumbnail: `usance-technical-thumbnail.png` (1280 by 720)
@@ -97,9 +101,9 @@ EIP-4626 and OpenZeppelin ERC4626.sol (rounding direction)
 OpenZeppelin Stellar Contracts
 NIST FIPS 204 (ML-DSA)
 
-The plain-language version: <link to How Usance works>
+The plain-language version: https://youtu.be/qqXx-rpBMJA
 ```
 
 ## After upload
 
-Send the two video IDs. The web app embeds them as described in `docs/web-metadata.md`, section 7.
+The web app embeds both as described in `docs/web-metadata.md`, section 7. Each description links to the other film; paste the updated descriptions into YouTube.
