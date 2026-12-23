@@ -1,0 +1,1293 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Usance explained</title>
+    <style>
+      @font-face {
+        font-family: "Mona Sans";
+        src: url(../../../fonts/MonaSans[wdth,wght].ttf);
+        font-weight: 200 900;
+        font-stretch: 75% 125%;
+      }
+      @font-face {
+        font-family: "Martian Mono";
+        src: url(../../../fonts/MartianMono[wdth,wght].ttf);
+        font-weight: 100 800;
+        font-stretch: 75% 112.5%;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: #ecebe6;
+        color: #2a2d3a;
+        font-family: "Mona Sans";
+      }
+      #bg {
+        position: absolute;
+        inset: 0;
+        background: #2a2d3a;
+        opacity: 0;
+      }
+      .scene {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+      }
+      .abs {
+        position: absolute;
+      }
+      .h {
+        font-size: 76px;
+        line-height: 0.98;
+        font-weight: 600;
+        font-stretch: 116%;
+        letter-spacing: -0.035em;
+      }
+      .grey {
+        color: #565a68;
+      }
+      .mono {
+        font-family: "Martian Mono";
+        font-stretch: 87.5%;
+        font-weight: 500;
+        letter-spacing: 0.07em;
+        text-transform: uppercase;
+      }
+      svg {
+        overflow: visible;
+      }
+      text {
+        font-family: "Martian Mono";
+        font-stretch: 87.5%;
+      }
+      .big {
+        font-family: "Mona Sans";
+        font-stretch: 112%;
+        font-weight: 560;
+        letter-spacing: -0.03em;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="bg"></div>
+    <div id="root"></div>
+    <script>
+      const GLYPHS = __GLYPHS__;
+      const DUR = __DUR__;
+      const C = {
+        g: "#ECEBE6",
+        r: "#F6F5F1",
+        s: "#E2E1DA",
+        s2: "#D4D3CC",
+        i: "#2A2D3A",
+        i2: "#565A68",
+        i3: "#8A8D98",
+        c: "#2F5BFF",
+        c2: "#7A96FF",
+        c3: "#C9D4FF",
+        gr: "#353949",
+        dk: "#1F212B",
+        loss: "#B42F18",
+        gain: "#15693F",
+        paper: "#FFFFFF",
+      };
+      const clamp = (v) => Math.min(1, Math.max(0, v));
+      const seg = (t, a, b) => clamp((t - a) / (b - a));
+      const oE = (x) => (x === 1 ? 1 : 1 - Math.pow(2, -10 * x));
+      const oC = (x) => 1 - Math.pow(1 - x, 3);
+      const ioC = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+      const ioQ = (x) => (x < 0.5 ? 16 * x ** 5 : 1 - Math.pow(-2 * x + 2, 5) / 2);
+      const lerp = (a, b, k) => a + (b - a) * k;
+      const rise = (lt, a, d = 0.7) => oE(seg(lt, a, a + d));
+      const root = document.getElementById("root"),
+        bg = document.getElementById("bg");
+      const $ = (tag, cls, parent, html) => {
+        const e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (html !== undefined) e.innerHTML = html;
+        parent.appendChild(e);
+        return e;
+      };
+      const place = (e, x, y, w) => {
+        e.style.left = x + "px";
+        e.style.top = y + "px";
+        if (w) e.style.width = w + "px";
+        return e;
+      };
+      const show = (e, k, dy = 24, blur = 0) => {
+        e.style.opacity = k;
+        e.style.transform = `translateY(${(1 - k) * dy}px)`;
+        e.style.filter = blur && k < 1 ? `blur(${(1 - k) * blur}px)` : "";
+      };
+      const T = (e, x, y, s = 1, r = 0) =>
+        e.setAttribute("transform", `translate(${x} ${y}) rotate(${r}) scale(${s})`);
+      const O = (e, v) => e.setAttribute("opacity", v);
+      const K = (root, k) => root.querySelector(`[data-k="${k}"]`);
+      const fmt = (n) => Math.round(n).toLocaleString("en-US");
+
+      const PEOPLE = {
+        A: {
+          skin: "#8A5A36",
+          skinD: "#6B4226",
+          hair: "#14151B",
+          suit: C.i,
+          trousers: "#1B1D26",
+          shirt: C.g,
+          tie: C.c,
+          glasses: true,
+          beard: false,
+          style: "flat",
+        },
+        B: {
+          skin: "#E9BC95",
+          skinD: "#D9A57E",
+          hair: "#7A3E1D",
+          suit: C.c,
+          trousers: C.i,
+          shirt: C.g,
+          tie: null,
+          glasses: false,
+          beard: true,
+          style: "side",
+        },
+        G: {
+          skin: "#C68E64",
+          skinD: "#A9744E",
+          hair: "#3A3E4D",
+          suit: C.i3,
+          trousers: C.i2,
+          shirt: C.s,
+          tie: null,
+          glasses: false,
+          beard: false,
+          style: "flat",
+        },
+        L: {
+          skin: "#B07A52",
+          skinD: "#8E6040",
+          hair: "#2A2D3A",
+          suit: C.i2,
+          trousers: C.i,
+          shirt: C.g,
+          tie: null,
+          glasses: true,
+          beard: false,
+          style: "short",
+        },
+      };
+      function person(id, who, extraR = "", extraL = "") {
+        const p = PEOPLE[who];
+        const hair =
+          p.style === "flat"
+            ? `<rect x="-46" y="-392" width="92" height="26" fill="${p.hair}"/>`
+            : p.style === "side"
+              ? `<rect x="-46" y="-392" width="92" height="22" fill="${p.hair}"/><rect x="-46" y="-392" width="22" height="46" fill="${p.hair}"/>`
+              : `<rect x="-46" y="-388" width="92" height="16" fill="${p.hair}"/>`;
+        const face = `<rect x="-44" y="-380" width="88" height="94" fill="${p.skin}"/>${hair}
+<rect x="-52" y="-344" width="8" height="18" fill="${p.skin}"/><rect x="44" y="-344" width="8" height="18" fill="${p.skin}"/>
+<g data-k="${id}-eyes"><rect x="-26" y="-342" width="10" height="9" fill="#14151B"/><rect x="16" y="-342" width="10" height="9" fill="#14151B"/></g>
+${p.glasses ? `<rect x="-36" y="-350" width="30" height="22" fill="none" stroke="${C.g}" stroke-width="4"/><rect x="6" y="-350" width="30" height="22" fill="none" stroke="${C.g}" stroke-width="4"/><rect x="-6" y="-342" width="12" height="4" fill="${C.g}"/>` : ""}
+${p.beard ? `<rect x="-44" y="-322" width="88" height="36" fill="${p.hair}"/><rect x="-16" y="-314" width="32" height="7" fill="${p.skin}"/>` : `<rect x="-14" y="-310" width="28" height="5" fill="${p.skinD}"/>`}`;
+        const arm = (side, extra) =>
+          `<g data-k="${id}-a${side}"><rect x="-15" y="0" width="30" height="132" fill="${p.suit}"/><rect x="-15" y="128" width="30" height="26" fill="${p.skin}"/>${extra}</g>`;
+        return `<g data-k="${id}">
+<g data-k="${id}-ll"><rect x="-48" y="-124" width="40" height="124" fill="${p.trousers}"/><rect x="-54" y="-12" width="50" height="12" fill="#14151B"/></g>
+<g data-k="${id}-lr"><rect x="8" y="-124" width="40" height="124" fill="${p.trousers}"/><rect x="4" y="-12" width="50" height="12" fill="#14151B"/></g>
+<rect x="-62" y="-276" width="124" height="160" fill="${p.suit}"/>
+<rect x="-16" y="-276" width="32" height="64" fill="${p.shirt}"/>${p.tie ? `<rect x="-7" y="-270" width="14" height="74" fill="${p.tie}"/>` : ""}
+<rect x="-14" y="-292" width="28" height="20" fill="${p.skinD}"/>
+${face}
+<g data-k="${id}-pl" transform="translate(-74 -268)">${arm("l", extraL)}</g>
+<g data-k="${id}-pr" transform="translate(74 -268)">${arm("r", extraR)}</g>
+</g>`;
+      }
+      function pose(root, id, x, y, s, o = {}) {
+        const g = K(root, id);
+        if (!g) return;
+        T(g, x, y + (o.bob || 0), s * (o.flip ? -1 : 1) === s ? s : s);
+        if (o.flip)
+          g.setAttribute("transform", `translate(${x} ${y + (o.bob || 0)}) scale(${-s} ${s})`);
+        const al = K(root, id + "-al"),
+          ar = K(root, id + "-ar");
+        if (al) al.setAttribute("transform", `rotate(${o.al || 0})`);
+        if (ar) ar.setAttribute("transform", `rotate(${-(o.ar || 0)})`);
+        const ll = K(root, id + "-ll"),
+          lr = K(root, id + "-lr");
+        if (ll)
+          ll.setAttribute("transform", `rotate(${o.walk ? Math.sin(o.walk) * 9 : 0} -28 -124)`);
+        if (lr)
+          lr.setAttribute("transform", `rotate(${o.walk ? -Math.sin(o.walk) * 9 : 0} 28 -124)`);
+        const ey = K(root, id + "-eyes");
+        if (ey)
+          ey.setAttribute(
+            "transform",
+            o.blink ? "translate(0 -337.5) scale(1 .15) translate(0 337.5)" : ""
+          );
+      }
+      const blinkAt = (lt, seed) => (lt + seed) % 3.7 < 0.12;
+
+      const TBILL = (w = 150, label = "T-BILL") =>
+        `<g><rect x="0" y="0" width="${w}" height="${w * 0.64}" fill="${C.paper}" stroke="${C.i}" stroke-width="4"/><rect x="${w * 0.1}" y="${w * 0.12}" width="${w * 0.4}" height="${w * 0.07}" fill="${C.i}"/><rect x="${w * 0.1}" y="${w * 0.27}" width="${w * 0.62}" height="${w * 0.04}" fill="${C.i3}"/><rect x="${w * 0.1}" y="${w * 0.36}" width="${w * 0.5}" height="${w * 0.04}" fill="${C.i3}"/><rect x="${w * 0.76}" y="${w * 0.1}" width="${w * 0.12}" height="${w * 0.12}" fill="${C.c}"/><text x="${w * 0.1}" y="${w * 0.56}" font-size="${w * 0.075}" fill="${C.i2}" font-weight="600">${label}</text></g>`;
+      const COIN = (s = 70, label = "USDC") =>
+        `<g><rect x="0" y="0" width="${s}" height="${s}" fill="${C.c}"/><rect x="${s * 0.1}" y="${s * 0.1}" width="${s * 0.8}" height="${s * 0.8}" fill="none" stroke="${C.c3}" stroke-width="${s * 0.04}"/><text x="${s / 2}" y="${s * 0.6}" text-anchor="middle" font-size="${s * 0.22}" fill="#fff" font-weight="600">${label}</text></g>`;
+      const ENV = (w = 220, sealC = C.c, hash = "") =>
+        `<g><rect x="0" y="0" width="${w}" height="${w * 0.62}" fill="${C.r}" stroke="${C.i}" stroke-width="4"/><path d="M0 0L${w / 2} ${w * 0.34}L${w} 0" fill="none" stroke="${C.i}" stroke-width="4"/><rect x="${w / 2 - w * 0.07}" y="${w * 0.27}" width="${w * 0.14}" height="${w * 0.14}" fill="${sealC}"/><text x="${w / 2}" y="${w * 0.55}" text-anchor="middle" font-size="${w * 0.062}" fill="${C.i2}">${hash}</text></g>`;
+      const SLIP = (w, l1, l2, l3) =>
+        `<g><rect x="0" y="0" width="${w}" height="${w * 0.46}" fill="${C.paper}" stroke="${C.i}" stroke-width="4"/><text x="${w * 0.07}" y="${w * 0.11}" font-size="${w * 0.042}" fill="${C.i2}" font-weight="500">${l1}</text><text x="${w * 0.07}" y="${w * 0.25}" font-size="${w * 0.075}" class="big" fill="${C.i}" style="font-family:'Mona Sans'">${l2}</text><text x="${w * 0.07}" y="${w * 0.38}" font-size="${w * 0.06}" fill="${C.i}" style="font-family:'Mona Sans';font-weight:500">${l3}</text></g>`;
+      const LOCK = (s, ink) =>
+        `<g><path d="M${s * 0.27} ${s * 0.47}V${s * 0.27}H${s * 0.73}V${s * 0.47}" fill="none" stroke="${ink}" stroke-width="${s * 0.1}"/><rect x="${s * 0.13}" y="${s * 0.43}" width="${s * 0.74}" height="${s * 0.5}" fill="${ink}"/></g>`;
+      const MARK = (s, ink, acc = C.c, cut = 33) =>
+        `<g transform="scale(${s / 48})"><path d="M0 0H48V48H0V21H${cut}V15H0Z" fill="${ink}"/><rect x="${cut}" y="15" width="6" height="6" fill="${acc}"/></g>`;
+      const VAULT = (w = 360) =>
+        `<g><rect x="0" y="0" width="${w}" height="${w * 1.05}" fill="${C.i}"/><rect x="${w * 0.08}" y="${w * 0.08}" width="${w * 0.84}" height="${w * 0.1}" fill="${C.gr}"/><text x="${w * 0.12}" y="${w * 0.155}" font-size="${w * 0.05}" fill="${C.g}" font-weight="600">USANCE CONTRACT</text><g transform="translate(${w * 0.22} ${w * 0.3})">${MARK(w * 0.56, C.g)}</g><text x="${w * 0.12}" y="${w * 0.98}" font-size="${w * 0.04}" fill="${C.i3}">ON STELLAR</text></g>`;
+      const CLAIM = (w = 180) =>
+        `<g><rect x="0" y="0" width="${w}" height="${w * 0.56}" fill="${C.i}"/><g transform="translate(${w * 0.08} ${w * 0.08})">${MARK(w * 0.16, C.g)}</g><text x="${w * 0.3}" y="${w * 0.17}" font-size="${w * 0.06}" fill="${C.g}" font-weight="600">CLAIM · USC1</text><text x="${w * 0.08}" y="${w * 0.37}" font-size="${w * 0.055}" fill="${C.i3}">REPAID AT MATURITY</text><rect x="${w * 0.08}" y="${w * 0.44}" width="${w * 0.84}" height="${w * 0.04}" fill="${C.gr}"/><rect x="${w * 0.08}" y="${w * 0.44}" width="${w * 0.6}" height="${w * 0.04}" fill="${C.g}"/><rect x="${w * 0.68}" y="${w * 0.44}" width="${w * 0.04}" height="${w * 0.04}" fill="${C.c}"/></g>`;
+      const CAL = (w = 150) =>
+        `<g><rect x="0" y="0" width="${w}" height="${w}" fill="${C.paper}" stroke="${C.i}" stroke-width="4"/><rect x="0" y="0" width="${w}" height="${w * 0.26}" fill="${C.i}"/><rect x="${w * 0.2}" y="${-w * 0.08}" width="${w * 0.08}" height="${w * 0.18}" fill="${C.i}"/><rect x="${w * 0.72}" y="${-w * 0.08}" width="${w * 0.08}" height="${w * 0.18}" fill="${C.i}"/><text x="${w / 2}" y="${w * 0.19}" text-anchor="middle" font-size="${w * 0.11}" fill="${C.g}" font-weight="600">DAYS</text><text data-k="calnum" x="${w / 2}" y="${w * 0.78}" text-anchor="middle" font-size="${w * 0.4}" fill="${C.i}" style="font-family:'Mona Sans';font-weight:600;font-stretch:112%">90</text></g>`;
+      const BUBBLE = (w, h, inner, tailX = 40) =>
+        `<g><rect x="0" y="0" width="${w}" height="${h}" fill="${C.paper}" stroke="${C.i}" stroke-width="4"/><path d="M${tailX} ${h - 2}L${tailX} ${h + 40}L${tailX + 40} ${h - 2}" fill="${C.paper}" stroke="${C.i}" stroke-width="4"/><rect x="${tailX + 2}" y="${h - 6}" width="36" height="8" fill="${C.paper}"/>${inner}</g>`;
+      const floor = (y, w = 1920, col = C.s) =>
+        `<rect x="0" y="${y}" width="${w}" height="${1080 - y}" fill="${col}"/>`;
+
+      const scenes = [];
+      let cursor = 0;
+      function scene(id, len, build, draw, opts = {}) {
+        const el = $("div", "scene", root);
+        const st = build(el);
+        const voice = id in DUR ? DUR[id] : 0;
+        const dur = Math.max(len, voice + (opts.tail ?? 1.0));
+        scenes.push({
+          id,
+          el,
+          st,
+          draw,
+          start: cursor,
+          dur,
+          dark: !!opts.dark,
+          vo: voice ? cursor + (opts.lead ?? 0.45) : null,
+        });
+        cursor += dur;
+      }
+      function stage(el, svg) {
+        const d = $("div", "abs", el);
+        place(d, 0, 0, 1920);
+        d.style.height = "1080px";
+        d.innerHTML = `<svg width="1920" height="1080" viewBox="0 0 1920 1080">${svg}</svg>`;
+        return d.firstChild;
+      }
+      function head(el, html, x = 120, y = 96, w = 1200) {
+        const h = $("div", "abs h", el, html);
+        place(h, x, y, w);
+        return h;
+      }
+
+      const corner = $("div", "abs", document.body);
+      place(corner, 80, 64);
+      const cornerWord = $("div", "abs mono", document.body, "USANCE");
+      place(cornerWord, 140, 77);
+      cornerWord.style.fontSize = "16px";
+      cornerWord.style.color = C.i2;
+
+      scene(
+        "open",
+        4.2,
+        (el) => {
+          const m = $("div", "abs", el);
+          place(m, 840, 420, 240);
+          m.style.height = "240px";
+          m.innerHTML = `<svg viewBox="0 0 48 48" width="100%" height="100%"><defs><clipPath id="oc"><rect id="ocr" x="0" y="0" width="48" height="48"/></clipPath></defs><g clip-path="url(#oc)"><rect width="48" height="48" fill="${C.i}"/><rect id="ocut" x="-1" y="15" height="6" width="0" fill="${C.g}"/></g><rect id="ocob" y="15" width="6" height="6" fill="${C.c}" x="-6"/></svg>`;
+          return {
+            m,
+            r: m.querySelector("#ocr"),
+            cut: m.querySelector("#ocut"),
+            cob: m.querySelector("#ocob"),
+          };
+        },
+        (s, lt) => {
+          const a = oE(seg(lt, 0.15, 1.0));
+          s.r.setAttribute("y", 48 * (1 - a));
+          s.r.setAttribute("height", 48 * a);
+          const p = ioQ(seg(lt, 0.9, 2.5)),
+            x = lerp(-6, 33, p);
+          s.cut.setAttribute("width", Math.max(0, x + 1));
+          s.cob.setAttribute("x", x);
+          s.cob.style.opacity = seg(lt, 0.85, 0.95);
+          const k = ioC(seg(lt, 2.9, 3.9));
+          s.m.style.transformOrigin = "0 0";
+          s.m.style.transform = `translate(${lerp(0, 80 - 840, k)}px, ${lerp(0, 64 - 420, k)}px) scale(${lerp(1, 44 / 240, k)})`;
+        },
+        { tail: 0 }
+      );
+
+      scene(
+        "intro",
+        3,
+        (el) => {
+          const sv = stage(
+            el,
+            `${floor(860)}<g data-k="pa">${person("pa", "A")}</g><g data-k="pb">${person("pb", "B")}</g>`
+          );
+          const h = head(
+            el,
+            `This is Usance.<br><span class="grey">Here is how it works.</span>`,
+            120,
+            150,
+            1600
+          );
+          return { sv, h };
+        },
+        (s, lt) => {
+          show(s.h, rise(lt, 0.1, 0.9), 30, 10);
+          const k = oE(seg(lt, 0.4, 1.4));
+          pose(s.sv, "pa", lerp(700, 760, k), 860 + (1 - k) * 60, 1.05, { blink: blinkAt(lt, 0) });
+          K(s.sv, "pa").setAttribute("opacity", k);
+          pose(s.sv, "pb", lerp(1220, 1160, k), 860 + (1 - k) * 60, 1.05, {
+            blink: blinkAt(lt, 1.3),
+          });
+          K(s.sv, "pb").setAttribute("opacity", k);
+        }
+      );
+
+      scene(
+        "meet",
+        6,
+        (el) => {
+          const sv = stage(
+            el,
+            `${floor(900)}
+<g data-k="desk"><rect x="980" y="700" width="560" height="22" fill="${C.i}"/><rect x="1010" y="722" width="22" height="178" fill="${C.i}"/><rect x="1488" y="722" width="22" height="178" fill="${C.i}"/></g>
+<g transform="translate(1040 560)"><g data-k="b1">${TBILL(170, "T-BILL · TOKEN")}</g></g><g transform="translate(1180 590)"><g data-k="b2">${TBILL(170, "T-BILL · TOKEN")}</g></g><g transform="translate(1320 560)"><g data-k="b3">${TBILL(170, "T-BILL · TOKEN")}</g></g>
+<g transform="translate(1180 170)"><g data-k="bub">${BUBBLE(640, 250, `<g transform="translate(40 50)">${CAL(150)}</g><text x="230" y="95" font-size="22" fill="${C.i2}" font-weight="600">NEEDS</text><g transform="translate(230 120)">${COIN(80)}</g><text x="330" y="172" style="font-family:'Mona Sans';font-weight:600;font-stretch:112%" font-size="44" fill="${C.i}">for 90 days</text>`, 60)}</g></g>
+<g data-k="pa">${person("pa", "A")}</g>`
+          );
+          const h = head(
+            el,
+            `Meet Mr A.<br><span class="grey">The borrower.</span>`,
+            120,
+            150,
+            900
+          );
+          return { sv, h };
+        },
+        (s, lt) => {
+          show(s.h, rise(lt, 0.1), 30, 8);
+          const k = oE(seg(lt, 0, 1.0));
+          pose(s.sv, "pa", lerp(420, 640, k), 900, 1.45, {
+            walk: k < 1 ? lt * 14 : 0,
+            ar: lerp(0, 55, oC(seg(lt, 1.5, 2.3))),
+            blink: blinkAt(lt, 0.5),
+          });
+          ["b1", "b2", "b3"].forEach((b, i) => {
+            const e = K(s.sv, b);
+            const q = oE(seg(lt, 1.4 + i * 0.15, 2.1 + i * 0.15));
+            e.setAttribute("opacity", q);
+            e.style.transform = `translateY(${(1 - q) * -60}px)`;
+          });
+          const bq = oE(seg(lt, 3.4, 4.1));
+          const bub = K(s.sv, "bub");
+          O(bub, bq);
+          bub.style.transform = `translateY(${(1 - bq) * 30}px)`;
+          const d = K(s.sv, "desk");
+          O(d, oE(seg(lt, 1.2, 1.8)));
+        }
+      );
+
+      scene(
+        "meetb",
+        6,
+        (el) => {
+          const sv = stage(
+            el,
+            `${floor(900)}
+<g data-k="safe" transform="translate(260 520)"><rect width="380" height="380" fill="${C.i}"/><rect x="22" y="22" width="336" height="336" fill="${C.gr}"/><g data-k="coins"></g><g data-k="door"><rect x="22" y="22" width="336" height="336" fill="${C.i}"/><rect x="250" y="160" width="60" height="60" fill="${C.i3}"/><rect x="270" y="180" width="20" height="20" fill="${C.i}"/></g></g>
+<g transform="translate(560 160)"><g data-k="bub">${BUBBLE(600, 250, `<text x="40" y="70" font-size="22" fill="${C.i2}" font-weight="600">WANTS</text><text x="40" y="140" style="font-family:'Mona Sans';font-weight:600;font-stretch:112%" font-size="50" fill="${C.i}">A steady return</text><text x="40" y="200" style="font-family:'Mona Sans';font-weight:600;font-stretch:112%" font-size="50" fill="${C.c}">for 90 days</text>`, 440)}</g></g>
+<g data-k="pb">${person("pb", "B")}</g>`
+          );
+          const coins = K(sv, "coins");
+          let c = "";
+          for (let r = 0; r < 4; r++)
+            for (let q = 0; q < 4; q++)
+              c += `<g transform="translate(${46 + q * 76} ${46 + r * 76})">${COIN(66)}</g>`;
+          coins.innerHTML = c;
+          const h = head(el, `And Mr B.<br><span class="grey">The lender.</span>`, 1240, 150, 600);
+          return { sv, h };
+        },
+        (s, lt) => {
+          show(s.h, rise(lt, 0.1), 30, 8);
+          const k = oE(seg(lt, 0, 1.0));
+          pose(s.sv, "pb", lerp(1560, 1120, k), 900, 1.45, {
+            flip: true,
+            walk: k < 1 ? lt * 14 : 0,
+            ar: lerp(0, 60, oC(seg(lt, 1.6, 2.3))),
+            blink: blinkAt(lt, 1.1),
+          });
+          const door = K(s.sv, "door");
+          const dq = ioC(seg(lt, 1.9, 2.7));
+          door.setAttribute(
+            "transform",
+            `translate(${22 + 336 * dq * 0} 0) scale(${1 - dq * 0.92} 1) translate(${-22 * 0} 0)`
+          );
+          const bq = oE(seg(lt, 3.2, 3.9));
+          const bub = K(s.sv, "bub");
+          O(bub, bq);
+          bub.style.transform = `translateY(${(1 - bq) * 30}px)`;
+          O(K(s.sv, "safe"), oE(seg(lt, 0.6, 1.3)));
+        }
+      );
+
+      const wave = (x, ph, amp) =>
+        Math.sin(x * 0.012 + ph) * amp * 0.55 +
+        Math.sin(x * 0.031 + ph * 1.7) * amp * 0.3 +
+        Math.sin(x * 0.0057 - ph * 0.6) * amp * 0.4;
+      scene(
+        "float",
+        8,
+        (el) => {
+          const sv = stage(
+            el,
+            `<path data-k="sea" fill="${C.i}"/><path data-k="crest" fill="none" stroke="${C.c2}" stroke-width="5"/>
+<g data-k="raft"><rect x="-230" y="-30" width="460" height="34" fill="#8A6A4A"/><rect x="-230" y="-30" width="460" height="8" fill="#A9855F"/><rect x="-6" y="-300" width="10" height="270" fill="${C.i}"/><g data-k="flag"><rect x="4" y="-300" width="170" height="74" fill="${C.paper}" stroke="${C.i}" stroke-width="4"/><text data-k="rate" x="20" y="-250" font-size="36" fill="${C.loss}" style="font-family:'Mona Sans';font-weight:600;font-stretch:112%">5.20 %</text></g>
+<g transform="translate(-120 -30) scale(.62)">${person("ra", "A")}</g><g transform="translate(130 -30) scale(-.62 .62)">${person("rb", "B")}</g></g>
+<g data-k="q1"><text x="0" y="0" font-size="80" fill="${C.i}" style="font-family:'Mona Sans';font-weight:600">?</text></g>`
+          );
+          const h = head(el, `Most rates<br><span class="grey">float.</span>`, 120, 150, 900);
+          const note = $("div", "abs mono", el, "Variable rate · changes every few seconds");
+          place(note, 1180, 190, 620);
+          note.style.fontSize = "20px";
+          note.style.color = C.i2;
+          note.style.textAlign = "right";
+          return { sv, h, note };
+        },
+        (s, lt) => {
+          show(s.h, rise(lt, 0.1), 30, 8);
+          show(s.note, rise(lt, 0.8));
+          const ph = lt * 1.6,
+            amp = 70 * oE(seg(lt, 0, 1.5)),
+            base = 760;
+          let d = `M0 1080L0 ${base + wave(0, ph, amp)}`,
+            cr = "M0 " + (base + wave(0, ph, amp));
+          for (let x = 0; x <= 1920; x += 16) {
+            const y = base + wave(x, ph, amp);
+            d += `L${x} ${y}`;
+            cr += `L${x} ${y}`;
+          }
+          d += "L1920 1080Z";
+          K(s.sv, "sea").setAttribute("d", d);
+          K(s.sv, "crest").setAttribute("d", cr);
+          const rx = 960,
+            y0 = base + wave(rx, ph, amp),
+            slope = (wave(rx + 30, ph, amp) - wave(rx - 30, ph, amp)) / 60;
+          const raft = K(s.sv, "raft");
+          raft.setAttribute("transform", `translate(${rx} ${y0}) rotate(${Math.atan(slope) * 57})`);
+          O(raft, oE(seg(lt, 0.3, 1.0)));
+          const r = 5.2 + Math.sin(lt * 2.3) * 1.4 + Math.sin(lt * 5.1) * 0.6;
+          K(s.sv, "rate").textContent = r.toFixed(2) + " %";
+          pose(s.sv, "ra", 0, 0, 1, { ar: 20 + Math.sin(lt * 3) * 15, blink: blinkAt(lt, 0.2) });
+          pose(s.sv, "rb", 0, 0, 1, { ar: 20 + Math.cos(lt * 3) * 15, blink: blinkAt(lt, 2) });
+          const q = K(s.sv, "q1");
+          O(q, rise(lt, 4.5) * (0.6 + 0.4 * Math.sin(lt * 4)));
+          q.setAttribute("transform", `translate(${rx + 250} ${y0 - 360})`);
+        }
+      );
+
+      scene(
+        "promise",
+        6,
+        (el) => {
+          const sv = stage(
+            el,
+            `<path data-k="sea" fill="${C.i}"/>
+<g data-k="road"><rect data-k="deck" x="0" y="700" width="0" height="36" fill="${C.i}"/><rect data-k="post" x="1640" y="564" width="14" height="136" fill="${C.i}"/><rect data-k="end" x="1640" y="700" width="36" height="36" fill="${C.c}"/>
+<g data-k="sign" transform="translate(1360 460)"><rect width="390" height="104" fill="${C.paper}" stroke="${C.i}" stroke-width="4"/><text x="24" y="42" font-size="20" fill="${C.i2}" font-weight="600">FIXED RATE</text><text x="24" y="84" font-size="28" fill="${C.i}" font-weight="600">MATURITY · DAY 90</text></g>
+${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => `<rect data-k="pil${i}" x="${120 + i * 200}" y="736" width="22" height="344" fill="${C.i2}"/>`).join("")}</g>
+<g data-k="pa">${person("pa", "A")}</g><g data-k="pb">${person("pb", "B")}</g>`
+          );
+          const h = head(
+            el,
+            `One fixed rate.<br><span class="grey">One fixed term.</span>`,
+            120,
+            150,
+            1400
+          );
+          const sub = $(
+            "div",
+            "abs",
+            el,
+            `<span style="font-size:32px;color:${C.i2};font-weight:450">Set by an auction, on Stellar.</span>`
+          );
+          place(sub, 120, 340, 1000);
+          return { sv, h, sub };
+        },
+        (s, lt) => {
+          show(s.h, rise(lt, 0.1), 30, 8);
+          show(s.sub, rise(lt, 3.3));
+          const calm = 1 - ioC(seg(lt, 0, 1.4)),
+            ph = lt * 1.6,
+            base = 780 + ioC(seg(lt, 0, 1.4)) * 140;
+          let d = `M0 1080L0 ${base}`;
+          for (let x = 0; x <= 1920; x += 16) d += `L${x} ${base + wave(x, ph, 70 * calm)}`;
+          K(s.sv, "sea").setAttribute("d", d + "L1920 1080Z");
+          const p = ioQ(seg(lt, 0.8, 2.6));
+          K(s.sv, "deck").setAttribute("width", 1640 * p);
+          for (let i = 0; i < 8; i++) O(K(s.sv, "pil" + i), seg(lt, 0.8 + i * 0.2, 1.0 + i * 0.2));
+          O(K(s.sv, "end"), seg(lt, 2.5, 2.6));
+          O(K(s.sv, "post"), seg(lt, 2.6, 2.9));
+          O(K(s.sv, "sign"), oE(seg(lt, 2.8, 3.4)));
+          const w = ioC(seg(lt, 3.0, 6.0));
+          pose(s.sv, "pa", lerp(160, 820, w), 700, 0.8, {
+            walk: w > 0 && w < 1 ? lt * 13 : 0,
+            blink: blinkAt(lt, 0.3),
+          });
+          O(K(s.sv, "pa"), seg(lt, 2.9, 3.2));
+          pose(s.sv, "pb", lerp(30, 690, w), 700, 0.8, {
+            walk: w > 0 && w < 1 ? lt * 13 + 1.5 : 0,
+            blink: blinkAt(lt, 1),
+          });
+          O(K(s.sv, "pb"), seg(lt, 2.9, 3.2));
+        }
+      );
+
+      scene(
+        "bids",
+        10,
+        (el) => {
+          const crowd = (x0, n, who, flip) =>
+            Array.from(
+              { length: n },
+              (_, i) =>
+                `<g data-k="cr${who}${i}" transform="translate(${x0 + i * 90 * (flip ? -1 : 1)} 900) scale(${flip ? -0.42 : 0.42} .42)" opacity="0">${person("c" + who + i, i % 2 ? "G" : "L")}</g>`
+            ).join("");
+          const sv = stage(
+            el,
+            `${floor(900)}${crowd(120, 3, "x", false)}${crowd(1800, 3, "y", true)}
+<rect x="300" y="760" width="420" height="20" fill="${C.i}"/><rect x="1200" y="760" width="420" height="20" fill="${C.i}"/>
+<g data-k="pa">${person("pa", "A", `<rect x="-4" y="150" width="8" height="40" fill="${C.c}"/>`)}</g><g data-k="pb">${person("pb", "B", `<rect x="-4" y="150" width="8" height="40" fill="${C.i}"/>`)}</g>
+<g transform="translate(240 330)"><g data-k="sa">${SLIP(520, "MR A · BORROW", "1,000,000 USDC", "at most 5.00 %")}</g></g>
+<g transform="translate(1160 330)"><g data-k="sb">${SLIP(520, "MR B · LEND", "1,000,000 USDC", "at least 4.50 %")}</g></g>`
+          );
+          const h = head(
+            el,
+            `Everyone bids<br><span class="grey">their own limit.</span>`,
+            120,
+            110,
+            1700
+          );
+          return { sv, h };
+        },
+        (s, lt) => {
+          show(s.h, rise(lt, 0.1), 30, 8);
+          pose(s.sv, "pa", 420, 900, 0.95, {
+            ar: 70 + Math.sin(lt * 9) * 6 * (lt > 1.4 && lt < 4 ? 1 : 0),
+            blink: blinkAt(lt, 0.4),
+          });
+          pose(s.sv, "pb", 1500, 900, 0.95, {
+            flip: true,
+            ar: 70 + Math.sin(lt * 9) * 6 * (lt > 6.4 && lt < 9 ? 1 : 0),
+            blink: blinkAt(lt, 2),
+          });
+          const a = oE(seg(lt, 1.6, 2.4)),
+            b = oE(seg(lt, 6.6, 7.4));
+          const sa = K(s.sv, "sa"),
+            sb = K(s.sv, "sb");
+          O(sa, a);
+          O(sb, b);
+          sa.style.transform = `translateY(${(1 - a) * 40}px)`;
+          sb.style.transform = `translateY(${(1 - b) * 40}px)`;
+          for (let i = 0; i < 3; i++) {
+            O(K(s.sv, "crx" + i), rise(lt, 9.0 + i * 0.12));
+            O(K(s.sv, "cry" + i), rise(lt, 9.1 + i * 0.12));
+          }
+        }
+      );
+
+      scene(
+        "sealed",
+        6,
+        (el) => {
+          const sv = stage(
+            el,
+            `${floor(900)}
+<g data-k="box" transform="translate(760 560)"><rect width="400" height="340" fill="${C.i}"/><rect x="120" y="-14" width="160" height="14" fill="${C.dk}"/><rect x="120" y="0" width="160" height="10" fill="${C.dk}"/><text x="40" y="96" font-size="26" fill="${C.g}" font-weight="600">SEALED AUCTION</text><text x="40" y="134" font-size="20" fill="${C.i3}">ON STELLAR</text><g transform="translate(160 180)">${LOCK(80, C.g)}</g></g>
+<g data-k="pa">${person("pa", "A")}</g><g data-k="pb">${person("pb", "B")}</g>
+<g data-k="sa">${SLIP(360, "MR A · BORROW", "1,000,000 USDC", "at most 5.00 %")}</g><g data-k="ea">${ENV(300, C.c, "9f3a71c0…e2b4c21e")}</g>
+<g data-k="sb">${SLIP(360, "MR B · LEND", "1,000,000 USDC", "at least 4.50 %")}</g><g data-k="eb">${ENV(300, C.c, "4b07d9aa…1f6e8a03")}</g>`
+          );
+          const h = head(el, `Every bid<br><span class="grey">is sealed.</span>`, 120, 110, 1700);
+          const note = $(
+            "div",
+            "abs",
+            el,
+            `<span style="font-size:30px;color:${C.i2};font-weight:450">Only its fingerprint goes on chain.<br>No one can read it, or bid around it.</span>`
+          );
+          place(note, 1180, 130, 700);
+          return { sv, h, note };
+        },
+        (s, lt) => {
+          show(s.h, rise(lt, 0.1), 30, 8);
+          show(s.note, rise(lt, 2.6));
+          pose(s.sv, "pa", 280, 900, 0.9, { ar: 40, blink: blinkAt(lt, 0.4) });
+          pose(s.sv, "pb", 1640, 900, 0.9, { flip: true, ar: 40, blink: blinkAt(lt, 2) });
+          const f = ioC(seg(lt, 0.6, 1.2)),
+            f2 = ioC(seg(lt, 0.9, 1.5));
+          const sa = K(s.sv, "sa"),
+            sb = K(s.sv, "sb"),
+            ea = K(s.sv, "ea"),
+            eb = K(s.sv, "eb");
+          sa.setAttribute("transform", `translate(330 ${420 + 83 * f}) scale(1 ${1 - f})`);
+          O(sa, 1 - f);
+          sb.setAttribute("transform", `translate(1230 ${420 + 83 * f2}) scale(1 ${1 - f2})`);
+          O(sb, 1 - f2);
+          const ma = ioC(seg(lt, 2.2, 3.4)),
+            mb = ioC(seg(lt, 2.6, 3.8));
+          const ax = lerp(360, 810, ma),
+            ay = lerp(420, 470, ma) - Math.sin(ma * Math.PI) * 160,
+            bx = lerp(1260, 810, mb),
+            by = lerp(420, 470, mb) - Math.sin(mb * Math.PI) * 160;
+          ea.setAttribute("transform", `translate(${ax} ${ay}) scale(${lerp(1, 0.5, ma)})`);
+          O(ea, f * (1 - seg(lt, 3.3, 3.45)));
+          eb.setAttribute("transform", `translate(${bx} ${by}) scale(${lerp(1, 0.5, mb)})`);
+          O(eb, f2 * (1 - seg(lt, 3.7, 3.85)));
+        }
+      );
+
+      scene(
+        "reveal",
+        6,
+        (el) => {
+          const sv = stage(
+            el,
+            `${floor(900)}
+<g data-k="pa">${person("pa", "A")}</g><g data-k="pb">${person("pb", "B")}</g>
+<g transform="translate(760 560)"><rect width="400" height="340" fill="${C.i}"/><text x="40" y="96" font-size="26" fill="${C.g}" font-weight="600">BIDDING CLOSED</text><text x="40" y="134" font-size="20" fill="${C.i3}">EVERY BID IS OPENED</text></g>
+<g data-k="lid"><rect x="0" y="0" width="420" height="40" fill="${C.dk}"/></g>
+<g data-k="sa">${SLIP(340, "MR A · BORROW", "1,000,000 USDC", "at most 5.00 %")}</g>
+<g data-k="sb">${SLIP(340, "MR B · LEND", "1,000,000 USDC", "at least 4.50 %")}</g>
+<g data-k="ex">${ENV(180, C.i3, "")}</g>
+<g data-k="bond">${COIN(56, "BOND")}</g>
+<g data-k="tray" transform="translate(1230 800)"><rect width="200" height="100" fill="${C.i2}"/><text x="24" y="60" font-size="20" fill="${C.g}" font-weight="600">RESERVE</text></g>
+<g data-k="lbl" transform="translate(1180 780)"><text font-size="24" fill="${C.loss}" font-weight="600">NEVER OPENED · BOND LOST</text></g>`
+          );
+          const h = head(
+            el,
+            `Bidding closes.<br><span class="grey">Every bid is opened.</span>`,
+            120,
+            110,
+            1700
+          );
+          return { sv, h };
+        },
+        (s, lt) => {
+          show(s.h, rise(lt, 0.1), 30, 8);
+          pose(s.sv, "pa", 280, 900, 0.9, {
+            ar: lerp(10, 90, oC(seg(lt, 1.4, 2.0))),
+            blink: blinkAt(lt, 0.4),
+          });
+          pose(s.sv, "pb", 1720, 900, 0.9, {
+            flip: true,
+            ar: lerp(10, 90, oC(seg(lt, 1.6, 2.2))),
+            blink: blinkAt(lt, 2),
+          });
+          const l = ioC(seg(lt, 0.8, 1.4));
+          K(s.sv, "lid").setAttribute(
+            "transform",
+            `translate(750 ${546 - l * 40}) rotate(${-l * 28})`
+          );
+          const a = oE(seg(lt, 1.4, 2.4)),
+            b = oE(seg(lt, 1.7, 2.7));
+          K(s.sv, "sa").setAttribute(
+            "transform",
+            `translate(${lerp(790, 230, a)} ${lerp(600, 380, a)}) scale(${lerp(0.3, 1, a)})`
+          );
+          O(K(s.sv, "sa"), a);
+          K(s.sv, "sb").setAttribute(
+            "transform",
+            `translate(${lerp(790, 1330, b)} ${lerp(600, 380, b)}) scale(${lerp(0.3, 1, b)})`
+          );
+          O(K(s.sv, "sb"), b);
+          const e = oE(seg(lt, 3.4, 4.2));
+          K(s.sv, "ex").setAttribute(
+            "transform",
+            `translate(${lerp(880, 1170, e)} ${lerp(600, 600, e) - Math.sin(e * Math.PI) * 120})`
+          );
+          O(K(s.sv, "ex"), e);
+          const bd = ioC(seg(lt, 4.4, 5.2));
+          K(s.sv, "bond").setAttribute(
+            "transform",
+            `translate(${lerp(1230, 1302, bd)} ${lerp(640, 822, bd * bd)})`
+          );
+          O(K(s.sv, "bond"), seg(lt, 4.3, 4.4));
+          O(K(s.sv, "tray"), rise(lt, 3.6));
+          O(K(s.sv, "lbl"), rise(lt, 4.9));
+        }
+      );
+
+      const DEM = [
+        [0, 6.2],
+        [180, 5.6],
+        [420, 5.0],
+        [700, 4.82],
+        [980, 4.4],
+        [1200, 3.9],
+      ];
+      const SUP = [
+        [0, 3.6],
+        [260, 4.1],
+        [520, 4.5],
+        [700, 4.82],
+        [960, 5.3],
+        [1200, 5.9],
+      ];
+      scene(
+        "clear",
+        6,
+        (el) => {
+          const Y = (r) => 640 - (r - 3.4) * 170,
+            X = (v) => 620 + v * 0.56;
+          const step = (pts) =>
+            "M" +
+            pts
+              .map((p, i) =>
+                i ? `${X(p[0])},${Y(pts[i - 1][1])}L${X(p[0])},${Y(p[1])}` : `${X(p[0])},${Y(p[1])}`
+              )
+              .join("L") +
+            `L${X(1200)},${Y(pts[pts.length - 1][1])}`;
+          const q = (who, n, x0, dir, col) =>
+            Array.from(
+              { length: n },
+              (_, i) =>
+                `<g data-k="q${who}${i}" transform="translate(${x0 + dir * i * 70} 1000) scale(${dir < 0 ? -0.3 : 0.3} .3)">${person("q" + who + i, i === 0 ? who : i % 2 ? "G" : "L")}</g>`
+            ).join("");
+          const sv = stage(
+            el,
+            `${floor(1000)}
+<line x1="620" y1="640" x2="1310" y2="640" stroke="${C.i}" stroke-width="3"/><line x1="620" y1="180" x2="620" y2="640" stroke="${C.i}" stroke-width="3"/>
+<text x="606" y="200" text-anchor="end" font-size="18" fill="${C.i2}">RATE</text><text x="620" y="676" font-size="18" fill="${C.i2}">AMOUNT MATCHED</text>
+<path data-k="cd" d="${step(DEM)}" fill="none" stroke="${C.i}" stroke-width="7"/><path data-k="cs" d="${step(SUP)}" fill="none" stroke="${C.c}" stroke-width="7"/>
+<text data-k="tdl" x="${X(30)}" y="${Y(6.2) - 18}" font-size="18" fill="${C.i}" font-weight="600">BORROWERS · MOST THEY PAY</text>
+<text data-k="tsl" x="${X(1200)}" y="${Y(5.9) - 18}" text-anchor="end" font-size="18" fill="${C.c}" font-weight="600">LENDERS · LEAST THEY TAKE</text>
+<line data-k="cl" x1="620" x2="1310" y1="${Y(4.82)}" y2="${Y(4.82)}" stroke="${C.c}" stroke-width="3" stroke-dasharray="10 8"/>
+<rect data-k="cx" x="${X(700) - 16}" y="${Y(4.82) - 16}" width="32" height="32" fill="${C.c}"/>
+<g data-k="tag" transform="translate(1340 ${Y(4.82) - 50})"><rect width="300" height="100" fill="${C.c}"/><text x="24" y="38" font-size="18" fill="${C.c3}" font-weight="600">CLEARING RATE</text><text x="24" y="84" font-size="44" fill="#fff" style="font-family:'Mona Sans';font-weight:600;font-stretch:112%">4.82 %</text></g>
+${q("A", 4, 130, 1, C.i)}${q("B", 4, 1790, -1, C.c)}`
+          );
+          const h = head(
+            el,
+            `One rate<br><span class="grey">where they meet.</span>`,
+            120,
+            110,
+            600
+          );
+          const ex = $("div", "abs mono", el, "Example");
+          place(ex, 1340, 520);
+          ex.style.fontSize = "18px";
+          ex.style.color = C.i2;
+          const qa = $("div", "abs mono", el, "Borrowers in line");
+          place(qa, 130, 1030);
+          const qb = $("div", "abs mono", el, "Lenders in line");
+          place(qb, 1560, 1030);
+          [qa, qb].forEach((e) => {
+            e.style.fontSize = "16px";
+            e.style.color = C.i2;
+          });
+          const sp = (p) => {
+            const L = p.getTotalLength();
+            p.style.strokeDasharray = L;
+            p.dataset.L = L;
+          };
+          sp(K(sv, "cd"));
+          sp(K(sv, "cs"));
+          return { sv, h, ex, qa, qb };
+        },
+        (s, lt) => {
+          show(s.h, rise(lt, 0.1), 30, 8);
+          const cd = K(s.sv, "cd"),
+            cs = K(s.sv, "cs");
+          cd.style.strokeDashoffset = cd.dataset.L * (1 - ioC(seg(lt, 0.6, 2.6)));
+          cs.style.strokeDashoffset = cs.dataset.L * (1 - ioC(seg(lt, 1.0, 3.0)));
+          O(K(s.sv, "tdl"), seg(lt, 1.0, 1.6));
+          O(K(s.sv, "tsl"), seg(lt, 1.4, 2.0));
+          const k = oE(seg(lt, 3.6, 4.3));
+          const cx = K(s.sv, "cx");
+          O(cx, k);
+          O(K(s.sv, "cl"), seg(lt, 4.0, 4.6));
+          const tg = K(s.sv, "tag");
+          O(tg, rise(lt, 4.4));
+          show(s.ex, rise(lt, 4.6));
+          for (let i = 0; i < 4; i++) {
+            O(K(s.sv, "qA" + i), rise(lt, 0.3 + i * 0.1));
+            O(K(s.sv, "qB" + i), rise(lt, 0.4 + i * 0.1));
+          }
+          show(s.qa, rise(lt, 0.8));
+          show(s.qb, rise(lt, 0.8));
+        }
+      );
+
+      scene(
+        "same",
+        7,
+        (el) => {
+          const sv = stage(
+            el,
+            `${floor(900)}
+<g data-k="pa">${person("pa", "A")}</g><g data-k="pb">${person("pb", "B")}</g>
+<g data-k="ta"><rect width="240" height="120" fill="${C.paper}" stroke="${C.i}" stroke-width="4"/><text x="20" y="40" font-size="18" fill="${C.i2}" font-weight="600">MR A PAYS</text><text x="20" y="96" font-size="48" fill="${C.c}" style="font-family:'Mona Sans';font-weight:600;font-stretch:112%">4.82 %</text></g>
+<g data-k="tb"><rect width="240" height="120" fill="${C.paper}" stroke="${C.i}" stroke-width="4"/><text x="20" y="40" font-size="18" fill="${C.i2}" font-weight="600">MR B EARNS</text><text x="20" y="96" font-size="48" fill="${C.c}" style="font-family:'Mona Sans';font-weight:600;font-stretch:112%">4.82 %</text></g>`
+          );
+          const h = head(
+            el,
+            `Everyone matched<br><span class="grey">gets the same rate.</span>`,
+            120,
+            110,
+            1700
+          );
+          const big = $("div", "abs num", el, "4.82 %");
+          place(big, 0, 300, 1920);
+          big.style.cssText +=
+            "text-align:center;font-size:200px;font-weight:560;font-stretch:112%;letter-spacing:-.04em;color:#2F5BFF;font-variant-numeric:tabular-nums";
+          const ex = $("div", "abs mono", el, "Example");
+          place(ex, 0, 520, 1920);
+          ex.style.cssText += "text-align:center;font-size:18px;color:#565A68";
+          return { sv, h, big, ex };
+        },
+        (s, lt) => {
+          show(s.h, rise(lt, 0.1), 30, 8);
+          const v = lerp(3.9, 4.82, oE(seg(lt, 0.6, 2.4)));
+          s.big.textContent = v.toFixed(2) + " %";
+          show(s.big, rise(lt, 0.6), 30, 10);
+          show(s.ex, rise(lt, 1.6));
+          const w = ioC(seg(lt, 2.4, 4.2));
+          pose(s.sv, "pa", lerp(300, 560, w), 900, 0.82, {
+            walk: w > 0 && w < 1 ? lt * 13 : 0,
+            ar: lerp(0, 75, oC(seg(lt, 4.4, 5.0))),
+            blink: blinkAt(lt, 0.4),
+          });
+          pose(s.sv, "pb", lerp(1620, 1360, w), 900, 0.82, {
+            flip: true,
+            walk: w > 0 && w < 1 ? lt * 13 : 0,
+            ar: lerp(0, 75, oC(seg(lt, 5.6, 6.2))),
+            blink: blinkAt(lt, 2),
+          });
+          const ta = oE(seg(lt, 4.6, 5.3)),
+            tb = oE(seg(lt, 5.8, 6.5));
+          K(s.sv, "ta").setAttribute(
+            "transform",
+            `translate(${lerp(560, 640, ta)} ${lerp(720, 610, ta)})`
+          );
+          O(K(s.sv, "ta"), ta);
+          K(s.sv, "tb").setAttribute(
+            "transform",
+            `translate(${lerp(1360, 1040, tb)} ${lerp(720, 610, tb)})`
+          );
+          O(K(s.sv, "tb"), tb);
+        }
+      );
+
+      scene(
+        "settle",
+        10,
+        (el) => {
+          const sv = stage(
+            el,
+            `${floor(900)}
+<g transform="translate(780 520)">${VAULT(360)}</g><g data-k="lock" transform="translate(1060 560)">${LOCK(70, C.c)}</g>
+<g data-k="pa">${person("pa", "A")}</g><g data-k="pb">${person("pb", "B")}</g>
+<g data-k="bill">${TBILL(150, "T-BILLS")}</g>
+<g data-k="u1">${COIN(70)}</g><g data-k="u2">${COIN(70)}</g><g data-k="u3">${COIN(70)}</g>
+<g data-k="cl">${CLAIM(200)}</g>`
+          );
+          const h = head(el, `The auction settles.`, 120, 110, 1700);
+          const cap = $("div", "abs", el);
+          place(cap, 120, 220, 1700);
+          cap.style.cssText += "font-size:34px;font-weight:450;color:#2A2D3A";
+          return { sv, h, cap };
+        },
+        (s, lt) => {
+          show(s.h, rise(lt, 0.1), 30, 8);
+          pose(s.sv, "pa", 330, 900, 0.9, {
+            ar:
+              lt < 2.6
+                ? lerp(0, 80, oC(seg(lt, 0.8, 1.3))) * (1 - seg(lt, 2.4, 2.8))
+                : lerp(0, 60, oC(seg(lt, 5.2, 5.8))),
+            blink: blinkAt(lt, 0.4),
+          });
+          pose(s.sv, "pb", 1590, 900, 0.9, {
+            flip: true,
+            ar:
+              lt < 6
+                ? lerp(0, 80, oC(seg(lt, 3.1, 3.6))) * (1 - seg(lt, 4.6, 5.0))
+                : lerp(0, 60, oC(seg(lt, 7.9, 8.4))),
+            blink: blinkAt(lt, 2),
+          });
+          const m = ioC(seg(lt, 1.2, 2.6));
+          K(s.sv, "bill").setAttribute(
+            "transform",
+            `translate(${lerp(420, 880, m)} ${lerp(600, 700, m) - Math.sin(m * Math.PI) * 150}) scale(${lerp(1, 0.6, m)})`
+          );
+          O(K(s.sv, "bill"), rise(lt, 0.9) * (1 - seg(lt, 2.5, 2.7)));
+          const lk = oE(seg(lt, 2.6, 3.1));
+          K(s.sv, "lock").setAttribute("transform", `translate(1060 ${560 - (1 - lk) * 30})`);
+          O(K(s.sv, "lock"), lk);
+          ["u1", "u2", "u3"].forEach((u, i) => {
+            const t = ioC(seg(lt, 3.4 + i * 0.25, 5.2 + i * 0.25));
+            const x = lerp(1480, 430, t),
+              y = lerp(640, 640, t) - Math.sin(t * Math.PI) * (260 - i * 30);
+            K(s.sv, u).setAttribute("transform", `translate(${x + i * 24} ${y + i * 10})`);
+            O(K(s.sv, u), seg(lt, 3.3 + i * 0.25, 3.5 + i * 0.25));
+          });
+          const c = ioC(seg(lt, 6.6, 8.2));
+          K(s.sv, "cl").setAttribute(
+            "transform",
+            `translate(${lerp(860, 1430, c)} ${lerp(620, 560, c) - Math.sin(c * Math.PI) * 160}) rotate(${Math.sin(c * Math.PI) * -6})`
+          );
+          O(K(s.sv, "cl"), seg(lt, 6.5, 6.7));
+          const t1 =
+            lt < 3.3
+              ? `Mr A's collateral is <b>locked</b> in the contract.`
+              : lt < 6.4
+                ? `Mr B's dollars go to Mr A, <b>less a small fee</b>.`
+                : `Mr B receives <b>claim tokens</b>: his right to be repaid at maturity.`;
+          if (s.cap.innerHTML !== t1) s.cap.innerHTML = t1;
+          const ph =
+            lt < 3.3 ? seg(lt, 1.0, 1.6) : lt < 6.4 ? seg(lt, 3.3, 3.9) : seg(lt, 6.4, 7.0);
+          show(s.cap, oC(ph), 14);
+        }
+      );
+
+      scene(
+        "term",
+        6,
+        (el) => {
+          const sv = stage(
+            el,
+            `${floor(820)}
+<rect x="120" y="780" width="1680" height="40" fill="${C.s2}"/><rect data-k="fill" x="120" y="780" width="0" height="40" fill="${C.i}"/><rect data-k="head" x="120" y="780" width="40" height="40" fill="${C.c}"/>
+${Array.from({ length: 10 }, (_, i) => `<rect x="${120 + (i + 1) * 168 - 2}" y="830" width="4" height="22" fill="${C.i2}"/>`).join("")}
+<text x="120" y="890" font-size="22" fill="${C.i2}">DAY 0</text><text x="1800" y="890" text-anchor="end" font-size="22" fill="${C.i2}">MATURITY · DAY 90</text>
+<g data-k="cal" transform="translate(1600 300)">${CAL(200)}</g>
+<g data-k="pa">${person("pa", "A")}</g><g data-k="pb">${person("pb", "B")}</g>
+<g transform="translate(120 920)"><rect width="780" height="120" fill="${C.r}"/><text x="30" y="44" font-size="20" fill="${C.i2}" font-weight="600">MR A KNOWS HIS COST</text><text x="30" y="96" font-size="40" fill="${C.i}" style="font-family:'Mona Sans';font-weight:600;font-stretch:112%">4.82 % · 12,050 USDC</text></g>
+<g transform="translate(1020 920)"><rect width="780" height="120" fill="${C.r}"/><text x="30" y="44" font-size="20" fill="${C.i2}" font-weight="600">MR B KNOWS HIS RETURN</text><text x="30" y="96" font-size="40" fill="${C.c}" style="font-family:'Mona Sans';font-weight:600;font-stretch:112%">4.82 % · 12,050 USDC</text></g>`
+          );
+          const h = head(
+            el,
+            `For 90 days,<br><span class="grey">nothing floats.</span>`,
+            120,
+            110,
+            1400
+          );
+          return { sv, h };
+        },
+        (s, lt, dur) => {
+          show(s.h, rise(lt, 0.1), 30, 8);
+          const p = seg(lt, 0.6, dur - 0.5);
+          K(s.sv, "fill").setAttribute("width", 1640 * p);
+          K(s.sv, "head").setAttribute("x", 120 + 1640 * p);
+          K(s.sv, "calnum").textContent = Math.round(p * 90);
+          const x = 140 + 1600 * p;
+          pose(s.sv, "pa", x + 20, 780, 0.62, {
+            walk: p > 0 && p < 1 ? lt * 12 : 0,
+            blink: blinkAt(lt, 0.4),
+          });
+          pose(s.sv, "pb", x - 70, 780, 0.62, {
+            walk: p > 0 && p < 1 ? lt * 12 + 1.5 : 0,
+            blink: blinkAt(lt, 2),
+          });
+        }
+      );
+
+      scene(
+        "maturity",
+        8,
+        (el) => {
+          const sv = stage(
+            el,
+            `${floor(900)}
+<g transform="translate(780 520)">${VAULT(360)}</g>
+<g data-k="pa">${person("pa", "A")}</g><g data-k="pb">${person("pb", "B")}</g>
+<g data-k="bag"><rect width="170" height="130" fill="${C.c}"/><rect x="10" y="10" width="150" height="110" fill="none" stroke="${C.c3}" stroke-width="4"/><text x="85" y="58" text-anchor="middle" font-size="18" fill="#fff" font-weight="600">1,012,050</text><text x="85" y="88" text-anchor="middle" font-size="16" fill="${C.c3}" font-weight="600">USDC</text></g>
+<g data-k="bill">${TBILL(150, "T-BILLS")}</g>
+<g data-k="cl">${CLAIM(180)}</g>
+<g data-k="bag2"><rect width="170" height="130" fill="${C.c}"/><rect x="10" y="10" width="150" height="110" fill="none" stroke="${C.c3}" stroke-width="4"/><text x="85" y="58" text-anchor="middle" font-size="18" fill="#fff" font-weight="600">1,012,050</text><text x="85" y="88" text-anchor="middle" font-size="16" fill="${C.c3}" font-weight="600">USDC</text></g>
+<g data-k="noteA" transform="translate(120 300)"><text font-size="22" fill="${C.i2}" font-weight="600">MR A REPAYS</text><text y="50" font-size="34" fill="${C.i}" style="font-family:'Mona Sans';font-weight:560;font-stretch:108%">1,000,000 + 12,050 interest</text><text y="96" font-size="22" fill="${C.i2}" font-weight="600">AND GETS HIS COLLATERAL BACK</text></g>
+<g data-k="noteB" transform="translate(1800 300)"><text text-anchor="end" font-size="22" fill="${C.i2}" font-weight="600">MR B REDEEMS HIS CLAIMS</text><text text-anchor="end" y="50" font-size="34" fill="${C.c}" style="font-family:'Mona Sans';font-weight:560;font-stretch:108%">1,012,050 USDC</text><text text-anchor="end" y="96" font-size="22" fill="${C.i2}" font-weight="600">90 DAYS · ACTUAL/360 · EXAMPLE</text></g>`
+          );
+          const h = head(el, `At maturity.`, 120, 110, 1700);
+          return { sv, h };
+        },
+        (s, lt) => {
+          show(s.h, rise(lt, 0.1), 30, 8);
+          pose(s.sv, "pa", 330, 900, 0.9, {
+            ar:
+              lerp(0, 80, oC(seg(lt, 0.7, 1.2))) * (1 - seg(lt, 2.2, 2.6)) +
+              lerp(0, 50, oC(seg(lt, 3.6, 4.0))),
+            blink: blinkAt(lt, 0.4),
+          });
+          pose(s.sv, "pb", 1590, 900, 0.9, {
+            flip: true,
+            ar:
+              lerp(0, 80, oC(seg(lt, 4.6, 5.1))) * (1 - seg(lt, 6.0, 6.4)) +
+              lerp(0, 50, oC(seg(lt, 7.2, 7.6))),
+            blink: blinkAt(lt, 2),
+          });
+          const a = ioC(seg(lt, 1.0, 2.4));
+          K(s.sv, "bag").setAttribute(
+            "transform",
+            `translate(${lerp(400, 880, a)} ${lerp(600, 680, a) - Math.sin(a * Math.PI) * 140}) scale(${lerp(1, 0.6, a)})`
+          );
+          O(K(s.sv, "bag"), seg(lt, 0.9, 1.0) * (1 - seg(lt, 2.3, 2.5)));
+          const b = ioC(seg(lt, 2.6, 3.8));
+          K(s.sv, "bill").setAttribute(
+            "transform",
+            `translate(${lerp(880, 400, b)} ${lerp(680, 600, b) - Math.sin(b * Math.PI) * 140})`
+          );
+          O(K(s.sv, "bill"), seg(lt, 2.5, 2.7));
+          const c = ioC(seg(lt, 4.8, 6.0));
+          K(s.sv, "cl").setAttribute(
+            "transform",
+            `translate(${lerp(1440, 900, c)} ${lerp(580, 680, c) - Math.sin(c * Math.PI) * 140}) scale(${lerp(1, 0.6, c)})`
+          );
+          O(K(s.sv, "cl"), seg(lt, 4.7, 4.8) * (1 - seg(lt, 5.9, 6.1)));
+          const d = ioC(seg(lt, 6.2, 7.4));
+          K(s.sv, "bag2").setAttribute(
+            "transform",
+            `translate(${lerp(880, 1400, d)} ${lerp(680, 580, d) - Math.sin(d * Math.PI) * 140})`
+          );
+          O(K(s.sv, "bag2"), seg(lt, 6.1, 6.3));
+          O(K(s.sv, "noteA"), rise(lt, 1.6));
+          O(K(s.sv, "noteB"), rise(lt, 6.4));
+        }
+      );
+
+      scene(
+        "safety",
+        18,
+        (el) => {
+          const P = (x, inner, title, sub) =>
+            `<g transform="translate(${x} 350) scale(.76)"><g data-k="pan${x}"><rect width="540" height="660" fill="${C.gr}"/>${inner}<text x="36" y="560" font-size="34" fill="${C.g}" style="font-family:'Mona Sans';font-weight:560;font-stretch:108%">${title}</text><text x="36" y="610" font-size="22" fill="#A7A9B3">${sub}</text></g></g>`;
+          const board = `<g transform="translate(36 40)"><rect width="468" height="240" fill="${C.dk}"/><text x="24" y="40" font-size="18" fill="#A7A9B3" font-weight="600">COLLATERAL FOR SALE</text><text data-k="price" x="24" y="110" font-size="56" fill="${C.g}" style="font-family:'Mona Sans';font-weight:600;font-stretch:112%">$1,000,000</text><path data-k="stairs" d="M24 150H84V170H144V186H204V200H264V212H324V222H444" fill="none" stroke="${C.c2}" stroke-width="5"/></g>
+<g transform="translate(270 520) scale(.5)">${person("liq", "L", `<g data-k="paddle"><rect x="-4" y="150" width="8" height="60" fill="${C.g}"/><rect x="-36" y="200" width="72" height="56" fill="${C.c}"/><text x="0" y="238" text-anchor="middle" font-size="22" fill="#fff" font-weight="700">BUY</text></g>`)}</g>`;
+          const towers =
+            [0, 1, 2]
+              .map(
+                (i) =>
+                  `<g data-k="tw${i}" transform="translate(${70 + i * 150} 300)"><rect x="-8" y="-150" width="16" height="150" fill="${C.g}"/><path d="M-50 0L0 -150L50 0" fill="none" stroke="${C.g}" stroke-width="5"/><rect x="-14" y="-172" width="28" height="28" fill="${i === 1 ? C.c : C.g}"/><text data-k="tv${i}" x="0" y="-196" text-anchor="middle" font-size="22" fill="${i === 1 ? C.c2 : "#A7A9B3"}" font-weight="600">${["1.012", "1.004", "0.997"][i]}</text></g>`
+              )
+              .join("") +
+            `<g data-k="med" transform="translate(36 360)"><rect width="468" height="110" fill="${C.dk}"/><text x="24" y="44" font-size="18" fill="#A7A9B3" font-weight="600">MEDIAN USED</text><text x="24" y="92" font-size="40" fill="${C.c2}" style="font-family:'Mona Sans';font-weight:600;font-stretch:112%">1.004</text></g>`;
+          const lockArt = `<g transform="translate(150 40)"><rect width="240" height="320" fill="${C.dk}"/><rect x="16" y="16" width="208" height="304" fill="${C.i}"/><rect x="180" y="160" width="20" height="40" fill="${C.g}"/><text x="30" y="70" font-size="18" fill="#A7A9B3" font-weight="600">PROTOCOL</text><text x="30" y="100" font-size="18" fill="#A7A9B3" font-weight="600">CHANGE</text><text x="30" y="134" font-size="18" fill="${C.g}">QUEUED</text></g>
+<rect x="36" y="400" width="468" height="16" fill="${C.dk}"/><rect data-k="tf" x="36" y="400" width="0" height="16" fill="${C.g}"/><rect data-k="tc" x="36" y="400" width="16" height="16" fill="${C.c}"/>
+<text data-k="tl" x="36" y="452" font-size="18" fill="#A7A9B3" font-weight="600">WAITING IN PUBLIC</text>
+<g transform="translate(470 360) scale(-.42 .42)">${person("gd", "G")}</g>`;
+          const door = `<g transform="translate(150 40)"><rect width="240" height="300" fill="${C.dk}"/><rect x="24" y="24" width="192" height="120" fill="${C.i}"/><rect x="44" y="48" width="70" height="10" fill="${C.g}"/><rect x="44" y="70" width="120" height="8" fill="${C.i3}"/><rect x="44" y="88" width="96" height="8" fill="${C.i3}"/><rect x="176" y="40" width="24" height="24" fill="${C.c}"/><text x="24" y="190" font-size="18" fill="#A7A9B3" font-weight="600">WALLET SIGNATURE</text><text x="24" y="226" font-size="26" fill="${C.g}" font-weight="600">ML-DSA</text><text x="24" y="262" font-size="16" fill="#A7A9B3">NIST FIPS 204</text></g>
+<g data-k="shield" transform="translate(36 380)"><rect width="468" height="70" fill="${C.dk}"/><rect data-k="sf" x="0" y="0" width="0" height="70" fill="${C.c}"/><text x="24" y="44" font-size="20" fill="${C.g}" font-weight="600">SIGNATURE VERIFIED</text></g>`;
+          const sv = stage(
+            el,
+            P(110, board, "Falling price auction", "Sold step by step.") +
+              P(540, towers, "Median of sources", "Independent oracles.") +
+              P(970, lockArt, "Timelock and guardian", "Changes wait in public.") +
+              P(1400, door, "Quantum-safe wallets", "Post-quantum signatures.")
+          );
+          const h = head(
+            el,
+            `Built to protect<br><span style="color:#A7A9B3">the lenders.</span>`,
+            120,
+            110,
+            1700
+          );
+          h.style.color = C.g;
+          return {
+            sv,
+            h,
+            panels: [K(sv, "pan110"), K(sv, "pan540"), K(sv, "pan970"), K(sv, "pan1400")],
+          };
+        },
+        (s, lt) => {
+          show(s.h, rise(lt, 0.1), 30, 8);
+          [0.8, 7.9, 11.4, 16.9].forEach((t, i) => {
+            const k = rise(lt, t);
+            O(s.panels[i], k);
+            s.panels[i].style.transform = `translateY(${(1 - k) * 40}px)`;
+          });
+          const st = seg(lt, 1.4, 5.0),
+            step = Math.min(6, Math.floor(st * 7));
+          K(s.sv, "price").textContent = "$" + fmt(1000000 * Math.pow(0.97, step));
+          const sd = K(s.sv, "stairs");
+          if (!sd.dataset.L) {
+            const L = sd.getTotalLength();
+            sd.dataset.L = L;
+            sd.style.strokeDasharray = L;
+          }
+          sd.style.strokeDashoffset = sd.dataset.L * (1 - st);
+          pose(s.sv, "liq", 0, 0, 1, {
+            ar: lt > 4.6 ? lerp(0, 150, oE(seg(lt, 4.6, 5.0))) : 0,
+            blink: blinkAt(lt, 1),
+          });
+          [0, 1, 2].forEach((i) => O(K(s.sv, "tw" + i), oE(seg(lt, 8.3 + i * 0.3, 8.8 + i * 0.3))));
+          O(K(s.sv, "med"), oE(seg(lt, 9.6, 10.2)));
+          const w = seg(lt, 12.2, 15.6);
+          K(s.sv, "tf").setAttribute("width", 468 * w);
+          K(s.sv, "tc").setAttribute("x", 36 + 452 * w);
+          K(s.sv, "tl").textContent = w >= 1 ? "GUARDIAN CAN STOP IT" : "WAITING IN PUBLIC";
+          pose(s.sv, "gd", 0, 0, 1, {
+            ar: lerp(0, 140, oE(seg(lt, 13.6, 14.2))),
+            blink: blinkAt(lt, 2),
+          });
+          K(s.sv, "sf").setAttribute("width", 468 * ioC(seg(lt, 18.0, 19.2)));
+        },
+        { dark: true }
+      );
+
+      scene(
+        "rate",
+        6,
+        (el) => {
+          const R = [4.61, 4.66, 4.66, 4.72, 4.7, 4.75, 4.79, 4.77, 4.82, 4.82];
+          const Y = (r) => 520 - (r - 4.5) * 700,
+            X = (i) => 420 + i * 78;
+          let d = `M420,${Y(R[0])}`;
+          R.forEach((r, i) => {
+            if (i) d += `H${X(i)}V${Y(r)}`;
+          });
+          d += `H1150`;
+          const viewers = [
+            ["L", 300],
+            ["G", 520],
+            ["A", 1360],
+            ["B", 1580],
+          ]
+            .map(
+              ([w, x], i) =>
+                `<g data-k="v${i}" transform="translate(${x} 1000) scale(${i < 2 ? 0.46 : -0.46} .46)">${person("vp" + i, w)}</g>`
+            )
+            .join("");
+          const sv = stage(
+            el,
+            `${floor(1000)}
+<g transform="translate(360 220)"><rect width="1200" height="520" fill="${C.i}"/><rect x="24" y="24" width="1152" height="472" fill="${C.dk}"/>
+<text x="60" y="84" font-size="20" fill="#A7A9B3" font-weight="600">90 DAY TERM RATE · ON CHAIN</text><text data-k="rv" x="60" y="170" font-size="84" fill="${C.g}" style="font-family:'Mona Sans';font-weight:600;font-stretch:112%">4.82 %</text>
+<g transform="translate(-360 -190)"><path data-k="rp" d="${d}" fill="none" stroke="${C.g}" stroke-width="5" transform="translate(0 150)"/><rect data-k="rl" x="1140" y="${Y(4.82) + 141}" width="18" height="18" fill="${C.c}"/></g>
+<text x="60" y="460" font-size="18" fill="#A7A9B3">EACH STEP IS ONE AUCTION · SAMPLE</text>
+<g transform="translate(840 60)"><text font-size="20" fill="#A7A9B3" font-weight="600">READ IT</text><text y="44" font-size="22" fill="${C.g}">term_rate(90)</text><text y="78" font-size="22" fill="${C.c2}">→ 482 bp</text><text y="130" font-size="22" fill="${C.g}">GET /v1/rates/90</text><text y="164" font-size="22" fill="${C.c2}">→ "4.82"</text></g></g>
+${viewers}`
+          );
+          const h = head(el, `A term rate anyone can read.`, 120, 112, 1700);
+          h.style.fontSize = "64px";
+          const rp = K(sv, "rp");
+          const L = rp.getTotalLength();
+          rp.style.strokeDasharray = L;
+          rp.dataset.L = L;
+          return { sv, h };
+        },
+        (s, lt) => {
+          show(s.h, rise(lt, 0.1), 30, 8);
+          const rp = K(s.sv, "rp");
+          rp.style.strokeDashoffset = rp.dataset.L * (1 - ioC(seg(lt, 0.6, 3.0)));
+          O(K(s.sv, "rl"), seg(lt, 2.9, 3.1));
+          for (let i = 0; i < 4; i++) {
+            O(K(s.sv, "v" + i), rise(lt, 2.4 + i * 0.25));
+            pose(s.sv, "vp" + i, 0, 0, 1, {
+              ar: lerp(0, 40, oC(seg(lt, 3.4 + i * 0.2, 3.9 + i * 0.2))),
+              blink: blinkAt(lt, i),
+            });
+          }
+        }
+      );
+
+      scene(
+        "close",
+        8,
+        (el) => {
+          const b = GLYPHS.bounds,
+            xh = GLYPHS.xh,
+            Hu = 1.5 * xh,
+            gap = Hu * 0.375,
+            word = b[2] - b[0],
+            lock = Hu + gap + word;
+          const W = 900,
+            k = W / lock,
+            M = Hu * k,
+            x0 = (1920 - W) / 2,
+            base = 420;
+          const sv = stage(
+            el,
+            `${floor(900)}<g data-k="lk"><g transform="translate(${x0} ${base - (xh * k) / 2 - M / 2})">${MARK(M, C.i)}</g>${GLYPHS.glyphs.map((g) => `<path d="${g.d}" fill="${C.i}" transform="translate(${x0 + M + gap * k - b[0] * k + g.x * k} ${base}) scale(${k})"/>`).join("")}</g>
+<g data-k="pa">${person("pa", "A")}</g><g data-k="pb">${person("pb", "B")}</g>`
+          );
+          const t = $(
+            "div",
+            "abs",
+            el,
+            `<span style="font-size:40px;font-weight:560;font-stretch:108%;letter-spacing:-.02em">Fixed rate. <span class="grey">Fixed term.</span></span>`
+          );
+          place(t, 0, 520, 1920);
+          t.style.textAlign = "center";
+          const live = $(
+            "div",
+            "abs",
+            el,
+            `<span class="mono" style="font-size:22px"><span style="display:inline-block;width:14px;height:14px;background:#2F5BFF;margin-right:14px;vertical-align:1px"></span>Live on Testnet</span>`
+          );
+          place(live, 0, 610, 1920);
+          live.style.textAlign = "center";
+          return { sv, t, live };
+        },
+        (s, lt) => {
+          const k = rise(lt, 0.1, 0.9);
+          O(K(s.sv, "lk"), k);
+          show(s.t, rise(lt, 1.0), 20, 8);
+          show(s.live, rise(lt, 2.0), 20);
+          const w = oE(seg(lt, 1.6, 2.8));
+          pose(s.sv, "pa", lerp(380, 560, w), 900 + (1 - w) * 40, 0.55, {
+            ar: lerp(0, 150, oE(seg(lt, 3.0, 3.6))),
+            blink: blinkAt(lt, 0.4),
+          });
+          O(K(s.sv, "pa"), w);
+          pose(s.sv, "pb", lerp(1540, 1360, w), 900 + (1 - w) * 40, 0.55, {
+            flip: true,
+            ar: lerp(0, 150, oE(seg(lt, 3.2, 3.8))),
+            blink: blinkAt(lt, 2),
+          });
+          O(K(s.sv, "pb"), w);
+        },
+        { tail: 2.6 }
+      );
+
+      window.TOTAL = cursor;
+      window.CUES = scenes.filter((s) => s.vo !== null).map((s) => [s.id, s.vo]);
+      window.STARTS = scenes.map((s) => [s.id, s.start]);
+      const XF = 0.45;
+      function render(t) {
+        let darkK = 0;
+        for (const s of scenes) {
+          const lt = t - s.start;
+          const inK = s.id === "open" ? 1 : oC(seg(lt, 0, XF));
+          const outK = s.id === "close" ? 1 : 1 - oC(seg(lt, s.dur - XF * 0.6, s.dur));
+          const vis = lt >= 0 && lt <= s.dur;
+          s.el.style.opacity = vis ? Math.min(inK, outK) : 0;
+          s.el.style.display = vis ? "block" : "none";
+          if (vis) {
+            s.draw(s.st, lt, s.dur);
+            if (s.dark) darkK = Math.min(inK, outK);
+          }
+        }
+        bg.style.opacity = darkK;
+        const on = t > scenes[0].dur - 0.05 && t < scenes[scenes.length - 1].start + 0.2;
+        corner.style.opacity = on ? 1 : 0;
+        cornerWord.style.opacity = on ? 1 - darkK * 0.6 : 0;
+        corner.innerHTML = `<svg width="44" height="44" viewBox="0 0 48 48">${MARK(48, darkK > 0.5 ? C.g : C.i)}</svg>`;
+      }
+      window.render = render;
+      document.fonts.ready.then(() => {
+        render(0);
+        window.READY = true;
+      });
+    </script>
+  </body>
+</html>

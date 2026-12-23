@@ -1,0 +1,161 @@
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+@theme {
+  --color-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+  --blur-*: initial;
+
+  --color-stone: #ecebe6;
+  --color-graphite: #2a2d3a;
+  --color-cobalt: #2f5bff;
+
+  --font-sans: "Mona Sans", system-ui, sans-serif;
+  --font-mono: "Martian Mono", ui-monospace, monospace;
+
+  --spacing: 4px;
+
+  --breakpoint-sm: 40rem;
+  --breakpoint-md: 64rem;
+  --breakpoint-lg: 90rem;
+
+  --text-display: clamp(2.75rem, 6.2vw, 6rem);
+  --text-display--line-height: 0.96;
+  --text-display--letter-spacing: -0.035em;
+  --text-display--font-weight: 600;
+  --text-h1: clamp(2.25rem, 4.4vw, 4rem);
+  --text-h1--line-height: 1;
+  --text-h1--letter-spacing: -0.03em;
+  --text-h1--font-weight: 580;
+  --text-h2: clamp(1.75rem, 3vw, 2.5rem);
+  --text-h2--line-height: 1.08;
+  --text-h2--letter-spacing: -0.02em;
+  --text-h2--font-weight: 560;
+  --text-h3: 1.375rem;
+  --text-h3--line-height: 1.2;
+  --text-h3--letter-spacing: -0.01em;
+  --text-h3--font-weight: 560;
+  --text-figure: clamp(2.5rem, 5vw, 4.5rem);
+  --text-figure--line-height: 1;
+  --text-figure--letter-spacing: -0.03em;
+  --text-figure--font-weight: 520;
+  --text-body: 1.0625rem;
+  --text-body--line-height: 1.55;
+  --text-small: 0.875rem;
+  --text-small--line-height: 1.45;
+  --text-cell: 0.9375rem;
+  --text-cell--line-height: 1.3;
+  --text-label: 0.6875rem;
+  --text-label--line-height: 1.2;
+  --text-label--letter-spacing: 0.08em;
+  --text-machine: 0.8125rem;
+  --text-machine--line-height: 1.4;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-move: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+:root {
+  --duration-instant: 100ms;
+  --duration-quick: 180ms;
+  --duration-move: 320ms;
+  --duration-reveal: 640ms;
+  --term-bar: 6px;
+  --focus-ring: 2px;
+}
+
+:root {
+  --u-ground: #ecebe6;
+  --u-raised: #f6f5f1;
+  --u-sunken: #e2e1da;
+  --u-rule: rgb(42 45 58 / 0.14);
+  --u-rule-strong: #7c7f8a;
+  --u-ink: #2a2d3a;
+  --u-ink-2: #565a68;
+  --u-ink-3: #7c7f8a;
+  --u-accent: #2f5bff;
+  --u-on-accent: #ffffff;
+  --u-link: #0033f0;
+  --u-focus: #2f5bff;
+  --u-gain: #15693f;
+  --u-loss: #b42f18;
+  --u-warn: #8a5300;
+  --u-band: #2a2d3a;
+  --u-band-raised: #353949;
+  --u-band-ink: #ecebe6;
+  --u-band-ink-2: #a7a9b3;
+  --u-band-link: #7a96ff;
+}
+
+[data-theme="dark"] {
+  --u-ground: #1f212b;
+  --u-raised: #2a2d3a;
+  --u-sunken: #181a22;
+  --u-rule: rgb(236 235 230 / 0.12);
+  --u-rule-strong: #7c7f8a;
+  --u-ink: #ecebe6;
+  --u-ink-2: #a7a9b3;
+  --u-ink-3: #7c7f8a;
+  --u-accent: #2f5bff;
+  --u-on-accent: #ffffff;
+  --u-link: #7a96ff;
+  --u-focus: #7a96ff;
+  --u-gain: #4fbf85;
+  --u-loss: #ff7a5c;
+  --u-warn: #e8a93a;
+  --u-band: #2a2d3a;
+  --u-band-raised: #353949;
+  --u-band-ink: #ecebe6;
+  --u-band-ink-2: #a7a9b3;
+  --u-band-link: #7a96ff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --u-ground: #1f212b;
+    --u-raised: #2a2d3a;
+    --u-sunken: #181a22;
+    --u-rule: rgb(236 235 230 / 0.12);
+    --u-rule-strong: #7c7f8a;
+    --u-ink: #ecebe6;
+    --u-ink-2: #a7a9b3;
+    --u-ink-3: #7c7f8a;
+    --u-accent: #2f5bff;
+    --u-on-accent: #ffffff;
+    --u-link: #7a96ff;
+    --u-focus: #7a96ff;
+    --u-gain: #4fbf85;
+    --u-loss: #ff7a5c;
+    --u-warn: #e8a93a;
+    --u-band: #2a2d3a;
+    --u-band-raised: #353949;
+    --u-band-ink: #ecebe6;
+    --u-band-ink-2: #a7a9b3;
+    --u-band-link: #7a96ff;
+  }
+}
+
+@theme inline {
+  --color-ground: var(--u-ground);
+  --color-raised: var(--u-raised);
+  --color-sunken: var(--u-sunken);
+  --color-rule: var(--u-rule);
+  --color-rule-strong: var(--u-rule-strong);
+  --color-ink: var(--u-ink);
+  --color-ink-2: var(--u-ink-2);
+  --color-ink-3: var(--u-ink-3);
+  --color-accent: var(--u-accent);
+  --color-on-accent: var(--u-on-accent);
+  --color-link: var(--u-link);
+  --color-focus: var(--u-focus);
+  --color-gain: var(--u-gain);
+  --color-loss: var(--u-loss);
+  --color-warn: var(--u-warn);
+  --color-band: var(--u-band);
+  --color-band-raised: var(--u-band-raised);
+  --color-band-ink: var(--u-band-ink);
+  --color-band-ink-2: var(--u-band-ink-2);
+  --color-band-link: var(--u-band-link);
+}

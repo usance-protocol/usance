@@ -1,0 +1,74 @@
+[
+  [
+    "t_intro",
+    "Usance. A technical overview of a sealed bid repo auction market, built on Stellar."
+  ],
+  [
+    "t_model",
+    "The model is a repo. A borrower sells collateral for U S D C, and agrees to buy it back at a fixed price on a fixed date. The difference is the interest, at one rate, set by an auction."
+  ],
+  [
+    "t_arch",
+    "On chain, Usance is a suite of Soroban smart contracts, written in Rust. The auction runs bidding and clearing. The locker holds collateral, opens each loan series, and mints its claim token. An oracle guard prices every asset. A rate feed publishes term rates. And a timelock owns every privileged change."
+  ],
+  [
+    "t_off",
+    "Off chain, three services read the chain and act on it. An indexer archives every event in Postgres, because public R P C nodes keep events for about a week. A read only A P I serves that history. And a keeper calls the permissionless functions on time. None of them holds user funds, and anyone can run their own."
+  ],
+  [
+    "t_phases",
+    "Every auction moves through fixed phases, bounded by ledger timestamps. Announced. Commit. Reveal. Then cleared, or failed, if too little volume matched."
+  ],
+  [
+    "t_commit",
+    "To commit, a bidder submits an amount, and a commitment. That is a sha two fifty six hash of the rate and a random salt, bound to the bidder, the auction, the contract, and the network, so a copied or replayed commitment is worthless. Amounts are public. Only the rate stays hidden."
+  ],
+  [
+    "t_bond",
+    "Collateral and a reveal bond are locked at commit. Collateral is sized against the auction's public rate cap, so the lock reveals nothing about the hidden rate."
+  ],
+  [
+    "t_reveal",
+    "During reveal, the contract recomputes every hash, and accepts the matching orders. An order that is never revealed is left out, and refunded minus its bond, so it can never block the clearing."
+  ],
+  [
+    "t_clear",
+    "Clearing is a uniform price double auction, the design the U S Treasury uses for its own auctions. Demand and supply are summed across rate ticks, and the contract picks the rate that matches the most volume. It never iterates over orders, so it stays inside Soroban's per transaction limits, however many bids arrive."
+  ],
+  [
+    "t_settle",
+    "Settlement is pull based, as in Gnosis Easy Auction, and anyone may call it. A lender receives claim tokens, standard S E P forty one tokens. A borrower receives U S D C, and an obligation opens for the repurchase price."
+  ],
+  [
+    "t_math",
+    "Interest is simple, on an actual over three sixty basis, so no interest index is needed. Every rounding goes against the user and for solvency. Debt rounds up. Claims and refunds round down. The same direction E R C forty six twenty six fixes for vaults."
+  ],
+  [
+    "t_redeem",
+    "After maturity and a repurchase window, claim holders redeem in proportion to what was collected. If there is ever a shortfall, every holder shares it equally."
+  ],
+  [
+    "t_oracle",
+    "Every price passes through the oracle guard. It takes the median of independent providers, such as Reflector, Chainlink and RedStone. It requires a quorum, drops stale or mismatched sources, and caps how fast a yield bearing token's price may grow, a technique taken from Aave."
+  ],
+  [
+    "t_liq",
+    "If a position falls below its maintenance margin, its collateral is sold in a falling price auction, modelled on Maker's Liquidations two point oh. The price starts above the oracle, and steps down until a buyer takes it, so the sale never depends on one exact price."
+  ],
+  [
+    "t_rate",
+    "Each cleared auction records its rate and volume. The term rate is the volume weighted median over a lookback window. It is the method the New York Fed uses for Sofer. Any contract, or app, can read it."
+  ],
+  [
+    "t_gov",
+    "Governance is slow by design. Every privileged change waits in a public timelock, two days on mainnet, and a separate guardian can cancel it, or pause the market at once."
+  ],
+  [
+    "t_pq",
+    "Usance is ready for post quantum accounts. Smart accounts that sign with M L D S A, the N I S T standard, work with no contract change. Usance's own control keys need both an Ed twenty five five nineteen signature, and an M L D S A signature."
+  ],
+  [
+    "t_close",
+    "Usance is open source, and now live, on testnet. Read the contracts, query the A P I, and build on the rate."
+  ]
+]

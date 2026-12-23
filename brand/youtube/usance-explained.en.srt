@@ -1,0 +1,171 @@
+1
+00:00:04,960 --> 00:00:09,480
+This is Usance, and here is how it works.
+
+2
+00:00:09,480 --> 00:00:13,040
+Meet Mr A. He holds tokenized treasury bills,
+
+3
+00:00:13,040 --> 00:00:17,200
+and he needs dollars for 90 days.
+
+4
+00:00:17,200 --> 00:00:20,080
+And this is Mr B. He holds dollars
+
+5
+00:00:20,080 --> 00:00:25,240
+and wants a steady return for those same 90 days.
+
+6
+00:00:25,240 --> 00:00:28,120
+On most lending apps, the rate floats.
+
+7
+00:00:28,120 --> 00:00:30,940
+It can change every few seconds, so neither of them
+
+8
+00:00:30,940 --> 00:00:36,160
+knows what the next 90 days will cost or pay.
+
+9
+00:00:36,160 --> 00:00:39,640
+Usance gives them one fixed rate for a fixed term.
+
+10
+00:00:39,640 --> 00:00:44,140
+The rate is set by an auction on Stellar.
+
+11
+00:00:44,140 --> 00:00:45,880
+Mr A goes first.
+
+12
+00:00:45,880 --> 00:00:51,000
+He bids to borrow one million USDC at 5% at most.
+
+13
+00:00:51,000 --> 00:00:57,120
+Mr B offers to lend one million at no less than four and a half.
+
+14
+00:00:57,120 --> 00:00:58,800
+Every bid is sealed.
+
+15
+00:00:58,800 --> 00:01:02,600
+Only a fingerprint of it goes on chain so no one can see it
+
+16
+00:01:02,600 --> 00:01:05,760
+or bid around it.
+
+17
+00:01:05,760 --> 00:01:09,120
+When bidding closes, everyone opens their bid.
+
+18
+00:01:09,120 --> 00:01:14,320
+A bid that is never opened loses a small bond.
+
+19
+00:01:14,320 --> 00:01:18,360
+Now the contract lines up every borrower against every lender
+
+20
+00:01:18,360 --> 00:01:22,680
+and finds the single rate where they meet.
+
+21
+00:01:22,680 --> 00:01:25,400
+Everyone matched gets that same rate.
+
+22
+00:01:25,400 --> 00:01:32,440
+In this example, 4.82% for Mr A and for Mr B.
+
+23
+00:01:32,440 --> 00:01:35,480
+Mr A's collateral is locked in the contract,
+
+24
+00:01:35,480 --> 00:01:38,280
+and he receives his USDC.
+
+25
+00:01:38,280 --> 00:01:41,120
+Mr B receives claim tokens, his right
+
+26
+00:01:41,120 --> 00:01:44,720
+to be repaid at maturity.
+
+27
+00:01:44,720 --> 00:01:46,880
+For 90 days, nothing floats.
+
+28
+00:01:46,880 --> 00:01:48,640
+Mr A knows his cost.
+
+29
+00:01:48,640 --> 00:01:52,360
+Mr B knows his return.
+
+30
+00:01:52,360 --> 00:01:55,520
+At maturity, Mr A repays, and his collateral
+
+31
+00:01:55,520 --> 00:01:57,240
+comes back to him.
+
+32
+00:01:57,240 --> 00:02:03,040
+Mr B redeems his claims for his dollars plus the interest.
+
+33
+00:02:03,040 --> 00:02:06,040
+If the collateral's price falls too far before then,
+
+34
+00:02:06,040 --> 00:02:10,440
+it is sold in a falling price auction to repay the lenders.
+
+35
+00:02:10,440 --> 00:02:13,960
+Prices come from the median of independent sources.
+
+36
+00:02:13,960 --> 00:02:17,400
+Every change to the protocol waits in a public timelock
+
+37
+00:02:17,400 --> 00:02:19,480
+where a guardian can stop it.
+
+38
+00:02:19,480 --> 00:02:22,600
+And Usance already works with wallets that use quantum safe
+
+39
+00:02:22,600 --> 00:02:25,560
+signatures.
+
+40
+00:02:25,560 --> 00:02:29,520
+And every auction publishes its rate on chain, a term rate
+
+41
+00:02:29,520 --> 00:02:33,520
+anyone can read and build on.
+
+42
+00:02:33,520 --> 00:02:36,400
+That's Usance, a fixed rate for a fixed term,
+
+43
+00:02:36,400 --> 00:02:39,000
+now live on Testnet.

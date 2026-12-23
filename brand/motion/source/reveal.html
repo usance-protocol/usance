@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Usance reveal</title>
+    <style>
+      @font-face {
+        font-family: "Mona Sans";
+        src: url(../../fonts/MonaSans[wdth,wght].ttf);
+        font-weight: 200 900;
+        font-stretch: 75% 125%;
+      }
+      @font-face {
+        font-family: "Martian Mono";
+        src: url(../../fonts/MartianMono[wdth,wght].ttf);
+        font-weight: 100 800;
+        font-stretch: 75% 112.5%;
+      }
+      html,
+      body {
+        margin: 0;
+        overflow: hidden;
+      }
+      svg {
+        display: block;
+      }
+      .mono {
+        font-family: "Martian Mono";
+        font-stretch: 87.5%;
+        font-weight: 500;
+        letter-spacing: 0.08em;
+      }
+      .tag {
+        font-family: "Mona Sans";
+        font-stretch: 100%;
+        font-weight: 450;
+        letter-spacing: -0.005em;
+      }
+    </style>
+  </head>
+  <body>
+    <svg id="s"></svg>
+    <script>
+      const GLYPHS = {
+        glyphs: [
+          {
+            d: "M261.8 9Q197.6 9 150.2 -14.7Q102.9 -38.5 77.3 -89.3Q51.7 -140 51.7 -219.6V-530.9H175.3V-246.5Q175.3 -195.7 188.7 -160.6Q202.1 -125.6 231 -107.5Q259.8 -89.4 305.3 -89.4Q352.2 -89.4 386.6 -110.5Q421.1 -131.7 440.3 -169.1Q459.5 -206.5 459.5 -254.5V-530.9H583.1V0H464.6L459.5 -104.2H452.9Q429.7 -50.9 377.9 -20.9Q326.1 9 261.8 9Z",
+            x: 0,
+          },
+          {
+            d: "M276.5 10Q218.3 10 172.5 -2.3Q126.7 -14.5 94.7 -37.3Q62.7 -60.1 45.2 -92.2Q27.7 -124.4 26.2 -163.6H147.8Q149.9 -133.7 166.1 -113.6Q182.3 -93.6 211.4 -83.4Q240.6 -73.2 279.8 -73.2Q336.4 -73.2 367.6 -91.3Q398.9 -109.5 398.9 -145.1Q398.9 -172.2 386.2 -186.7Q373.4 -201.3 344.7 -208.9Q316 -216.6 266.7 -222.3Q189.1 -231.8 139.5 -248.5Q89.8 -265.2 66.1 -296Q42.4 -326.7 42.4 -377.3Q42.4 -427.2 71.3 -463.7Q100.2 -500.2 153.1 -520.5Q205.9 -540.9 277.9 -540.9Q347.5 -540.9 398 -520.9Q448.5 -500.8 477.6 -463.8Q506.6 -426.8 509.8 -375.3H390.5Q388.5 -404.3 373.6 -422.4Q358.6 -440.5 333.8 -449.1Q309 -457.7 276.3 -457.7Q225.7 -457.7 195 -439.9Q164.3 -422.2 164.3 -387.8Q164.3 -363.8 178.4 -349.9Q192.4 -335.9 223.1 -328.3Q253.8 -320.6 302.4 -314.6Q378.6 -306.3 427.4 -289.6Q476.2 -272.9 499.5 -241.1Q522.8 -209.3 522.8 -154.6Q522.8 -103.6 494.2 -66.6Q465.6 -29.6 410.6 -9.8Q355.6 10 276.5 10Z",
+            x: 635,
+          },
+          {
+            d: "M272.1 9.3Q218.6 9.3 174.4 -9.7Q130.3 -28.8 98.5 -64.5Q66.6 -100.2 49.6 -151Q32.5 -201.7 32.5 -265.4Q32.5 -351.1 62.6 -412.6Q92.8 -474.2 146.8 -507Q200.8 -539.9 272 -539.9Q320.3 -539.9 358.4 -526.7Q396.5 -513.5 423.5 -489.9Q450.6 -466.3 464.1 -434.4H470.3L474.7 -530.9H591.9V0H471.5L469.1 -99H462.9Q441.9 -50.1 390.7 -20.4Q339.4 9.3 272.1 9.3ZM311.6 -88.9Q361.7 -88.9 396.7 -110.1Q431.7 -131.2 449.9 -166.3Q468.1 -201.3 468.1 -243.1V-290.3Q468.1 -332.3 449.6 -366.8Q431.2 -401.2 396.3 -421.6Q361.4 -442 312.9 -442Q265 -442 230.4 -421.2Q195.7 -400.3 176.8 -360.9Q157.9 -321.4 157.9 -265.4Q157.9 -211.1 176.4 -171.2Q194.8 -131.3 229.2 -110.1Q263.7 -88.9 311.6 -88.9Z",
+            x: 1185,
+          },
+          {
+            d: "M61.9 0V-530.9H180.9L185.3 -427.7H192Q217.3 -482.7 269.9 -511.3Q322.4 -539.9 384 -539.9Q429.8 -539.9 468.1 -527.3Q506.3 -514.7 534.2 -487.1Q562.1 -459.5 577.7 -414.5Q593.3 -369.5 593.3 -304.6V0H469.7V-280.8Q469.7 -335 456.1 -370.6Q442.6 -406.3 414.3 -423.9Q385.9 -441.5 340.7 -441.5Q293.3 -441.5 258.5 -420Q223.6 -398.4 204.4 -361.8Q185.3 -325.2 185.3 -278.2V0Z",
+            x: 1829,
+          },
+          {
+            d: "M310.9 9Q246.8 9 194.9 -10.3Q143.1 -29.5 106.3 -65.9Q69.4 -102.4 49.8 -152.9Q30.2 -203.4 30.2 -265.7Q30.2 -328.5 50.6 -379.1Q70.9 -429.6 108.6 -465.5Q146.3 -501.4 199 -520.7Q251.7 -539.9 316.2 -539.9Q389.7 -539.9 446.4 -515.6Q503.1 -491.3 537.1 -447.7Q571.2 -404.2 576.1 -346.3H454.5Q447.2 -377.4 427.4 -398.3Q407.6 -419.2 378.7 -430Q349.8 -440.8 314.4 -440.8Q276.6 -440.8 247 -428.2Q217.3 -415.7 196.8 -392.4Q176.2 -369.1 165.4 -337.1Q154.6 -305.1 154.6 -265.2Q154.6 -209.3 174.1 -170.1Q193.6 -131 229.1 -110.5Q264.7 -90.1 313.2 -90.1Q351.4 -90.1 381.3 -102.6Q411.1 -115.1 430.9 -137.4Q450.7 -159.8 456.8 -189.9H579Q573.4 -129.5 536.7 -84.7Q500.1 -39.8 441.8 -15.4Q383.5 9 310.9 9Z",
+            x: 2472,
+          },
+          {
+            d: "M309.6 9.2Q222.4 9.2 159.8 -24.6Q97.2 -58.3 63.8 -119.6Q30.4 -180.8 30.4 -262.7Q30.4 -348.1 64.2 -410.1Q97.9 -472.2 160.1 -505.9Q222.3 -539.6 307.5 -539.6Q400.9 -539.6 463.2 -501.9Q525.6 -464.1 554.4 -396.7Q583.2 -329.3 575.7 -239.5H155.5Q156.6 -188.2 176 -153.2Q195.4 -118.1 230.6 -100.2Q265.9 -82.2 312.6 -82.2Q366.2 -82.2 403.3 -103.9Q440.5 -125.7 451.3 -161.4H570.9Q561.9 -108.5 526 -70.3Q490.1 -32.1 434.4 -11.5Q378.8 9.2 309.6 9.2ZM154.3 -304.7 146 -316.3H462.3L452.9 -304.5Q453.7 -353.4 435.8 -385.5Q418 -417.7 385.2 -433.9Q352.4 -450.2 307.5 -450.2Q261.9 -450.2 228.2 -432.9Q194.5 -415.6 175.6 -383Q156.7 -350.5 154.3 -304.7Z",
+            x: 3071,
+          },
+        ],
+        bounds: [51.73414355516434, -10.0, 3648.245181026381, 540.8856201171875],
+        xh: 531,
+      };
+      const q = new URLSearchParams(location.search);
+      const W = +(q.get("w") || 1920),
+        H = +(q.get("h") || 1080);
+      const THEMES = {
+        graphite: {
+          ground: "#2A2D3A",
+          ink: "#ECEBE6",
+          soft: "#8A8D98",
+          faint: "#3A3E4D",
+          accent: "#2F5BFF",
+        },
+        stone: {
+          ground: "#ECEBE6",
+          ink: "#2A2D3A",
+          soft: "#565A68",
+          faint: "#D4D3CC",
+          accent: "#2F5BFF",
+        },
+      };
+      const T = THEMES[q.get("theme") || "graphite"];
+      const NS = "http://www.w3.org/2000/svg";
+      const s = document.getElementById("s");
+      s.setAttribute("width", W);
+      s.setAttribute("height", H);
+      s.setAttribute("viewBox", `0 0 ${W} ${H}`);
+      const el = (n, a, p = s) => {
+        const e = document.createElementNS(NS, n);
+        for (const k in a) e.setAttribute(k, a[k]);
+        p.appendChild(e);
+        return e;
+      };
+      el("rect", { width: W, height: H, fill: T.ground });
+      const defs = el("defs", {});
+      const markClip = el("clipPath", { id: "mc" }, defs);
+      const markClipRect = el("rect", { x: 0, y: 0, width: 48, height: 48 }, markClip);
+      const wordClip = el("clipPath", { id: "wc" }, defs);
+      const wordClipRect = el("rect", {}, wordClip);
+
+      const ruler = el("g", {});
+      const rulerLine = el("rect", { height: 1, fill: T.faint });
+      const ticks = Array.from({ length: 10 }, () =>
+        el("rect", { width: 1, fill: T.faint }, ruler)
+      );
+      const day = el("text", { class: "mono", fill: T.soft });
+      const days = el("text", { class: "mono", fill: T.soft, "text-anchor": "end" });
+
+      const mark = el("g", {});
+      const markInner = el("g", { "clip-path": "url(#mc)" }, mark);
+      el("rect", { x: 0, y: 0, width: 48, height: 48, fill: T.ink }, markInner);
+      const cut = el("rect", { x: -1, y: 15, height: 6, fill: T.ground }, markInner);
+      const cob = el("rect", { y: 15, width: 6, height: 6, fill: T.accent }, mark);
+
+      const word = el("g", { "clip-path": "url(#wc)" });
+      const letters = GLYPHS.glyphs.map((g) =>
+        el("path", { d: g.d, fill: T.ink }, el("g", {}, word))
+      );
+      const tag = el("text", { class: "tag", fill: T.soft, "text-anchor": "middle" });
+      tag.textContent = "Fixed rate. Fixed term. On Stellar.";
+
+      const clamp = (v) => Math.min(1, Math.max(0, v));
+      const seg = (t, a, b) => clamp((t - a) / (b - a));
+      const outExpo = (x) => (x === 1 ? 1 : 1 - Math.pow(2, -10 * x));
+      const outCubic = (x) => 1 - Math.pow(1 - x, 3);
+      const inOutCubic = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+      const inOutQuint = (x) => (x < 0.5 ? 16 * x ** 5 : 1 - Math.pow(-2 * x + 2, 5) / 2);
+      const lerp = (a, b, k) => a + (b - a) * k;
+
+      const portrait = H > W * 1.2;
+      const U = Math.min(W, H);
+      const xh = GLYPHS.xh,
+        b = GLYPHS.bounds;
+      const Hu = 1.5 * xh,
+        gapU = Hu * 0.375,
+        wordU = b[2] - b[0];
+      const lockU = Hu + gapU + wordU;
+      const finalW = portrait ? W * 0.74 : Math.min(W * 0.5, U * 0.86);
+      const k = finalW / lockU;
+      const M2 = Hu * k;
+      const big = U * (portrait ? 0.36 : 0.25);
+      const cx = W / 2,
+        cy = H / 2;
+      const lockX = cx - finalW / 2;
+      const baseY = cy + (xh * k) / 2 - (portrait ? 0 : U * 0.02);
+      const markFinalY = baseY - (xh * k) / 2 - M2 / 2;
+      const wordX = lockX + M2 + gapU * k - b[0] * k;
+
+      const DUR = 6.5;
+      function render(t) {
+        const a = outExpo(seg(t, 0.25, 1.15));
+        const scale0 = (big / 48) * lerp(0.94, 1, a);
+        markClipRect.setAttribute("y", 48 * (1 - a));
+        markClipRect.setAttribute("height", 48 * a);
+
+        const p = inOutQuint(seg(t, 1.15, 2.75));
+        const cobX = lerp(-6, 33, p);
+        cut.setAttribute("width", Math.max(0, cobX + 1));
+        cob.setAttribute("x", cobX);
+        cob.setAttribute("opacity", seg(t, 1.1, 1.2));
+
+        const m = inOutCubic(seg(t, 3.05, 4.05));
+        const size = lerp(big, M2, m);
+        const sc = (size / 48) * (m > 0 ? 1 : lerp(0.94, 1, a));
+        const mx = lerp(cx - size / 2, lockX, m);
+        const my = lerp(cy - big / 2 - (portrait ? 0 : U * 0.02), markFinalY, m);
+        mark.setAttribute(
+          "transform",
+          `translate(${mx} ${my}) scale(${m > 0 ? size / 48 : scale0})`
+        );
+
+        const rOn = outCubic(seg(t, 1.0, 1.5)) * (1 - outCubic(seg(t, 2.95, 3.35)));
+        const rx = cx - big / 2,
+          rw = (big * 39) / 48,
+          ry = cy + big / 2 + U * 0.035 - (portrait ? 0 : U * 0.02);
+        rulerLine.setAttribute("x", rx);
+        rulerLine.setAttribute("y", ry);
+        rulerLine.setAttribute("width", rw * outCubic(seg(t, 1.0, 1.6)));
+        rulerLine.setAttribute("opacity", rOn);
+        const head = rx + ((cobX + 6) / 39) * rw;
+        ticks.forEach((tk, i) => {
+          const x = rx + (rw * (i + 1)) / 10;
+          tk.setAttribute("x", x - 0.5);
+          tk.setAttribute("y", ry - U * 0.008);
+          tk.setAttribute("height", U * 0.016);
+          tk.setAttribute("fill", head >= x - 0.5 ? T.ink : T.faint);
+          tk.setAttribute("opacity", rOn);
+        });
+        ruler.appendChild(rulerLine);
+        const fs = U * 0.017;
+        const d = Math.round(clamp((cobX + 6) / 39) * 90);
+        day.setAttribute("x", rx);
+        day.setAttribute("y", ry + U * 0.045);
+        day.setAttribute("font-size", fs);
+        day.setAttribute("opacity", rOn);
+        day.textContent = t < 2.8 ? `DAY ${String(d).padStart(2, "0")}` : "MATURITY";
+        day.setAttribute("fill", t < 2.8 ? T.soft : T.ink);
+        days.setAttribute("x", rx + rw);
+        days.setAttribute("y", ry + U * 0.045);
+        days.setAttribute("font-size", fs);
+        days.setAttribute("opacity", rOn);
+        days.textContent = "90 DAYS";
+
+        const wk = k;
+        const wTop = baseY - (b[3] + 40) * wk,
+          wH = (b[3] - b[1] + 60) * wk;
+        wordClipRect.setAttribute("x", wordX + b[0] * wk - 4);
+        wordClipRect.setAttribute("y", wTop);
+        wordClipRect.setAttribute("width", wordU * wk + 8);
+        wordClipRect.setAttribute("height", wH);
+        letters.forEach((l, i) => {
+          const e = outExpo(seg(t, 3.7 + i * 0.06, 4.6 + i * 0.06));
+          const g = GLYPHS.glyphs[i];
+          l.parentNode.setAttribute(
+            "transform",
+            `translate(${wordX + g.x * wk} ${baseY + (1 - e) * wH * 1.05}) scale(${wk})`
+          );
+        });
+
+        const tg = outCubic(seg(t, 4.5, 5.3));
+        tag.setAttribute("x", cx);
+        tag.setAttribute("font-size", U * (portrait ? 0.034 : 0.026));
+        tag.setAttribute("y", baseY + U * (portrait ? 0.16 : 0.13) + (1 - tg) * U * 0.012);
+        tag.setAttribute("opacity", tg);
+        tag.style.filter = `blur(${(1 - tg) * 6}px)`;
+      }
+      window.DUR = DUR;
+      window.render = render;
+      document.fonts.ready.then(() => {
+        if (q.has("t")) {
+          render(+q.get("t"));
+          return;
+        }
+        const t0 = performance.now();
+        const loop = (now) => {
+          render(((now - t0) / 1000) % (DUR + 1));
+          requestAnimationFrame(loop);
+        };
+        requestAnimationFrame(loop);
+      });
+    </script>
+  </body>
+</html>

@@ -10,3 +10,6 @@ node_modules
 ship-*.sh
 test_snapshots
 dist
+
+brand/motion/usance-explained-1080p.mp4
+brand/motion/usance-technical-1080p.mp4

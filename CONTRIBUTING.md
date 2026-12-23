@@ -57,6 +57,11 @@ The indexer and its tests need PostgreSQL 18. On macOS: `brew install postgresql
 - Its connections are read-only and cut off any statement after two seconds; `USANCE_API_ORIGINS` lists the origins allowed to call it from a browser.
 - Its tests fill a throwaway database by folding the recorded market run with the indexer's own code, and compare every answer with the contracts' values in that recording.
 
+## Brand and design
+
+- Logo files, the reveal, tokens and fonts live in `brand/`; its README has the rules. Use the files as they are: the wordmark is outlines, and the SVGs are the source.
+- Interfaces follow `docs/design-system.md`: radius 0, no shadows or gradients, tabular figures with units. Metadata for the web app follows `docs/web-metadata.md`.
+
 ## Commit messages
 
 [Conventional Commits](https://www.conventionalcommits.org/), checked by the `commit-msg` hook.

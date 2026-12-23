@@ -1,0 +1,54 @@
+[
+  ["intro", "This is Usance, and here is how it works."],
+  ["meet", "Meet Mr A. He holds tokenized treasury bills, and he needs dollars for ninety days."],
+  [
+    "meetb",
+    "And this is Mr B. He holds dollars, and wants a steady return for those same ninety days."
+  ],
+  [
+    "float",
+    "On most lending apps, the rate floats. It can change every few seconds, so neither of them knows what the next ninety days will cost, or pay."
+  ],
+  [
+    "promise",
+    "Usance gives them one fixed rate, for a fixed term. The rate is set by an auction, on Stellar."
+  ],
+  [
+    "bids",
+    "Mr A goes first. He bids to borrow one million U S D C, at five percent at most. Mr B offers to lend one million, at no less than four and a half."
+  ],
+  [
+    "sealed",
+    "Every bid is sealed. Only a fingerprint of it goes on chain, so no one can see it, or bid around it."
+  ],
+  [
+    "reveal",
+    "When bidding closes, everyone opens their bid. A bid that is never opened loses a small bond."
+  ],
+  [
+    "clear",
+    "Now the contract lines up every borrower against every lender, and finds the single rate where they meet."
+  ],
+  [
+    "same",
+    "Everyone matched gets that same rate. In this example, four point eight two percent. For Mr A, and for Mr B."
+  ],
+  [
+    "settle",
+    "Mr A's collateral is locked in the contract, and he receives his U S D C. Mr B receives claim tokens: his right to be repaid at maturity."
+  ],
+  ["term", "For ninety days, nothing floats. Mr A knows his cost. Mr B knows his return."],
+  [
+    "maturity",
+    "At maturity, Mr A repays, and his collateral comes back to him. Mr B redeems his claims for his dollars, plus the interest."
+  ],
+  [
+    "safety",
+    "If the collateral's price falls too far before then, it is sold in a falling price auction, to repay the lenders. Prices come from the median of independent sources. Every change to the protocol waits in a public timelock, where a guardian can stop it. And Usance already works with wallets that use quantum safe signatures."
+  ],
+  [
+    "rate",
+    "And every auction publishes its rate on chain. A term rate anyone can read, and build on."
+  ],
+  ["close", "That's Usance. A fixed rate, for a fixed term. Now live, on testnet."]
+]
