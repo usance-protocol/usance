@@ -1,0 +1,67 @@
+@import "tailwindcss";
+@import "../../../../brand/tokens/tokens.css";
+
+@theme inline {
+  --font-sans: var(--font-mona), system-ui, sans-serif;
+  --font-mono: var(--font-martian), ui-monospace, monospace;
+}
+
+@utility stretch-96 {
+  font-stretch: 96%;
+}
+@utility stretch-100 {
+  font-stretch: 100%;
+}
+@utility stretch-108 {
+  font-stretch: 108%;
+}
+@utility stretch-112 {
+  font-stretch: 112%;
+}
+@utility stretch-118 {
+  font-stretch: 118%;
+}
+@utility mono-87 {
+  font-stretch: 87.5%;
+}
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    background: var(--color-ground);
+  }
+  html[data-theme="dark"] {
+    color-scheme: dark;
+  }
+  body {
+    background: var(--color-ground);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    font-weight: 420;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection {
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+  :focus-visible {
+    outline: var(--focus-ring) solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  * {
+    border-radius: 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

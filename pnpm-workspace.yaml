@@ -5,6 +5,8 @@ packages:
 
 allowBuilds:
   lefthook: false
+  sharp: false
+  unrs-resolver: false
 
 overrides:
   "@stellar/stellar-sdk@17.5.0>axios": 1.21.1
