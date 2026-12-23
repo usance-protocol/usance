@@ -29,7 +29,7 @@ const FACTS = [
   {
     label: "Delay",
     value: "120 ledgers",
-    detail: "about ten minutes on Testnet; two days on Mainnet",
+    detail: "about ten minutes on Testnet",
   },
   { label: "Guardian", value: "Cancel or pause", detail: "separate keys, acts at once" },
   { label: "Signatures", value: "Ed25519 + ML-DSA", detail: "both required on every control key" },
@@ -38,7 +38,7 @@ const FACTS = [
 export function Governance() {
   return (
     <section aria-labelledby="governance-heading" className="bg-band text-band-ink">
-      <Container className="grid gap-16 py-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+      <Container className="grid grid-cols-1 gap-16 py-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <div className="flex flex-col gap-10">
           <h2 id="governance-heading" className="stretch-112 text-h1">
             Every change waits <span className="text-band-ink-2">in public.</span>

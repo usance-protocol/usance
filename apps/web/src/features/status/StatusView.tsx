@@ -1,5 +1,4 @@
 import { CopyButton } from "@/components/ui/CopyButton";
-import { Tag } from "@/components/ui/Tag";
 import {
   approxDuration,
   explorerContractUrl,
@@ -42,10 +41,12 @@ export function StatusView({ status }: { status: ProtocolStatus }) {
 
   return (
     <div className="flex flex-col gap-20">
-      <dl className="grid gap-8 md:grid-cols-4 md:gap-0">
+      <dl className="grid grid-cols-1 gap-8 md:grid-cols-4 md:gap-0">
         <Vital
           label="Network"
-          value={network === "public" ? "Mainnet" : network === "testnet" ? "Testnet" : "Unknown"}
+          value={
+            network === "public" ? "Public network" : network === "testnet" ? "Testnet" : "Unknown"
+          }
           detail={network === null ? status.networkPassphrase : "Stellar"}
         />
         <Vital
@@ -90,7 +91,7 @@ export function StatusView({ status }: { status: ProtocolStatus }) {
             return (
               <li
                 key={contract.role}
-                className="grid gap-4 border-b border-rule py-6 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto] md:items-center md:gap-8"
+                className="grid grid-cols-1 gap-4 border-b border-rule py-6 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto] md:items-center md:gap-8"
               >
                 <div className="flex items-center gap-3">
                   <span aria-hidden="true" className="size-2.5 bg-accent" />
@@ -114,13 +115,6 @@ export function StatusView({ status }: { status: ProtocolStatus }) {
           })}
         </ul>
       </section>
-
-      {status.source === "sample" ? (
-        <p className="flex items-center gap-3 text-small text-ink-2">
-          <Tag tone="warn">Sample data</Tag>
-          Figures on this page are samples until the app reads the live indexer.
-        </p>
-      ) : null}
     </div>
   );
 }
@@ -128,7 +122,7 @@ export function StatusView({ status }: { status: ProtocolStatus }) {
 export function StatusSkeleton() {
   return (
     <div className="flex flex-col gap-20" aria-busy="true" aria-label="Loading status">
-      <div className="grid gap-8 md:grid-cols-4">
+      <div className="grid grid-cols-1 gap-8 md:grid-cols-4">
         {[0, 1, 2, 3].map((index) => (
           <div key={index} className="flex flex-col gap-3">
             <span className="block h-3 w-24 bg-sunken" />
