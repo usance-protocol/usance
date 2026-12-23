@@ -42,6 +42,14 @@ The bar for code in this repository. Tier-specific sections are added by the cha
 - Scenario tests drive the contracts the way a user would, end to end.
 - A test that needs real ledger behaviour runs against Testnet and records its transaction hashes.
 
+## Web app
+
+- Styling comes only from the role tokens in `brand/tokens/tokens.css`; no hex value in a component. Radius 0 everywhere, enforced by `scripts/check-radius.mjs`.
+- Features read data through one function per feature that chooses the sample or live source; sample data is labelled on screen and never shipped as real.
+- Server components fetch; components never hold secrets. Upstream answers are parsed with Zod before use.
+- Every async view has a loading state (a `<Suspense>` fallback) and an error state (`error.tsx`).
+- Tests are few and strong: refusal of bad upstream data, configuration that cannot be wrong, and end-to-end runs per page as pages land.
+
 ## Comments
 
 See Directive 6 in [`AGENTS.md`](../AGENTS.md). In short: none by default, two lines at most, only for what the code cannot say.

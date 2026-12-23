@@ -25,6 +25,10 @@ if ! pg_isready -q -d "$USANCE_TEST_DATABASE_URL"; then
   printf 'Postgres is not reachable at %s; the indexer tests need it (see CONTRIBUTING.md).\n' "$USANCE_TEST_DATABASE_URL" >&2
   exit 1
 fi
+export USANCE_DATA="${USANCE_DATA:-sample}"
+export USANCE_SITE_URL="${USANCE_SITE_URL:-http://localhost:3000}"
+node scripts/check-radius.mjs
+pnpm -r --if-present run lint
 pnpm -r --if-present run build
 pnpm -r --if-present run typecheck
 pnpm -r --if-present run test

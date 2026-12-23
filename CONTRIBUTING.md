@@ -62,6 +62,14 @@ The indexer and its tests need PostgreSQL 18. On macOS: `brew install postgresql
 - Logo files, the reveal, tokens and fonts live in `brand/`; its README has the rules. Use the files as they are: the wordmark is outlines, and the SVGs are the source.
 - Interfaces follow `docs/design-system.md`: radius 0, no shadows or gradients, tabular figures with units. Metadata for the web app follows `docs/web-metadata.md`.
 
+## Web app
+
+- `apps/web`, Next.js 16.5 with the App Router, Cache Components and the React Compiler. Copy `apps/web/.env.example` to `apps/web/.env.local`, then `pnpm --filter @usance/web dev`.
+- `USANCE_DATA=sample` renders every page from labelled sample data, with no API or RPC needed; `USANCE_DATA=live` reads the API (`USANCE_API_URL`) and Stellar RPC (`USANCE_RPC_URL`). Each feature reads through one function that picks the source, so a page never knows which it got. Pages in sample mode say so on screen.
+- To see live data locally, run the API against an indexer database (see API above) and set `USANCE_DATA=live`.
+- `node scripts/check-radius.mjs` fails on any `rounded-` class or non-zero border radius; the preflight and CI run it with `pnpm -r run lint`.
+- Fonts come from `brand/fonts` as WOFF2 (lossless compression of the OFL files, so the names stay); the brand tokens are imported from `brand/tokens/tokens.css`.
+
 ## Commit messages
 
 [Conventional Commits](https://www.conventionalcommits.org/), checked by the `commit-msg` hook.

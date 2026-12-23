@@ -8,23 +8,24 @@ In trade finance, usance is the agreed time allowed to pay a bill.
 
 ## What is built so far
 
-| Part                                                                                     | State                                 |
-| ---------------------------------------------------------------------------------------- | ------------------------------------- |
-| Repository, tooling and standards                                                        | Done                                  |
-| Contract libraries: interest maths, order tree, clearing rule                            | Done, tested                          |
-| Auction contract: commit, reveal, clear, settle, refund                                  | Done, tested; on Testnet              |
-| Claim token, locker: repay, collateral, liquidation, redemption                          | Done, tested; on Testnet              |
-| Oracle guard: median of independent sources                                              | Done, tested; on Testnet              |
-| Rate feed                                                                                | Done, tested; on Testnet              |
-| Post-quantum accounts: ML-DSA wallets work with no contract change                       | Tested with real signatures           |
-| Hybrid admin: ML-DSA verifier for OpenZeppelin smart accounts                            | Done, tested; on Testnet, not audited |
-| Timelock: admin changes wait, guardian can cancel                                        | Done, tested; on Testnet, not audited |
-| TypeScript SDK: generated contract clients, sealed-bid hashing                           | Done, tested                          |
-| Indexer: permanent event archive in Postgres, tables folded from it                      | Done, tested; follows Testnet         |
-| Keeper: clears, settles, refunds, records rates, liquidates, pays rent                   | Tested on a local network             |
-| API: read-only history of auctions, rates, accounts and sales                            | Done, tested                          |
-| Brand kit and design system ([`brand/`](brand/), [design system](docs/design-system.md)) | Done; ADR accepted                    |
-| Web app and docs site                                                                    | Not started                           |
+| Part                                                                                     | State                                  |
+| ---------------------------------------------------------------------------------------- | -------------------------------------- |
+| Repository, tooling and standards                                                        | Done                                   |
+| Contract libraries: interest maths, order tree, clearing rule                            | Done, tested                           |
+| Auction contract: commit, reveal, clear, settle, refund                                  | Done, tested; on Testnet               |
+| Claim token, locker: repay, collateral, liquidation, redemption                          | Done, tested; on Testnet               |
+| Oracle guard: median of independent sources                                              | Done, tested; on Testnet               |
+| Rate feed                                                                                | Done, tested; on Testnet               |
+| Post-quantum accounts: ML-DSA wallets work with no contract change                       | Tested with real signatures            |
+| Hybrid admin: ML-DSA verifier for OpenZeppelin smart accounts                            | Done, tested; on Testnet, not audited  |
+| Timelock: admin changes wait, guardian can cancel                                        | Done, tested; on Testnet, not audited  |
+| TypeScript SDK: generated contract clients, sealed-bid hashing                           | Done, tested                           |
+| Indexer: permanent event archive in Postgres, tables folded from it                      | Done, tested; follows Testnet          |
+| Keeper: clears, settles, refunds, records rates, liquidates, pays rent                   | Tested on a local network              |
+| API: read-only history of auctions, rates, accounts and sales                            | Done, tested                           |
+| Brand kit and design system ([`brand/`](brand/), [design system](docs/design-system.md)) | Done; ADR accepted                     |
+| Web app: shell, theme and the status page; sample or live data                           | In progress; status page reads Testnet |
+| Docs site                                                                                | Not started                            |
 
 This table is updated in the same change that moves a row.
 

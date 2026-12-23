@@ -11,7 +11,7 @@ const EVERYTHING = [
   /^pnpm-(lock|workspace)\.yaml$/,
   /^\.nvmrc$/,
   /^\.github\/workflows\//,
-  /^scripts\/(preflight\.sh|ci-plan\.mjs|check-comments\.mjs|toolchain-check\.mjs)$/,
+  /^scripts\/(preflight\.sh|ci-plan\.mjs|check-comments\.mjs|check-radius\.mjs|toolchain-check\.mjs)$/,
   /^\.prettier/,
   /^commitlint\.config\./,
   /^lefthook\.yml$/,

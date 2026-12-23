@@ -1,0 +1,1 @@
+Usance. Fixed rate. Fixed term. Sealed-bid repo auctions for USDC on Stellar.
