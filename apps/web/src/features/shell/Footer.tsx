@@ -1,57 +1,64 @@
+import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
+import { BrandIcon, type Brand } from "@/components/ui/BrandIcon";
 import { Container } from "@/components/ui/Container";
 import { Lockup } from "@/components/ui/Lockup";
+import { NAV } from "./nav";
 
-const FILMS = [
-  { href: "https://youtu.be/qqXx-rpBMJA", label: "How Usance works" },
-  { href: "https://youtu.be/YUA5L8NwBkI", label: "Usance under the hood" },
-] as const;
-
-const COLUMNS = [
-  {
-    title: "Protocol",
-    links: [{ href: "/status", label: "Contracts and status", external: false }],
-  },
-  { title: "Films", links: FILMS.map((film) => ({ ...film, external: true })) },
-  {
-    title: "Code",
-    links: [{ href: "https://github.com/usance-protocol/usance", label: "GitHub", external: true }],
-  },
-] as const;
+const SOCIAL: { brand: Brand; href: string; label: string }[] = [
+  { brand: "github", href: "https://github.com/usance-protocol/usance", label: "GitHub" },
+  { brand: "youtube", href: "https://youtu.be/qqXx-rpBMJA", label: "YouTube" },
+];
 
 export function Footer() {
   return (
-    <footer className="mt-auto bg-band text-band-ink">
-      <Container className="grid gap-16 py-20 md:grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)]">
-        <div className="flex flex-col gap-6">
-          <Lockup className="h-10 w-auto self-start text-band-ink" />
-          <p className="stretch-108 text-h3 font-semibold tracking-[-0.01em]">
-            Fixed rate. <span className="text-band-ink-2">Fixed term.</span>
+    <footer className="relative mt-auto overflow-hidden bg-[#0d0e13] text-stone">
+      <Container className="grid grid-cols-1 gap-16 pt-24 pb-16 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,2fr)]">
+        <div className="flex flex-col gap-8">
+          <Lockup className="h-9 w-auto self-start text-stone" />
+          <p className="max-w-[22rem] text-stone/60">
+            Fixed-rate repo auctions on Stellar. One rate for everyone matched, fixed until
+            maturity.
           </p>
+          <div className="flex items-center gap-2">
+            {SOCIAL.map((item) => (
+              <a
+                key={item.brand}
+                href={item.href}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={item.label}
+                className="grid size-11 place-items-center border border-white/12 text-stone/70 transition-colors hover:border-white/40 hover:text-stone"
+              >
+                <BrandIcon brand={item.brand} className="size-[18px]" />
+              </a>
+            ))}
+          </div>
         </div>
         <div className="grid grid-cols-2 gap-10 sm:grid-cols-3">
-          {COLUMNS.map((column) => (
-            <div key={column.title} className="flex flex-col gap-4">
-              <p className="mono-87 font-mono text-label tracking-[0.08em] text-band-ink-2 uppercase">
-                {column.title}
+          {NAV.map((group) => (
+            <div key={group.label} className="flex flex-col gap-5">
+              <p className="mono-87 font-mono text-label tracking-[0.1em] text-stone/45 uppercase">
+                {group.label}
               </p>
-              <ul className="flex flex-col gap-3">
-                {column.links.map((link) => (
+              <ul className="flex flex-col gap-3.5">
+                {group.links.map((link) => (
                   <li key={link.href}>
-                    {link.external ? (
-                      <a
-                        href={link.href}
-                        rel="noreferrer"
-                        target="_blank"
-                        className="text-small hover:text-band-link"
-                      >
-                        {link.label}
-                      </a>
-                    ) : (
-                      <Link href={link.href} className="text-small hover:text-band-link">
-                        {link.label}
-                      </Link>
-                    )}
+                    <Link
+                      href={link.href}
+                      target={link.external ? "_blank" : undefined}
+                      rel={link.external ? "noreferrer" : undefined}
+                      className="group inline-flex items-center gap-1.5 text-[0.9375rem] text-stone/80 transition-colors hover:text-white"
+                    >
+                      {link.label}
+                      {link.external ? (
+                        <ArrowUpRight
+                          className="size-3.5 opacity-50 group-hover:opacity-100"
+                          strokeLinecap="square"
+                          strokeLinejoin="miter"
+                        />
+                      ) : null}
+                    </Link>
                   </li>
                 ))}
               </ul>
@@ -59,14 +66,17 @@ export function Footer() {
           ))}
         </div>
       </Container>
-      <div className="border-t border-band-raised">
-        <Container className="flex flex-col gap-3 py-6 text-small text-band-ink-2 md:flex-row md:justify-between">
-          <p>
-            Usance runs on Stellar Testnet. It is not audited, and nothing on Testnet uses real
-            funds.
-          </p>
-          <p>Open source under Apache 2.0.</p>
-        </Container>
+      <Container className="flex flex-col gap-3 border-t border-white/10 py-6 text-small text-stone/45 md:flex-row md:justify-between">
+        <p>
+          Usance runs on Stellar Testnet. It is not audited, and nothing on Testnet uses real funds.
+        </p>
+        <p>Open source under Apache 2.0</p>
+      </Container>
+      <div
+        aria-hidden="true"
+        className="pointer-events-none select-none px-[1vw] pb-[1vw] leading-none"
+      >
+        <Lockup className="h-auto w-full text-white/[0.06]" title="" />
       </div>
     </footer>
   );
