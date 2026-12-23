@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 import { readFileSync, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const ROOTS = ["apps/web/src"];
+const REPO = fileURLToPath(new URL("..", import.meta.url));
+const ROOTS = [join(REPO, "apps/web/src")];
 const CHECKED = /\.(ts|tsx|css)$/;
 const ROUNDED_CLASS = /\brounded(?:-[a-z0-9]+)*(?:-\[[^\]]+\])?\b/g;
 const RADIUS_RULE = /border(?:-[a-z]+)*-radius\s*:\s*([^;}{]+)/g;
@@ -20,11 +22,12 @@ for (const file of ROOTS.flatMap((root) => walk(root))) {
     .split("\n")
     .forEach((line, index) => {
       for (const match of line.matchAll(ROUNDED_CLASS)) {
-        if (match[0] !== "rounded-none") problems.push(`${file}:${index + 1} uses ${match[0]}`);
+        if (match[0] !== "rounded-none")
+          problems.push(`${relative(REPO, file)}:${index + 1} uses ${match[0]}`);
       }
       for (const match of line.matchAll(RADIUS_RULE)) {
         if (match[1].trim() !== "0")
-          problems.push(`${file}:${index + 1} sets a radius of ${match[1].trim()}`);
+          problems.push(`${relative(REPO, file)}:${index + 1} sets a radius of ${match[1].trim()}`);
       }
     });
 }
