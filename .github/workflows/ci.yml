@@ -169,7 +169,7 @@ jobs:
       - run: rustup show
       - uses: stellar/stellar-cli@v30.0.1
       - run: stellar contract build
-      - run: pnpm -r --if-present run build
+      - run: pnpm --filter "@usance/keeper..." --if-present run build
       - name: Two keepers race on one market
         run: pnpm --filter @usance/keeper run e2e:local
       - name: Network log
