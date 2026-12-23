@@ -65,8 +65,10 @@ The indexer and its tests need PostgreSQL 18. On macOS: `brew install postgresql
 ## Web app
 
 - `apps/web`, Next.js 16.5 with the App Router, Cache Components and the React Compiler. Copy `apps/web/.env.example` to `apps/web/.env.local`, then `pnpm --filter @usance/web dev`.
-- `USANCE_DATA=sample` renders every page from labelled sample data, with no API or RPC needed; `USANCE_DATA=live` reads the API (`USANCE_API_URL`) and Stellar RPC (`USANCE_RPC_URL`). Each feature reads through one function that picks the source, so a page never knows which it got. Pages in sample mode say so on screen.
+- `USANCE_DATA=sample` renders every page from labelled sample data, with no API or RPC needed; `USANCE_DATA=live` reads the API (`USANCE_API_URL`) and Stellar RPC (`USANCE_RPC_URL`). Each feature reads through one function that picks the source, so a page never knows which it got.
 - To see live data locally, run the API against an indexer database (see API above) and set `USANCE_DATA=live`.
+- The clearing simulator on How it works uses `apps/web/src/features/auction/clearing.ts`, a port of `contracts/libs/clearing` tested on the contract's own cases; change both together.
+- The home page's loan diagram plays `apps/web/src/features/landing/scenario.ts`; its amounts are tested against the contract's repayment, fee and collateral maths.
 - `node scripts/check-radius.mjs` fails on any `rounded-` class or non-zero border radius; the preflight and CI run it with `pnpm -r run lint`.
 - Fonts come from `brand/fonts` as WOFF2 (lossless compression of the OFL files, so the names stay); the brand tokens are imported from `brand/tokens/tokens.css`.
 
