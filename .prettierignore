@@ -8,3 +8,7 @@ dist
 packages/sdk/src/generated
 services/indexer/test/fixtures
 services/keeper/test/fixtures
+.next
+next-env.d.ts
+test-results
+playwright-report
