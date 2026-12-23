@@ -1,0 +1,807 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Usance technical overview</title>
+    <style>
+      @font-face {
+        font-family: "Mona Sans";
+        src: url(../../../fonts/MonaSans[wdth,wght].ttf);
+        font-weight: 200 900;
+        font-stretch: 75% 125%;
+      }
+      @font-face {
+        font-family: "Martian Mono";
+        src: url(../../../fonts/MartianMono[wdth,wght].ttf);
+        font-weight: 100 800;
+        font-stretch: 75% 112.5%;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: #1f212b;
+        color: #ecebe6;
+        font-family: "Mona Sans";
+      }
+      .scene {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+      }
+      .abs {
+        position: absolute;
+      }
+      .h {
+        font-size: 60px;
+        line-height: 1;
+        font-weight: 600;
+        font-stretch: 114%;
+        letter-spacing: -0.03em;
+      }
+      .mono {
+        font-family: "Martian Mono";
+        font-stretch: 87.5%;
+        font-weight: 500;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+      .src {
+        font-family: "Martian Mono";
+        font-stretch: 87.5%;
+        font-size: 17px;
+        color: #a7a9b3;
+        letter-spacing: 0.02em;
+      }
+      svg {
+        overflow: visible;
+      }
+      text {
+        font-family: "Martian Mono";
+        font-stretch: 87.5%;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      const GLYPHS = __GLYPHS__;
+      const DUR = __DUR__;
+      const C = {
+        g: "#ECEBE6",
+        g2: "#A7A9B3",
+        g3: "#6B6E7A",
+        bg: "#1F212B",
+        p: "#2A2D3A",
+        p2: "#353949",
+        c: "#2F5BFF",
+        c2: "#7A96FF",
+        gain: "#4FBF85",
+        loss: "#FF7A5C",
+        warn: "#E8A93A",
+      };
+      const clamp = (v) => Math.min(1, Math.max(0, v));
+      const seg = (t, a, b) => clamp((t - a) / (b - a));
+      const oE = (x) => (x === 1 ? 1 : 1 - Math.pow(2, -10 * x));
+      const oC = (x) => 1 - Math.pow(1 - x, 3);
+      const ioC = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+      const ioQ = (x) => (x < 0.5 ? 16 * x ** 5 : 1 - Math.pow(-2 * x + 2, 5) / 2);
+      const lerp = (a, b, k) => a + (b - a) * k;
+      const rise = (lt, a, d = 0.6) => oE(seg(lt, a, a + d));
+      const root = document.getElementById("root");
+      const $ = (tag, cls, parent, html) => {
+        const e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (html !== undefined) e.innerHTML = html;
+        parent.appendChild(e);
+        return e;
+      };
+      const place = (e, x, y, w) => {
+        e.style.left = x + "px";
+        e.style.top = y + "px";
+        if (w) e.style.width = w + "px";
+        return e;
+      };
+      const show = (e, k, dy = 20) => {
+        e.style.opacity = k;
+        e.style.transform = `translateY(${(1 - k) * dy}px)`;
+      };
+      const K = (r, k) => r.querySelector(`[data-k="${k}"]`);
+      const O = (e, v) => e.setAttribute("opacity", v);
+      const MARK = (s, ink, acc = C.c) =>
+        `<g transform="scale(${s / 48})"><path d="M0 0H48V48H0V21H33V15H0Z" fill="${ink}"/><rect x="33" y="15" width="6" height="6" fill="${acc}"/></g>`;
+      const box = (x, y, w, h, title, sub = "", t = 0, opt = {}) =>
+        `<g data-t="${t}" transform="translate(${x} ${y})"><rect width="${w}" height="${h}" fill="${opt.fill || C.p}" stroke="${opt.stroke || C.p2}" stroke-width="2"/>${opt.tag ? `<rect width="${w}" height="6" fill="${opt.tag}"/>` : ""}<text x="22" y="${opt.ty || 44}" font-size="${opt.fs || 24}" fill="${opt.ink || C.g}" font-weight="600">${title}</text>${sub ? `<text x="22" y="${(opt.ty || 44) + 32}" font-size="17" fill="${C.g2}">${sub}</text>` : ""}</g>`;
+      const arrow = (pts, t, d = 0.8, col = C.c2, w = 3) => {
+        const [x1, y1] = pts[0],
+          [x2, y2] = pts[pts.length - 1];
+        const p = "M" + pts.map((q) => q.join(" ")).join("L");
+        const ang = Math.atan2(y2 - pts[pts.length - 2][1], x2 - pts[pts.length - 2][0]);
+        const a = 12;
+        const h = `M${x2 - a * Math.cos(ang - 0.45)} ${y2 - a * Math.sin(ang - 0.45)}L${x2} ${y2}L${x2 - a * Math.cos(ang + 0.45)} ${y2 - a * Math.sin(ang + 0.45)}`;
+        return `<path data-d="${t},${d}" d="${p}" fill="none" stroke="${col}" stroke-width="${w}"/><path data-t="${t + d - 0.1}" d="${h}" fill="none" stroke="${col}" stroke-width="${w}"/>`;
+      };
+      const label = (x, y, s, t, col = C.g2, fs = 17, anchor = "start", wt = 500) =>
+        `<text data-t="${t}" x="${x}" y="${y}" font-size="${fs}" fill="${col}" text-anchor="${anchor}" font-weight="${wt}">${s}</text>`;
+      const big = (x, y, s, t, col = C.g, fs = 44, anchor = "start") =>
+        `<text data-t="${t}" x="${x}" y="${y}" font-size="${fs}" fill="${col}" text-anchor="${anchor}" style="font-family:'Mona Sans';font-weight:600;font-stretch:112%;letter-spacing:-.02em">${s}</text>`;
+
+      const scenes = [];
+      let cursor = 0,
+        chapter = 0;
+      function scene(id, title, source, svg, extra = {}) {
+        const el = $("div", "scene", root);
+        const d = $("div", "abs", el);
+        place(d, 0, 0, 1920);
+        d.style.height = "1080px";
+        d.innerHTML = `<svg width="1920" height="1080" viewBox="0 0 1920 1080">${svg}</svg>`;
+        const sv = d.firstChild;
+        let h = null,
+          s = null,
+          n = null;
+        if (title) {
+          h = $("div", "abs h", el, title);
+          place(h, 120, 120, 1500);
+        }
+        if (source) {
+          s = $("div", "abs src", el, "SOURCE · " + source);
+          place(s, 120, 1010, 1680);
+        }
+        if (title) {
+          chapter++;
+          n = $("div", "abs mono", el, String(chapter).padStart(2, "0") + " / 16");
+          place(n, 1680, 132, 140);
+          n.style.cssText += "text-align:right;font-size:18px;color:#6B6E7A";
+        }
+        const fades = [...sv.querySelectorAll("[data-t]")].map((e) => [e, +e.dataset.t]);
+        const draws = [...sv.querySelectorAll("[data-d]")].map((e) => {
+          const [a, b] = e.dataset.d.split(",").map(Number);
+          const L = e.getTotalLength();
+          e.style.strokeDasharray = L;
+          e.style.strokeDashoffset = L;
+          return [e, a, b, L];
+        });
+        const voice = DUR[id] || 0;
+        const dur = Math.max(extra.len || 4, voice + (extra.tail ?? 1.1));
+        const st = { sv, h, s, n, fades, draws, ...(extra.init ? extra.init(sv, el) : {}) };
+        scenes.push({
+          id,
+          el,
+          st,
+          draw: extra.draw,
+          start: cursor,
+          dur,
+          vo: voice ? cursor + 0.5 : null,
+        });
+        cursor += dur;
+      }
+      function animate(s, lt) {
+        if (s.h) show(s.h, rise(lt, 0.1, 0.8), 24);
+        if (s.s) show(s.s, rise(lt, 0.8), 10);
+        if (s.n) show(s.n, rise(lt, 0.2), 10);
+        for (const [e, t] of s.fades) {
+          const k = rise(lt, t);
+          e.style.opacity = k;
+        }
+        for (const [e, a, b, L] of s.draws)
+          e.style.strokeDashoffset = L * (1 - ioC(seg(lt, a, a + b)));
+      }
+
+      {
+        const b = GLYPHS.bounds,
+          xh = GLYPHS.xh,
+          Hu = 1.5 * xh,
+          gap = Hu * 0.375,
+          word = b[2] - b[0],
+          lock = Hu + gap + word;
+        const W = 760,
+          k = W / lock,
+          M = Hu * k,
+          x0 = 120,
+          base = 470;
+        scene(
+          "t_intro",
+          "",
+          "",
+          `<g data-t=".2"><g transform="translate(${x0} ${base - (xh * k) / 2 - M / 2})">${MARK(M, C.g)}</g>${GLYPHS.glyphs.map((g) => `<path d="${g.d}" fill="${C.g}" transform="translate(${x0 + M + gap * k - b[0] * k + g.x * k} ${base}) scale(${k})"/>`).join("")}</g>
+${big(120, 640, "Technical overview", 1.0, C.g, 72)}${label(120, 700, "SEALED-BID REPO AUCTIONS · SOROBAN SMART CONTRACTS · STELLAR", 1.6, C.g2, 20)}
+<g data-t="2.2">${[...Array(16)].map((_, i) => `<rect x="${1180 + (i % 4) * 150}" y="${280 + Math.floor(i / 4) * 150}" width="120" height="120" fill="${i === 6 ? C.c : C.p}" stroke="${C.p2}" stroke-width="2"/>`).join("")}</g>`,
+          { len: 5 }
+        );
+      }
+
+      scene(
+        "t_model",
+        "The model: a repo",
+        "Repurchase agreements · Usance PRD, section 1",
+        `
+${box(120, 330, 380, 120, "Borrower", "sells collateral", 0.6, { tag: C.g })}${box(1420, 330, 380, 120, "Lender", "buys it, for a fixed term", 1.0, { tag: C.c })}
+${label(120, 300, "TODAY · PURCHASE", 0.4, C.g2, 18, "start", 600)}
+${arrow(
+  [
+    [500, 370],
+    [1420, 370],
+  ],
+  1.6
+)}${label(960, 356, "COLLATERAL →", 1.8, C.g2, 18, "middle")}
+${arrow(
+  [
+    [1420, 420],
+    [500, 420],
+  ],
+  2.6,
+  0.8,
+  C.g
+)}${label(960, 450, "← USDC · PURCHASE PRICE", 2.8, C.g, 18, "middle")}
+${label(120, 600, "AT MATURITY · REPURCHASE", 4.4, C.g2, 18, "start", 600)}
+${box(120, 630, 380, 120, "Borrower", "buys it back", 4.6, { tag: C.g })}${box(1420, 630, 380, 120, "Lender", "is repaid", 4.6, { tag: C.c })}
+${arrow(
+  [
+    [500, 670],
+    [1420, 670],
+  ],
+  5.2,
+  0.8,
+  C.g
+)}${label(960, 656, "USDC · REPURCHASE PRICE →", 5.4, C.g, 18, "middle")}
+${arrow(
+  [
+    [1420, 720],
+    [500, 720],
+  ],
+  6.2
+)}${label(960, 750, "← COLLATERAL", 6.4, C.g2, 18, "middle")}
+<g data-t="8.0"><rect x="120" y="820" width="1680" height="130" fill="${C.p}"/>${label(150, 866, "REPURCHASE PRICE", 8.0, C.g2, 18)}${big(150, 924, "purchase × (1 + r × days ⁄ 360)", 8.0, C.g, 40)}${label(1770, 924, "ONE RATE r, SET BY AUCTION", 8.4, C.c2, 18, "end")}</g>`
+      );
+
+      scene(
+        "t_arch",
+        "On chain: the contract suite",
+        "developers.stellar.org, Soroban smart contracts · soroban-sdk (Rust) · usance/contracts",
+        `
+<rect data-t=".3" x="120" y="250" width="1680" height="720" fill="none" stroke="${C.p2}" stroke-width="2" stroke-dasharray="8 8"/>${label(140, 284, "STELLAR · SOROBAN", 0.3, C.g3, 17)}
+${box(220, 360, 380, 130, "Auction", "commit · reveal · clear · settle", 1.5, { tag: C.c })}
+${box(770, 360, 380, 130, "Locker", "collateral · series · repay", 4.0, { tag: C.g })}
+${box(1320, 330, 380, 70, "Claim token · series 1", "", 6.6, { ty: 44, fs: 20 })}${box(1340, 410, 380, 70, "Claim token · series 2", "", 6.9, { ty: 44, fs: 20 })}${box(1360, 490, 380, 70, "Claim token · series n", "", 7.2, { ty: 44, fs: 20 })}
+${box(770, 640, 380, 130, "Oracle guard", "prices every asset", 9.2, { tag: C.warn })}
+${box(220, 640, 380, 130, "Rate feed", "publishes term rates", 11.6, { tag: C.c2 })}
+${box(1320, 700, 380, 130, "Timelock", "owns privileged changes", 14.2, { tag: C.loss })}
+${arrow(
+  [
+    [600, 425],
+    [770, 425],
+  ],
+  4.3
+)}${label(685, 412, "OPENS SERIES", 4.5, C.g3, 14, "middle")}
+${arrow(
+  [
+    [1150, 425],
+    [1320, 425],
+  ],
+  7.0
+)}${label(1235, 412, "MINTS", 7.2, C.g3, 14, "middle")}
+${arrow(
+  [
+    [960, 490],
+    [960, 640],
+  ],
+  9.6
+)}${label(975, 575, "PRICE", 9.8, C.g3, 14)}
+${arrow(
+  [
+    [410, 490],
+    [410, 640],
+  ],
+  12.0
+)}${label(425, 575, "RATE RECORD", 12.2, C.g3, 14)}
+${arrow(
+  [
+    [1510, 700],
+    [1510, 580],
+  ],
+  14.8,
+  0.6,
+  C.loss
+)}${arrow(
+          [
+            [1320, 765],
+            [1150, 705],
+          ],
+          15.2,
+          0.6,
+          C.loss
+        )}${arrow(
+          [
+            [1320, 790],
+            [600, 790],
+            [600, 770],
+          ],
+          15.6,
+          0.8,
+          C.loss
+        )}`
+      );
+
+      scene(
+        "t_off",
+        "Off chain: read, archive, act",
+        "Stellar RPC getEvents retention (developers.stellar.org) · usance/services",
+        `
+<rect data-t=".3" x="660" y="250" width="600" height="160" fill="${C.p}" stroke="${C.c2}" stroke-width="2"/>${label(960, 320, "STELLAR", 0.3, C.g, 22, "middle", 600)}${label(960, 356, "USANCE CONTRACTS · EVENTS", 0.3, C.g2, 16, "middle")}
+${box(120, 560, 420, 150, "Indexer", "every event, kept for good", 2.4, { tag: C.c2 })}${box(120, 780, 420, 120, "Postgres", "event archive · tables", 4.4, { fill: C.bg })}
+${box(750, 560, 420, 150, "API", "read only · OpenAPI", 7.4, { tag: C.g })}${box(750, 780, 420, 120, "Apps · integrators", "", 8.6, { fill: C.bg })}
+${box(1380, 560, 420, 150, "Keeper", "calls what is due", 10.0, { tag: C.warn })}
+${arrow(
+  [
+    [760, 410],
+    [330, 560],
+  ],
+  2.8
+)}${label(470, 470, "EVENTS", 3.0, C.g3, 14)}
+${arrow(
+  [
+    [330, 710],
+    [330, 780],
+  ],
+  4.6,
+  0.4
+)}
+${label(120, 950, "RPC KEEPS EVENTS ~7 DAYS · THE ARCHIVE KEEPS THEM FOR GOOD", 5.6, C.warn, 16)}
+${arrow(
+  [
+    [540, 840],
+    [750, 640],
+  ],
+  7.8
+)}${arrow(
+          [
+            [960, 710],
+            [960, 780],
+          ],
+          8.8,
+          0.4
+        )}
+${arrow(
+  [
+    [1590, 560],
+    [1160, 410],
+  ],
+  10.6,
+  0.8,
+  C.warn
+)}${label(1430, 470, "clear() · settle() · liquidate()", 11.0, C.warn, 15)}
+<g data-t="14.6"><rect x="1380" y="760" width="420" height="140" fill="${C.bg}" stroke="${C.gain}" stroke-width="2"/>${label(1400, 806, "HOLDS NO USER FUNDS", 14.6, C.gain, 17, "start", 600)}${label(1400, 846, "ANYONE CAN RUN A COPY", 15.6, C.gain, 17, "start", 600)}</g>`
+      );
+
+      scene(
+        "t_phases",
+        "Auction lifecycle",
+        "Usance PRD 6.1 · phases bounded by ledger timestamps",
+        `
+${["ANNOUNCED", "COMMIT", "REVEAL", "CLEARED"].map((p, i) => box(120 + i * 430, 420, 360, 130, p, ["config public", "sealed orders in", "orders opened", "one rate, settle"][i], 1.6 + i * 1.3, { tag: i === 3 ? C.gain : C.c2, fs: 26 })).join("")}
+${[0, 1, 2]
+  .map((i) =>
+    arrow(
+      [
+        [480 + i * 430, 485],
+        [550 + i * 430, 485],
+      ],
+      2.2 + i * 1.3,
+      0.4
+    )
+  )
+  .join("")}
+${box(1410, 680, 360, 110, "FAILED", "too little volume · full refund", 6.4, { tag: C.loss, fs: 26 })}${arrow(
+          [
+            [1210, 550],
+            [1210, 735],
+            [1410, 735],
+          ],
+          6.0,
+          0.6,
+          C.loss
+        )}
+<rect x="120" y="300" width="1650" height="10" fill="${C.p2}"/><rect data-k="bar" x="120" y="300" width="0" height="10" fill="${C.g}"/><rect data-k="head" x="120" y="300" width="10" height="10" fill="${C.c}"/>
+${label(120, 280, "LEDGER TIME →", 0.6, C.g3, 15)}`,
+        {
+          draw: (s, lt) => {
+            const p = ioC(seg(lt, 1.4, 6.0));
+            K(s.sv, "bar").setAttribute("width", 1640 * p);
+            K(s.sv, "head").setAttribute("x", 120 + 1640 * p);
+          },
+        }
+      );
+
+      scene(
+        "t_commit",
+        "Commit: a bound, sealed hash",
+        "soroban-sdk crypto::sha256 · Usance PRD 6.2",
+        `
+${["rate tick", "salt (256 bit)", "bidder", "auction id", "contract", "network id"].map((f, i) => `<g data-t="${2.0 + i * 0.5}" transform="translate(120 ${290 + i * 92})"><rect width="380" height="72" fill="${i < 2 ? C.c : C.p}" stroke="${C.p2}" stroke-width="2"/><text x="22" y="45" font-size="22" fill="${C.g}" font-weight="600">${f}</text>${i < 2 ? `<text x="358" y="45" text-anchor="end" font-size="15" fill="${C.g}">SECRET</text>` : ""}</g>`).join("")}
+${[0, 1, 2, 3, 4, 5]
+  .map((i) =>
+    arrow(
+      [
+        [500, 326 + i * 92],
+        [760, 560],
+      ],
+      2.4 + i * 0.5,
+      0.5,
+      i < 2 ? C.c2 : C.g3,
+      2
+    )
+  )
+  .join("")}
+<g data-t="5.4"><rect x="760" y="470" width="320" height="180" fill="${C.g}"/><text x="920" y="572" text-anchor="middle" font-size="40" fill="${C.bg}" font-weight="700">SHA-256</text></g>
+${arrow(
+  [
+    [1080, 560],
+    [1230, 560],
+  ],
+  6.0,
+  0.5
+)}
+<g data-t="6.4"><rect x="1230" y="490" width="570" height="140" fill="${C.p}" stroke="${C.c2}" stroke-width="2"/><text x="1252" y="534" font-size="16" fill="${C.g2}">COMMITMENT · 32 BYTES · ON CHAIN</text><text x="1252" y="584" font-size="24" fill="${C.c2}">9f3a71c0 4b07d9aa</text><text x="1252" y="616" font-size="24" fill="${C.c2}">e2b4c21e 1f6e8a03…</text></g>
+<g data-t="10.4"><rect x="1230" y="700" width="270" height="110" fill="${C.p}"/>${label(1252, 744, "PUBLIC", 10.4, C.gain, 17, "start", 600)}${label(1252, 784, "amount · side", 10.4, C.g, 20)}</g>
+<g data-t="11.4"><rect x="1530" y="700" width="270" height="110" fill="${C.p}"/>${label(1552, 744, "HIDDEN", 11.4, C.loss, 17, "start", 600)}${label(1552, 784, "the rate", 11.4, C.g, 20)}</g>
+${label(1230, 870, "BOUND TO BIDDER, AUCTION, CONTRACT, NETWORK:", 8.4, C.g2, 16)}${label(1230, 900, "A COPIED OR REPLAYED COMMITMENT IS WORTHLESS", 8.8, C.warn, 16, "start", 600)}`
+      );
+
+      scene(
+        "t_bond",
+        "Locks that leak nothing",
+        "Usance PRD 6.1",
+        `
+${label(120, 300, "RATE", 0.4, C.g3, 16)}<line data-t=".4" x1="120" y1="320" x2="120" y2="860" stroke="${C.g3}" stroke-width="2"/>
+<line data-t="1.6" x1="120" y1="420" x2="1000" y2="420" stroke="${C.loss}" stroke-width="3" stroke-dasharray="12 8"/>${label(140, 404, "PUBLIC RATE CAP · KNOWN TO ALL", 1.8, C.loss, 17, "start", 600)}
+<g data-t="2.6"><rect x="140" y="560" width="860" height="70" fill="${C.p}" stroke="${C.p2}" stroke-width="2" stroke-dasharray="6 6"/><text x="160" y="604" font-size="20" fill="${C.g2}">HIDDEN RATE · SOMEWHERE BELOW THE CAP · ?</text></g>
+<g data-t="5.2"><rect x="1120" y="330" width="680" height="200" fill="${C.p}" stroke="${C.g}" stroke-width="2"/><text x="1150" y="378" font-size="18" fill="${C.g2}" font-weight="600">COLLATERAL LOCKED AT COMMIT</text><text x="1150" y="440" font-size="28" fill="${C.g}" style="font-family:'Mona Sans';font-weight:600">sized against the public cap</text><text x="1150" y="488" font-size="18" fill="${C.c2}">→ reveals nothing about the hidden rate</text></g>
+<g data-t="2.2"><rect x="1120" y="580" width="680" height="150" fill="${C.p}" stroke="${C.p2}" stroke-width="2"/><text x="1150" y="628" font-size="18" fill="${C.g2}" font-weight="600">REVEAL BOND · USDC</text><text x="1150" y="686" font-size="28" fill="${C.g}" style="font-family:'Mona Sans';font-weight:600">kept if the order is opened</text></g>`
+      );
+
+      scene(
+        "t_reveal",
+        "Reveal: recompute and verify",
+        "Usance PRD 6.1 · unrevealed orders never block clearing",
+        `
+${["borrower", "lender", "lender", "borrower", "lender"].map((w, i) => `<g data-t="${0.8 + i * 0.4}" transform="translate(120 ${290 + i * 120})"><rect width="1100" height="96" fill="${C.p}" stroke="${C.p2}" stroke-width="2"/><text x="24" y="58" font-size="22" fill="${C.g}" font-weight="600">order ${i + 1} · ${w}</text><text x="420" y="58" font-size="20" fill="${C.g2}">sha256(rate ‖ salt ‖ …) = commitment</text></g>`).join("")}
+${[0, 1, 2, 4].map((i, j) => `<g data-t="${3.0 + j * 0.6}" transform="translate(1250 ${290 + i * 120})"><rect width="96" height="96" fill="${C.gain}"/><path d="M26 50L42 66L72 32" fill="none" stroke="${C.bg}" stroke-width="9"/></g><g data-t="${3.2 + j * 0.6}">${label(1370, 348 + i * 120, "ACCEPTED", 3.2 + j * 0.6, C.gain, 18, "start", 600)}</g>`).join("")}
+<g data-t="6.4" transform="translate(1250 650)"><rect width="96" height="96" fill="${C.loss}"/><path d="M28 28L68 68M68 28L28 68" stroke="${C.bg}" stroke-width="9"/></g>${label(1370, 690, "NEVER REVEALED", 6.6, C.loss, 18, "start", 600)}${label(1370, 722, "LEFT OUT · REFUNDED − BOND", 7.4, C.g2, 16)}`
+      );
+
+      const DEM = [
+        [0, 6.2],
+        [180, 5.6],
+        [420, 5.0],
+        [700, 4.82],
+        [980, 4.4],
+        [1200, 3.9],
+      ];
+      const SUP = [
+        [0, 3.6],
+        [260, 4.1],
+        [520, 4.5],
+        [700, 4.82],
+        [960, 5.3],
+        [1200, 5.9],
+      ];
+      {
+        const Y = (r) => 860 - (r - 3.4) * 190,
+          X = (v) => 200 + v * 0.75;
+        const step = (pts) =>
+          "M" +
+          pts
+            .map((p, i) =>
+              i ? `${X(p[0])} ${Y(pts[i - 1][1])}L${X(p[0])} ${Y(p[1])}` : `${X(p[0])} ${Y(p[1])}`
+            )
+            .join("L") +
+          `L${X(1200)} ${Y(pts[pts.length - 1][1])}`;
+        scene(
+          "t_clear",
+          "Clearing: uniform price, maximum volume",
+          "31 CFR Part 356 (US Treasury uniform-price auctions) · Term Finance auction contracts",
+          `
+<line x1="200" y1="860" x2="1120" y2="860" stroke="${C.g3}" stroke-width="2" data-t=".4"/><line x1="200" y1="280" x2="200" y2="860" stroke="${C.g3}" stroke-width="2" data-t=".4"/>
+${label(186, 300, "RATE", 0.4, C.g3, 15, "end")}${label(200, 896, "CUMULATIVE AMOUNT", 0.4, C.g3, 15)}
+<path data-d="1.6,2.2" d="${step(DEM)}" fill="none" stroke="${C.g}" stroke-width="6"/><path data-d="2.4,2.2" d="${step(SUP)}" fill="none" stroke="${C.c2}" stroke-width="6"/>
+${label(X(20), Y(6.2) - 16, "DEMAND D(r) · BORROWERS ≥ r", 2.4, C.g, 16, "start", 600)}${label(X(1200), Y(5.9) - 16, "SUPPLY S(r) · LENDERS ≤ r", 3.2, C.c2, 16, "end", 600)}
+<rect data-t="6.0" x="${X(0)}" y="${Y(4.82) - 3}" width="${X(700) - X(0)}" height="6" fill="${C.c}"/>
+<rect data-t="6.6" x="${X(700) - 14}" y="${Y(4.82) - 14}" width="28" height="28" fill="${C.c}"/>
+<g data-t="7.0"><rect x="1220" y="300" width="580" height="200" fill="${C.p}" stroke="${C.c}" stroke-width="2"/><text x="1250" y="350" font-size="18" fill="${C.g2}" font-weight="600">OBJECTIVE</text><text x="1250" y="414" font-size="34" fill="${C.g}" style="font-family:'Mona Sans';font-weight:600">max  min( D(r), S(r) )</text><text x="1250" y="462" font-size="17" fill="${C.c2}">one rate for every matched order</text></g>
+<g data-t="14.6"><rect x="1220" y="540" width="580" height="200" fill="${C.p}" stroke="${C.p2}" stroke-width="2"/><text x="1250" y="590" font-size="18" fill="${C.g2}" font-weight="600">COST</text><text x="1250" y="644" font-size="28" fill="${C.g}" style="font-family:'Mona Sans';font-weight:600">never iterates over orders</text><text x="1250" y="692" font-size="17" fill="${C.c2}">fits Soroban's per-transaction limits</text></g>
+${label(1220, 800, "EXAMPLE CURVES", 7.0, C.g3, 15)}`
+        );
+      }
+
+      scene(
+        "t_settle",
+        "Settlement: pull based, permissionless",
+        "Gnosis EasyAuction · SEP-41 Token Interface · OpenZeppelin Stellar Contracts",
+        `
+${box(120, 300, 460, 120, "settle(order_id)", "anyone may call", 0.8, { tag: C.warn, fs: 26 })}
+${box(760, 300, 360, 120, "Auction", "", 1.6, { tag: C.c })}${arrow(
+          [
+            [580, 360],
+            [760, 360],
+          ],
+          1.2
+        )}
+${box(1300, 260, 500, 150, "Lender order", "→ claim tokens (SEP-41)", 4.0, { tag: C.c })}${box(1300, 460, 500, 150, "Borrower order", "→ USDC, less servicing fee", 9.0, { tag: C.g })}
+${arrow(
+  [
+    [1120, 340],
+    [1300, 335],
+  ],
+  3.6
+)}${arrow(
+          [
+            [1120, 390],
+            [1300, 535],
+          ],
+          8.6,
+          0.8,
+          C.g
+        )}
+${box(1300, 660, 500, 150, "Obligation opens", "repurchase price, due at maturity", 11.6, { tag: C.loss })}${arrow(
+          [
+            [1550, 610],
+            [1550, 660],
+          ],
+          11.2,
+          0.4,
+          C.loss
+        )}
+<g data-t="5.0"><rect x="120" y="560" width="1000" height="250" fill="${C.p}"/><text x="150" y="608" font-size="18" fill="${C.g2}" font-weight="600">CLAIM TOKEN · ONE CONTRACT PER SERIES</text>
+<text x="150" y="660" font-size="22" fill="${C.g}">name()      "Usance claim, series n"</text><text x="150" y="700" font-size="22" fill="${C.g}">symbol()    "USCn"</text><text x="150" y="740" font-size="22" fill="${C.g}">decimals()  purchase asset's</text><text x="150" y="780" font-size="22" fill="${C.c2}">balance() · transfer() · burn()</text></g>`
+      );
+
+      scene(
+        "t_math",
+        "Interest and rounding",
+        "EIP-4626 (rounding direction) · OpenZeppelin ERC4626.sol · actual/360 money-market convention",
+        `
+<g data-t=".6"><rect x="120" y="270" width="1680" height="230" fill="${C.p}"/><text x="160" y="330" font-size="18" fill="${C.g2}" font-weight="600">SIMPLE INTEREST · ACTUAL/360</text>
+<text x="160" y="410" font-size="50" fill="${C.g}" style="font-family:'Mona Sans';font-weight:600;font-stretch:112%">interest = principal × r × days ⁄ 360</text>
+<text x="160" y="466" font-size="20" fill="${C.c2}">e.g. 1,000,000 × 4.82 % × 90 ⁄ 360 = 12,050 USDC · no interest index needed</text></g>
+<g data-t="7.2"><rect x="120" y="560" width="820" height="380" fill="${C.p}"/><text x="160" y="616" font-size="18" fill="${C.loss}" font-weight="600">ROUNDS UP</text><text x="160" y="690" font-size="40" fill="${C.g}" style="font-family:'Mona Sans';font-weight:600">debt</text><text x="160" y="740" font-size="18" fill="${C.g2}">repurchase price · obligations</text><path d="M760 860V680M700 740L760 680L820 740" fill="none" stroke="${C.loss}" stroke-width="10"/></g>
+<g data-t="9.4"><rect x="980" y="560" width="820" height="380" fill="${C.p}"/><text x="1020" y="616" font-size="18" fill="${C.gain}" font-weight="600">ROUNDS DOWN</text><text x="1020" y="690" font-size="40" fill="${C.g}" style="font-family:'Mona Sans';font-weight:600">claims · refunds</text><text x="1020" y="740" font-size="18" fill="${C.g2}">what the protocol pays out</text><path d="M1620 680V860M1560 800L1620 860L1680 800" fill="none" stroke="${C.gain}" stroke-width="10"/></g>`
+      );
+
+      scene(
+        "t_redeem",
+        "Redemption",
+        "Term Finance redemption rule · Usance PRD 6.5",
+        `
+${label(120, 300, "AFTER MATURITY + REPURCHASE WINDOW", 0.4, C.g2, 18, "start", 600)}
+<g data-t="1.0"><rect x="120" y="340" width="1680" height="70" fill="${C.p2}"/>${label(140, 384, "TOTAL FACE OF CLAIMS", 1.0, C.g2, 17)}</g>
+<rect data-k="col" x="120" y="440" width="0" height="70" fill="${C.c}"/>${label(140, 484, "COLLECTED", 1.8, C.g, 17)}
+<g data-t="3.4"><rect x="120" y="580" width="1680" height="170" fill="${C.p}"/><text x="160" y="680" font-size="44" fill="${C.g}" style="font-family:'Mona Sans';font-weight:600;font-stretch:112%">payout = face × min(1, collected ⁄ total face)</text></g>
+${[0, 1, 2, 3].map((i) => `<g data-t="${6.6 + i * 0.2}"><rect x="${120 + i * 430}" y="800" width="400" height="40" fill="${C.p2}"/><rect data-k="h${i}" x="${120 + i * 430}" y="800" width="400" height="40" fill="${C.c2}"/>${label(120 + i * 430, 880, "HOLDER " + (i + 1), 6.6 + i * 0.2, C.g2, 15)}</g>`).join("")}
+${label(1800, 940, "A SHORTFALL IS SHARED EQUALLY · EXAMPLE", 8.0, C.warn, 16, "end")}`,
+        {
+          draw: (s, lt) => {
+            const c = ioC(seg(lt, 1.8, 3.0)) * (1 - 0.14 * ioC(seg(lt, 7.6, 8.6)));
+            K(s.sv, "col").setAttribute("width", 1680 * c);
+            for (let i = 0; i < 4; i++)
+              K(s.sv, "h" + i).setAttribute("width", 400 * (1 - 0.14 * ioC(seg(lt, 7.6, 8.6))));
+          },
+        }
+      );
+
+      scene(
+        "t_oracle",
+        "Oracle guard",
+        "Reflector · Chainlink · RedStone · Aave v3 price cap adapters · Usance ADR median price",
+        `
+${[
+  ["Reflector", "1.012", C.g],
+  ["Chainlink", "1.004", C.c2],
+  ["RedStone", "0.997", C.g],
+  ["Stale source", "1.310", C.loss],
+]
+  .map(
+    ([n, v, col], i) =>
+      `<g data-t="${3.0 + i * 0.5}" transform="translate(120 ${280 + i * 140})"><rect width="520" height="110" fill="${C.p}" stroke="${i === 3 ? C.loss : C.p2}" stroke-width="2"/><text x="24" y="48" font-size="22" fill="${C.g}" font-weight="600">${n}</text><text x="24" y="84" font-size="17" fill="${C.g2}">${i === 3 ? "TOO OLD · LEFT OUT" : "FRESH"}</text><text x="496" y="70" text-anchor="end" font-size="34" fill="${col}" style="font-family:'Mona Sans';font-weight:600">${v}</text>${i === 3 ? `<line x1="12" y1="55" x2="508" y2="55" stroke="${C.loss}" stroke-width="4"/>` : ""}</g>`
+  )
+  .join("")}
+${[0, 1, 2]
+  .map((i) =>
+    arrow(
+      [
+        [640, 335 + i * 140],
+        [860, 500],
+      ],
+      5.2 + i * 0.3,
+      0.5,
+      C.g3,
+      2
+    )
+  )
+  .join("")}
+<g data-t="6.4"><rect x="860" y="400" width="440" height="200" fill="${C.g}"/><text x="890" y="460" font-size="18" fill="${C.bg}" font-weight="600">MEDIAN · QUORUM</text><text x="890" y="540" font-size="60" fill="${C.bg}" style="font-family:'Mona Sans';font-weight:700;font-stretch:112%">1.004</text></g>
+<g data-t="12.4"><rect x="1360" y="280" width="440" height="440" fill="${C.p}"/><text x="1390" y="330" font-size="17" fill="${C.g2}" font-weight="600">GROWTH CAP · YIELD TOKENS</text>
+<line x1="1400" y1="650" x2="1760" y2="420" stroke="${C.c2}" stroke-width="3" stroke-dasharray="10 8"/><path data-d="13.2,1.6" d="M1400 640L1480 600L1560 560L1600 360L1640 380L1700 340L1760 300" fill="none" stroke="${C.loss}" stroke-width="3"/><path data-d="14.6,1.4" d="M1400 640L1480 600L1560 560L1600 525L1640 500L1700 460L1760 425" fill="none" stroke="${C.g}" stroke-width="5"/>
+<text x="1390" y="690" font-size="15" fill="${C.g2}">CAP LINE · REPORTED · USED</text></g>`
+      );
+
+      {
+        const top = 300,
+          pts = [...Array(8)].map((_, i) => [380 + i * 150, top + 520 - 520 * Math.pow(0.82, i)]);
+        let d = `M${pts[0][0]} ${top + 40}`;
+        pts.forEach(([x], i) => {
+          const y = top + 40 + (1 - Math.pow(0.8, i)) * 430;
+          d += `H${x}V${y}`;
+        });
+        d += "H1600";
+        scene(
+          "t_liq",
+          "Liquidation: a falling-price auction",
+          "MakerDAO Liquidations 2.0 (clip.sol, abaci.sol: StairstepExponentialDecrease)",
+          `
+<line data-t=".4" x1="300" y1="880" x2="1640" y2="880" stroke="${C.g3}" stroke-width="2"/><line data-t=".4" x1="300" y1="300" x2="300" y2="880" stroke="${C.g3}" stroke-width="2"/>${label(286, 320, "PRICE", 0.4, C.g3, 15, "end")}${label(300, 916, "TIME →", 0.4, C.g3, 15)}
+<line data-t="3.4" x1="300" y1="520" x2="1640" y2="520" stroke="${C.warn}" stroke-width="3" stroke-dasharray="12 8"/>${label(1640, 506, "GUARDED ORACLE PRICE", 3.6, C.warn, 16, "end", 600)}
+<path data-d="6.0,4.4" d="${d}" fill="none" stroke="${C.c2}" stroke-width="6"/>${label(320, 326, "STARTS ABOVE THE ORACLE", 6.2, C.c2, 16, "start", 600)}
+<g data-t="10.6"><rect x="${380 + 5 * 150 - 18}" y="${top + 40 + (1 - Math.pow(0.8, 5)) * 430 - 18}" width="36" height="36" fill="${C.c}"/></g>${label(380 + 5 * 150 + 34, top + 40 + (1 - Math.pow(0.8, 5)) * 430 - 26, "A KEEPER BUYS", 10.8, C.g, 18, "start", 600)}
+${label(1640, 960, "PRICE STEPS DOWN EXPONENTIALLY · ILLUSTRATIVE", 12.4, C.g3, 15, "end")}`
+        );
+      }
+
+      {
+        const A = [
+          [4.61, 120],
+          [4.66, 260],
+          [4.7, 180],
+          [4.75, 340],
+          [4.79, 220],
+          [4.82, 300],
+          [4.88, 140],
+          [4.95, 90],
+        ];
+        const tot = A.reduce((s, a) => s + a[1], 0);
+        let x = 120;
+        const sc = 1680 / tot;
+        let cum = 0,
+          med = null;
+        const bars = A.map(([r, v], i) => {
+          const w = v * sc,
+            h = (r - 4.4) * 680;
+          const g = `<g data-t="${1.4 + i * 0.3}"><rect x="${x}" y="${860 - h}" width="${w - 6}" height="${h}" fill="${C.p2}" data-k="b${i}"/><text x="${x + 8}" y="${880 + 22}" font-size="15" fill="${C.g2}">${r.toFixed(2)}</text></g>`;
+          cum += v;
+          if (med === null && cum >= tot / 2) med = { x, w, r };
+          x += w;
+          return g;
+        }).join("");
+        scene(
+          "t_rate",
+          "The term rate",
+          "Federal Reserve Bank of New York, SOFR calculation methodology (volume-weighted median)",
+          `
+${bars}${label(120, 940, "CLEARED AUCTIONS IN THE LOOKBACK · WIDTH = VOLUME · SORTED BY RATE · SAMPLE", 1.4, C.g3, 15)}
+<line data-t="6.0" x1="${120 + 840}" y1="300" x2="${120 + 840}" y2="880" stroke="${C.c}" stroke-width="4" stroke-dasharray="12 8"/>${label(120 + 856, 330, "50 % OF VOLUME", 6.2, C.c2, 17, "start", 600)}
+<g data-t="7.4"><rect x="1300" y="300" width="500" height="170" fill="${C.p}" stroke="${C.c}" stroke-width="2"/><text x="1330" y="346" font-size="17" fill="${C.g2}" font-weight="600">term_rate(tenor)</text><text x="1330" y="430" font-size="64" fill="${C.g}" style="font-family:'Mona Sans';font-weight:600;font-stretch:112%">${med.r.toFixed(2)} %</text></g>`,
+          {
+            draw: (s, lt) => {
+              const k = seg(lt, 6.6, 7.0);
+              A.forEach((_, i) => {
+                const e = K(s.sv, "b" + i);
+                if (e)
+                  e.setAttribute(
+                    "fill",
+                    i === A.findIndex((a) => a[0] === med.r) && k > 0 ? C.c : C.p2
+                  );
+              });
+            },
+          }
+        );
+      }
+
+      scene(
+        "t_gov",
+        "Governance: slow by design",
+        "Usance ADR 2026-12-21 timelock · README, Testnet governance transactions",
+        `
+${box(120, 380, 360, 130, "Propose", "admin queues a change", 0.8, { tag: C.g })}
+<rect x="540" y="438" width="760" height="14" fill="${C.p2}"/><rect data-k="w" x="540" y="438" width="0" height="14" fill="${C.g}"/><rect data-k="wh" x="540" y="438" width="14" height="14" fill="${C.c}"/>
+${label(540, 420, "WAITS IN PUBLIC · 2 DAYS ON MAINNET", 2.4, C.g2, 17, "start", 600)}
+${box(1360, 380, 440, 130, "Execute", "only after the delay", 5.2, { tag: C.gain })}
+${box(700, 640, 440, 130, "Guardian", "separate keys", 6.8, { tag: C.loss })}
+${arrow(
+  [
+    [920, 640],
+    [920, 470],
+  ],
+  7.6,
+  0.6,
+  C.loss
+)}${label(940, 580, "CANCEL", 7.8, C.loss, 17, "start", 600)}
+${box(1360, 640, 440, 130, "Pause", "the market, at once", 9.4, { tag: C.warn })}${arrow(
+          [
+            [1140, 705],
+            [1360, 705],
+          ],
+          9.0,
+          0.5,
+          C.warn
+        )}`,
+        {
+          draw: (s, lt) => {
+            const p = ioC(seg(lt, 2.6, 5.0));
+            K(s.sv, "w").setAttribute("width", 746 * p);
+            K(s.sv, "wh").setAttribute("x", 540 + 746 * p);
+          },
+        }
+      );
+
+      scene(
+        "t_pq",
+        "Post-quantum ready",
+        "NIST FIPS 204 (ML-DSA) · OpenZeppelin Stellar smart accounts · Usance ADRs post-quantum accounts, hybrid admin",
+        `
+<g data-t="1.0"><rect x="120" y="300" width="760" height="300" fill="${C.p}"/><text x="150" y="350" font-size="18" fill="${C.g2}" font-weight="600">USER SMART ACCOUNT</text><text x="150" y="430" font-size="44" fill="${C.g}" style="font-family:'Mona Sans';font-weight:600">signs with ML-DSA</text><text x="150" y="490" font-size="20" fill="${C.c2}">lends and borrows · no contract change</text><text x="150" y="560" font-size="16" fill="${C.g3}">TESTED WITH REAL SIGNATURES</text></g>
+<g data-t="9.0"><rect x="1040" y="300" width="760" height="420" fill="${C.p}"/><text x="1070" y="350" font-size="18" fill="${C.g2}" font-weight="600">USANCE CONTROL KEYS · BOTH REQUIRED</text>
+<rect x="1070" y="390" width="320" height="110" fill="${C.bg}" stroke="${C.g}" stroke-width="2"/><text x="1090" y="456" font-size="26" fill="${C.g}" font-weight="600">Ed25519</text>
+<text x="1430" y="458" font-size="40" fill="${C.g}">+</text>
+<rect x="1460" y="390" width="320" height="110" fill="${C.bg}" stroke="${C.c2}" stroke-width="2"/><text x="1480" y="456" font-size="26" fill="${C.c2}" font-weight="600">ML-DSA-65</text>
+<rect data-k="v" x="1070" y="560" width="0" height="110" fill="${C.gain}"/><text data-t="15.4" x="1090" y="626" font-size="22" fill="${C.bg}" font-weight="700">BOTH VERIFIED → ACTION ALLOWED</text></g>`,
+        {
+          draw: (s, lt) => {
+            K(s.sv, "v").setAttribute("width", 710 * ioC(seg(lt, 14.0, 15.4)));
+          },
+        }
+      );
+
+      {
+        const b = GLYPHS.bounds,
+          xh = GLYPHS.xh,
+          Hu = 1.5 * xh,
+          gap = Hu * 0.375,
+          word = b[2] - b[0],
+          lock = Hu + gap + word;
+        const W = 820,
+          k = W / lock,
+          M = Hu * k,
+          x0 = (1920 - W) / 2,
+          base = 400;
+        scene(
+          "t_close",
+          "",
+          "",
+          `<g data-t=".2"><g transform="translate(${x0} ${base - (xh * k) / 2 - M / 2})">${MARK(M, C.g)}</g>${GLYPHS.glyphs.map((g) => `<path d="${g.d}" fill="${C.g}" transform="translate(${x0 + M + gap * k - b[0] * k + g.x * k} ${base}) scale(${k})"/>`).join("")}</g>
+<g data-t="1.2"><rect x="880" y="508" width="14" height="14" fill="${C.c}"/><text x="906" y="522" font-size="22" fill="${C.g}" font-weight="600">LIVE ON TESTNET</text></g>
+${["CONTRACTS · usance/contracts", "API · /v1 · OpenAPI", "TERM RATE · term_rate(tenor)"].map((t, i) => `<g data-t="${2.4 + i * 0.5}"><rect x="${270 + i * 470}" y="620" width="440" height="100" fill="${C.p}"/><text x="${294 + i * 470}" y="678" font-size="19" fill="${C.g}" font-weight="600">${t}</text></g>`).join("")}
+${label(960, 800, "AUCTION · CBSIH55C74QVX7PF2LFAVSXTEATHKDY2QN42E743NHCIZZ4AZGZHYQHH", 3.6, C.g2, 17, "middle")}`,
+          { tail: 2.8 }
+        );
+      }
+
+      window.TOTAL = cursor;
+      window.CUES = scenes.filter((s) => s.vo !== null).map((s) => [s.id, s.vo]);
+      window.STARTS = scenes.map((s) => [s.id, s.start]);
+      const XF = 0.45;
+      function render(t) {
+        for (const s of scenes) {
+          const lt = t - s.start;
+          const inK = oC(seg(lt, 0, XF)),
+            outK = s.id === "t_close" ? 1 : 1 - oC(seg(lt, s.dur - XF * 0.6, s.dur));
+          const vis = lt >= 0 && lt <= s.dur;
+          s.el.style.opacity = vis ? Math.min(inK, outK) : 0;
+          s.el.style.display = vis ? "block" : "none";
+          if (vis) {
+            animate(s.st, lt);
+            if (s.draw) s.draw(s.st, lt, s.dur);
+          }
+        }
+      }
+      window.render = render;
+      document.fonts.ready.then(() => {
+        render(0);
+        window.READY = true;
+      });
+    </script>
+  </body>
+</html>

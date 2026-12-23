@@ -1,0 +1,247 @@
+1
+00:00:00,000 --> 00:00:08,400
+Usance, a technical overview of a sealed bid repo auction market built on Stellar.
+
+2
+00:00:08,400 --> 00:00:15,160
+The model is a repo, a borrower sells collateral for USDC and agrees to buy it back at a fixed
+
+3
+00:00:15,160 --> 00:00:17,240
+price on a fixed date.
+
+4
+00:00:17,240 --> 00:00:22,840
+The difference is the interest at one rate set by an auction.
+
+5
+00:00:22,840 --> 00:00:27,920
+On chain, Usance is a suite of Soroban smart contracts written in Rust.
+
+6
+00:00:27,920 --> 00:00:30,280
+The auction runs bidding and clearing.
+
+7
+00:00:30,280 --> 00:00:35,520
+The locker holds collateral, opens each loan series and mints its claim token.
+
+8
+00:00:35,520 --> 00:00:41,200
+An oracle guard prices every asset, a rate feed publishes term rates, and a timelock
+
+9
+00:00:41,200 --> 00:00:45,560
+owns every privileged change.
+
+10
+00:00:45,560 --> 00:00:49,180
+Off Chain, three services read the chain and act on it.
+
+11
+00:00:49,180 --> 00:00:55,080
+An indexer archives every event in Postgres because public RPC nodes keep events for about
+
+12
+00:00:55,080 --> 00:00:56,080
+a week.
+
+13
+00:00:56,080 --> 00:01:01,320
+A read only API serves that history and a keeper calls the permissionless functions
+
+14
+00:01:01,320 --> 00:01:02,600
+on time.
+
+15
+00:01:02,600 --> 00:01:08,360
+None of them holds user funds and anyone can run their own.
+
+16
+00:01:08,360 --> 00:01:15,000
+Every auction moves through fixed phases bounded by ledger timestamps, announced, commit, reveal,
+
+17
+00:01:15,000 --> 00:01:20,360
+then cleared or failed if too little volume matched.
+
+18
+00:01:20,360 --> 00:01:26,080
+To commit, a bidder submits an amount and a commitment, that is a SHA-256 hash of the
+
+19
+00:01:26,080 --> 00:01:31,080
+rate in a random salt, bound to the bidder, the auction, the contract, and the network,
+
+20
+00:01:31,080 --> 00:01:35,000
+so a copied or replayed commitment is worthless.
+
+21
+00:01:35,000 --> 00:01:40,320
+Amounts are public, only the rate stays hidden.
+
+22
+00:01:40,320 --> 00:01:43,800
+Collateral and a reveal bond are locked at commit.
+
+23
+00:01:43,800 --> 00:01:48,520
+Collateral is sized against the auction's public rate cap, so the lock reveals nothing
+
+24
+00:01:48,520 --> 00:01:52,160
+about the hidden rate.
+
+25
+00:01:52,160 --> 00:01:57,680
+During reveal, the contract recomputes every hash and accepts the matching orders.
+
+26
+00:01:57,680 --> 00:02:02,920
+An order that is never revealed is left out and refunded minus its bond, so it can never
+
+27
+00:02:02,920 --> 00:02:06,580
+block the clearing.
+
+28
+00:02:06,580 --> 00:02:11,400
+Clearing is a uniform price double auction, the design the U.S. Treasury uses for its
+
+29
+00:02:11,400 --> 00:02:13,160
+own auctions.
+
+30
+00:02:13,160 --> 00:02:18,320
+Demand and supply are summed across rate ticks and the contract picks the rate that matches
+
+31
+00:02:18,320 --> 00:02:20,020
+the most volume.
+
+32
+00:02:20,020 --> 00:02:25,560
+It never iterates over orders, so it stays inside sorrow bonds per transaction limits,
+
+33
+00:02:25,560 --> 00:02:29,680
+however many bids arrive.
+
+34
+00:02:29,680 --> 00:02:34,280
+Settlement is pull-based, as in Gnosis easy auction and anyone may call it.
+
+35
+00:02:34,280 --> 00:02:39,480
+A lender receives claim tokens, standard SEP-41 tokens.
+
+36
+00:02:39,480 --> 00:02:47,480
+A borrower receives USDC and an obligation opens for the repurchase price.
+
+37
+00:02:47,480 --> 00:02:53,120
+Interest is simple on an actual over 360 basis, so no interest index is needed.
+
+38
+00:02:53,120 --> 00:02:56,700
+Every rounding goes against the user and for solvency.
+
+39
+00:02:56,700 --> 00:03:00,320
+Debt rounds up, claims and refunds round down.
+
+40
+00:03:00,320 --> 00:03:07,060
+The same direction ERC-4626 fixes for vaults.
+
+41
+00:03:07,060 --> 00:03:13,400
+After maturity in a repurchase window, claim holders redeem in proportion to what was collected.
+
+42
+00:03:13,400 --> 00:03:19,440
+If there is ever a shortfall, every holder shares it equally.
+
+43
+00:03:19,440 --> 00:03:22,080
+Every price passes through the oracle guard.
+
+44
+00:03:22,080 --> 00:03:28,100
+It takes the median of independent providers such as Reflector, Chainlink and RedStone.
+
+45
+00:03:28,100 --> 00:03:34,040
+It requires a quorum, drops stale or mismatched sources, and caps how fast a yield-bearing
+
+46
+00:03:34,040 --> 00:03:39,940
+tokens price may grow, a technique taken from Aave.
+
+47
+00:03:39,940 --> 00:03:44,940
+If a position falls below its maintenance margin, its collateral is sold in a falling
+
+48
+00:03:44,940 --> 00:03:50,060
+price auction, modeled on Maker's Liquidations 2.0.
+
+49
+00:03:50,060 --> 00:03:55,120
+The price starts above the Oracle and steps down until a buyer takes it, so the sale never
+
+50
+00:03:55,120 --> 00:03:59,440
+depends on one exact price.
+
+51
+00:03:59,440 --> 00:04:02,940
+Each cleared auction records its rate and volume.
+
+52
+00:04:02,940 --> 00:04:07,180
+The term rate is the volume-weighted median over a look-back window.
+
+53
+00:04:07,180 --> 00:04:10,520
+It is the method the New York Fed uses for SOFR.
+
+54
+00:04:10,520 --> 00:04:15,240
+Any contract or app can read it.
+
+55
+00:04:15,240 --> 00:04:17,520
+Governance is slow by design.
+
+56
+00:04:17,520 --> 00:04:22,560
+Every privileged change waits in a public timelock, two days on mainnet, and a separate
+
+57
+00:04:22,560 --> 00:04:28,560
+Guardian can cancel it or pause the market at once.
+
+58
+00:04:28,560 --> 00:04:31,560
+Usance is ready for post-quantum accounts.
+
+59
+00:04:31,560 --> 00:04:38,800
+Smart accounts that sign with ML-DSA, the NIST standard, work with no contract change.
+
+60
+00:04:38,800 --> 00:04:48,560
+Usance's own control keys need both an Ed25519 signature and an ML-DSA signature.
+
+61
+00:04:48,560 --> 00:04:52,080
+Usance is open source and now live on Testnet.
+
+62
+00:04:52,080 --> 00:04:55,520
+Read the contracts, query the API, and build on the rate.
