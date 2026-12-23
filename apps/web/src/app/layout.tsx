@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { serverEnv } from "@/config/env";
-import { Footer, Header, themeScript } from "@/features/shell";
+import { themeScript } from "@/features/shell";
 import "./globals.css";
 
 const mona = localFont({
@@ -21,7 +21,7 @@ const martian = localFont({
 });
 
 const DESCRIPTION =
-  "Borrow or lend USDC for a fixed term at a fixed rate, set by a sealed-bid auction where every matched borrower and lender gets the same rate. Stellar Testnet.";
+  "Usance is a DeFi protocol on Stellar. Borrow or lend USDC for a fixed term at one fixed rate, set by a sealed-bid auction. Live on Stellar Testnet.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(serverEnv().USANCE_SITE_URL),
@@ -52,11 +52,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           Skip to content
         </a>
-        <Header />
-        <main id="main" className="flex-1">
-          {children}
-        </main>
-        <Footer />
+        {children}
       </body>
     </html>
   );

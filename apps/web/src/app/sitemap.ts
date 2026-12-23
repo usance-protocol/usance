@@ -3,5 +3,5 @@ import { serverEnv } from "@/config/env";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const site = serverEnv().USANCE_SITE_URL;
-  return [{ url: new URL("/status", site).toString() }];
+  return ["/", "/status"].map((path) => ({ url: new URL(path, site).toString() }));
 }
