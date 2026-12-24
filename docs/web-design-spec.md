@@ -23,7 +23,7 @@ Usance is a DeFi protocol for fixed-rate USDC loans on Stellar. The site speaks 
 
 | #   | Section         | Shows                                                                                       |
 | --- | --------------- | ------------------------------------------------------------------------------------------- |
-| 1   | Hero            | Headline, one sentence, two actions, and the Usance mark in particles                       |
+| 1   | Hero            | Headline, one sentence, two actions, the explainer video in a popup, and the Usance mark    |
 | 2   | Marquee         | Listed assets on Stellar, with supply, holders and issuer                                   |
 | 3   | Loan flow       | A simulated auction: sealed bids arrive, open, clear at one rate, fund, and repay on day 90 |
 | 4   | Markets         | Rate by loan length, the next auction, and a worked loan                                    |
