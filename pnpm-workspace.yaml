@@ -12,4 +12,4 @@ minimumReleaseAgeExclude:
   - lucide-react@1.96.0
 
 overrides:
-  "@stellar/stellar-sdk@17.5.0>axios": 1.21.1
+  "@stellar/stellar-sdk@17.5.0>axios": 1.22.0
