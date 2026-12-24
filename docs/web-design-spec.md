@@ -18,6 +18,7 @@ Usance is a DeFi protocol for fixed-rate USDC loans on Stellar. The site speaks 
 - **Developers:** Contracts and status, GitHub.
 - **Resources:** Testnet guide, Video guides, Questions.
 - Right side: GitHub, theme switch, **Launch app** (the Desk).
+- From 1024 px, each group opens one shared panel: links with notes, a feature card and a footer line. Below 1024 px a full-screen menu lists every link.
 
 ## 4. Home page, in order
 
