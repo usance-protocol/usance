@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Usance",
     short_name: "Usance",
-    description: "Fixed-rate repo auctions on Stellar.",
+    description: "A DeFi protocol for fixed-rate USDC loans on Stellar.",
     start_url: "/",
     display: "standalone",
     background_color: "#ECEBE6",

@@ -8,9 +8,12 @@
   --drop-shadow-*: initial;
   --blur-*: initial;
 
+  --color-white: #ffffff;
+  --color-black: #000000;
   --color-stone: #ecebe6;
   --color-graphite: #2a2d3a;
   --color-cobalt: #2f5bff;
+  --color-cobalt-soft: #7a96ff;
 
   --font-sans: "Mona Sans", system-ui, sans-serif;
   --font-mono: "Martian Mono", ui-monospace, monospace;

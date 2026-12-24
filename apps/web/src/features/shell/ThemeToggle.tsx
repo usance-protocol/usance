@@ -1,5 +1,6 @@
 "use client";
 
+import { Moon, Sun } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { THEME_KEY, type Theme } from "./theme";
 
@@ -13,38 +14,51 @@ function subscribe(onChange: () => void) {
   return () => observer.disconnect();
 }
 
-export function ThemeToggle() {
-  const theme = useSyncExternalStore(subscribe, read, () => "light");
-  const next: Theme = theme === "dark" ? "light" : "dark";
-
-  function toggle() {
-    document.documentElement.dataset.theme = next;
-    try {
-      localStorage.setItem(THEME_KEY, next);
-    } catch (error) {
-      console.warn("theme choice not saved", error);
-    }
+function choose(theme: Theme) {
+  document.documentElement.dataset.theme = theme;
+  try {
+    localStorage.setItem(THEME_KEY, theme);
+  } catch (error) {
+    console.warn("theme choice not saved", error);
   }
+}
 
+const OPTIONS = [
+  { theme: "light" as const, label: "Light theme", Icon: Sun },
+  { theme: "dark" as const, label: "Dark theme", Icon: Moon },
+];
+
+export function ThemeToggle() {
+  const theme = useSyncExternalStore(subscribe, read, () => "light" as Theme);
   return (
-    <button
-      type="button"
-      onClick={toggle}
-      aria-label={`Switch to ${next} theme`}
-      className="grid size-10 place-items-center border border-rule-strong text-ink transition-colors duration-[var(--duration-quick)] hover:bg-sunken"
+    <div
+      role="radiogroup"
+      aria-label="Colour theme"
+      className="flex h-10 items-center border border-rule-strong/60 p-0.5"
     >
-      <svg viewBox="0 0 20 20" className="size-4" aria-hidden="true">
-        <rect
-          x="1"
-          y="1"
-          width="18"
-          height="18"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-        />
-        <rect x="1" y="1" width="9" height="18" fill="currentColor" />
-      </svg>
-    </button>
+      {OPTIONS.map(({ theme: option, label, Icon }) => {
+        const active = theme === option;
+        return (
+          <button
+            key={option}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            aria-label={label}
+            onClick={() => choose(option)}
+            className={`grid size-[34px] place-items-center transition-colors duration-200 ${
+              active ? "bg-ink text-ground" : "text-ink-2 hover:text-ink"
+            }`}
+          >
+            <Icon
+              className="size-[15px]"
+              strokeWidth={2}
+              strokeLinecap="square"
+              strokeLinejoin="miter"
+            />
+          </button>
+        );
+      })}
+    </div>
   );
 }
