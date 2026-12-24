@@ -16,10 +16,18 @@ export interface NavFeature {
   art: "term" | "code" | "video";
 }
 
+export interface NavFooter {
+  text: string;
+  label: string;
+  href: string;
+  external?: boolean;
+}
+
 export interface NavGroup {
   label: string;
   links: NavLink[];
   feature: NavFeature;
+  footer: NavFooter;
 }
 
 export const NAV: NavGroup[] = [
@@ -35,7 +43,7 @@ export const NAV: NavGroup[] = [
       {
         href: "/#markets",
         label: "Markets",
-        note: "Loan lengths, rates and what you can borrow against",
+        note: "Loan lengths, rates and collateral",
         icon: "markets",
       },
       {
@@ -57,6 +65,7 @@ export const NAV: NavGroup[] = [
       title: "One auction, one rate, fixed to the end.",
       art: "term",
     },
+    footer: { text: "Auctions run on Stellar Testnet", label: "Launch app", href: "/desk" },
   },
   {
     label: "Developers",
@@ -76,11 +85,12 @@ export const NAV: NavGroup[] = [
       },
     ],
     feature: {
-      href: "https://github.com/usance-protocol/usance",
-      kicker: "Read the rate",
-      title: "term_rate({ term_days: 90 })",
+      href: "/#term-rate",
+      kicker: "For builders",
+      title: "Read the 90-day rate from any app or contract.",
       art: "code",
     },
+    footer: { text: "Deployed on Stellar Testnet", label: "See every address", href: "/status" },
   },
   {
     label: "Resources",
@@ -109,6 +119,11 @@ export const NAV: NavGroup[] = [
       kicker: "Watch · 2:41",
       title: "How Usance works, in under three minutes.",
       art: "video",
+    },
+    footer: {
+      text: "New to fixed-rate lending?",
+      label: "Read How it works",
+      href: "/how-it-works",
     },
   },
 ];

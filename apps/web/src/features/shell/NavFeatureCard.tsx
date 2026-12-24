@@ -1,3 +1,4 @@
+import { ArrowRight } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import type { NavFeature } from "./nav";
@@ -40,10 +41,7 @@ function Art({ art }: { art: NavFeature["art"] }) {
           style={{ top: `${22 + index * 22}%`, left: 0, width: `${reach}%` }}
         >
           <span className="absolute inset-0 origin-left bg-ground transition-transform duration-700 ease-out group-hover:scale-x-[1.06]" />
-          <span
-            className="absolute top-0 -right-[9%] aspect-square h-full bg-cobalt"
-            style={{ right: "-0.6rem" }}
-          />
+          <span className="absolute top-0 -right-2.5 aspect-square h-full bg-cobalt" />
         </span>
       ))}
     </span>
@@ -61,14 +59,26 @@ export function NavFeatureCard({
     <Link
       href={feature.href}
       onClick={onNavigate}
-      className="group flex flex-col gap-3 bg-sunken p-4"
+      className="group flex flex-col gap-4 bg-sunken p-3 outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset"
     >
-      <Art art={feature.art} />
-      <span className="text-small text-ink-2">{feature.kicker}</span>
-      <span
-        className={`leading-snug font-semibold text-ink ${feature.art === "code" ? "mono-87 font-mono text-[12px]" : ""}`}
-      >
-        {feature.title}
+      <span className="block overflow-hidden">
+        <Art art={feature.art} />
+      </span>
+      <span className="mt-auto flex flex-col gap-1.5 px-1 pb-1">
+        <span className="mono-87 font-mono text-[10px] tracking-[0.12em] text-ink-3 uppercase">
+          {feature.kicker}
+        </span>
+        <span className="flex items-end justify-between gap-3">
+          <span className="text-[0.9375rem] leading-snug font-semibold text-ink">
+            {feature.title}
+          </span>
+          <ArrowRight
+            aria-hidden="true"
+            className="mb-0.5 size-4 shrink-0 text-cobalt transition-transform duration-200 group-hover:translate-x-0.5"
+            strokeLinecap="square"
+            strokeLinejoin="miter"
+          />
+        </span>
       </span>
     </Link>
   );
