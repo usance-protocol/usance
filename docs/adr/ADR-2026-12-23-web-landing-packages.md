@@ -1,8 +1,8 @@
 # ADR: Three packages for the landing page
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-23
-- Decided by: (filled in by the maintainer)
+- Decided by: the maintainer, 2026-12-23
 
 ## In plain words
 
