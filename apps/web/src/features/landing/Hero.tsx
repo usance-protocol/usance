@@ -1,6 +1,7 @@
 import { BrandIcon } from "@/components/ui/BrandIcon";
 import { Container } from "@/components/ui/Container";
 import { CutLink } from "@/components/ui/CutLink";
+import { VideoLink } from "@/components/ui/VideoDialog";
 import { SplitHeading } from "@/features/motion";
 import { MarkScene } from "./MarkScene";
 
@@ -33,6 +34,9 @@ export function Hero() {
               How it works
             </CutLink>
           </div>
+          <VideoLink videoId="qqXx-rpBMJA" title="How Usance works">
+            See how it works
+          </VideoLink>
           <ul className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-rule pt-5 text-small text-ink-3">
             <li className="flex items-center gap-2">
               <BrandIcon brand="stellar" className="size-3.5" />
