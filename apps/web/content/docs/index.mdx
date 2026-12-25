@@ -1,0 +1,20 @@
+---
+title: Introduction
+description: What Usance is, how a loan works, and where to read the full specification.
+---
+
+Usance is a fixed-rate, fixed-term repo market on Stellar. Lenders supply USDC. Borrowers pledge tokenized treasury instruments as collateral. Each auction clears at one rate for everyone in it, and that rate holds until the loan ends.
+
+The protocol runs on Stellar Testnet. Its contracts have not been independently audited.
+
+## How a loan works
+
+1. **Commit.** During the commit window, lenders and borrowers submit sealed orders. A lender names an amount and the lowest rate they accept. A borrower names an amount, locks collateral and names the highest rate they will pay. Rates stay hidden.
+2. **Reveal.** After the commit window closes, each order's rate is revealed. An order sealed with a timelock can be revealed by anyone, so its owner does not have to come back.
+3. **Clear.** The contract finds the single rate at which lending and borrowing meet, and fills orders at that rate.
+4. **Settle.** Borrowers receive USDC. Lenders receive claim tokens that pay principal and interest at maturity.
+5. **Repay.** Borrowers repay before the repurchase window after maturity closes, and take back their collateral. A loan that falls below its maintenance margin, or is not repaid, is closed by a descending-price sale of the collateral.
+
+## Read more
+
+The [whitepaper](/whitepaper) specifies every step above, with the formulas, parameters and security assumptions.
