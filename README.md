@@ -8,55 +8,68 @@ In trade finance, usance is the agreed time allowed to pay a bill.
 
 ## What is built so far
 
-| Part                                                                                     | State                                                   |
-| ---------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| Repository, tooling and standards                                                        | Done                                                    |
-| Contract libraries: interest maths, order tree, clearing rule                            | Done, tested                                            |
-| Auction contract: commit, reveal, clear, settle, refund                                  | Done, tested; on Testnet                                |
-| Claim token, locker: repay, collateral, liquidation, redemption                          | Done, tested; on Testnet                                |
-| Oracle guard: median of independent sources                                              | Done, tested; on Testnet                                |
-| Rate feed                                                                                | Done, tested; on Testnet                                |
-| Post-quantum accounts: ML-DSA wallets work with no contract change                       | Tested with real signatures                             |
-| Hybrid admin: ML-DSA verifier for OpenZeppelin smart accounts                            | Done, tested; on Testnet, not audited                   |
-| Timelock: admin changes wait, guardian can cancel                                        | Done, tested; on Testnet, not audited                   |
-| TypeScript SDK: generated contract clients, sealed-bid hashing                           | Done, tested                                            |
-| Indexer: permanent event archive in Postgres, tables folded from it                      | Done, tested; follows Testnet                           |
-| Keeper: clears, settles, refunds, records rates, liquidates, pays rent                   | Tested on a local network                               |
-| API: read-only history of auctions, rates, accounts and sales                            | Done, tested                                            |
-| Brand kit and design system ([`brand/`](brand/), [design system](docs/design-system.md)) | Done; ADR accepted                                      |
-| Web app: landing page, How it works, status page and the Desk                            | In progress; landing on mock data, status reads Testnet |
-| Docs site                                                                                | Not started                                             |
+| Part                                                                                                         | State                                                   |
+| ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
+| Repository, tooling and standards                                                                            | Done                                                    |
+| Contract libraries: interest maths, order tree, clearing rule                                                | Done, tested                                            |
+| Auction contract: commit, reveal, clear, settle, refund                                                      | Done, tested; on Testnet                                |
+| Sealed rates for future slots, automatic reveal by drand timelock                                            | Done, tested; checked against drand's own `tle`         |
+| Daily 7-day auctions, calendars up to 183 days ahead                                                         | Done, tested                                            |
+| Lend vault: lender cash earns in Blend between auctions, BLND passed through per lender                      | Done, tested against Blend's Testnet code; not audited  |
+| Testnet stand-ins for USDY, USDM1 and BENJI, priced by a Testnet-only value feed                             | Done, tested                                            |
+| Claim token, locker: repay, collateral, liquidation, redemption                                              | Done, tested; on Testnet                                |
+| Oracle guard: median of independent sources                                                                  | Done, tested; on Testnet                                |
+| Rate feed                                                                                                    | Done, tested; on Testnet                                |
+| Post-quantum accounts: ML-DSA wallets work with no contract change                                           | Tested with real signatures                             |
+| Hybrid admin: ML-DSA verifier for OpenZeppelin smart accounts                                                | Done, tested; on Testnet, not audited                   |
+| Timelock: admin changes wait, guardian can cancel                                                            | Done, tested; on Testnet, not audited                   |
+| TypeScript SDK: generated contract clients, sealed-bid hashing, timelock-sealed rates                        | Done, tested                                            |
+| Indexer: permanent event archive in Postgres, tables folded from it                                          | Done, tested; follows Testnet                           |
+| Keeper: clears, settles, refunds, records rates, liquidates, pays rent, reveals sealed rates, runs the vault | Tested on a local network                               |
+| API: read-only history of auctions, rates, accounts, sales and vault positions                               | Done, tested                                            |
+| Brand kit and design system ([`brand/`](brand/), [design system](docs/design-system.md))                     | Done; ADR accepted                                      |
+| Web app: landing page, How it works, status page and the Desk                                                | In progress; landing on mock data, status reads Testnet |
+| Docs site                                                                                                    | Not started                                             |
 
 This table is updated in the same change that moves a row.
 
 ## On Testnet
 
-Deployed on 22 Dec 2026 by `scripts/testnet/deploy.sh`, built with Stellar CLI 30.0.1. Every change by the admin goes through the timelock, which waits 120 ledgers (about ten minutes) on Testnet and two days on Mainnet; the guardian can cancel it meanwhile. Every contract that did not change since 21 Dec reuses the code uploaded then (the same Wasm hash), which stays live until about 19 Apr 2027; only the auction's code is new. It was made during a rent spike on Testnet on the afternoon of 22 Dec, when rent briefly cost several hundred times its usual level, so it skipped the 120-day keep-alive (`USANCE_KEEP_LEDGERS=0`) and the auction's code and instance were extended to 32 days instead (about 51,500 test XLM); by that evening rent had fallen back about 660-fold ([storage record](docs/adr/ADR-2026-12-21-storage-lifetime.md)). A redeployment gives new IDs, and this table changes with it.
+Deployed on 25 Dec 2026 by `scripts/testnet/deploy.sh`, `deploy-vault.sh`, `stand-ins.sh`, `rate-feed.sh` and `markets.sh`, built with Stellar CLI 30.0.1, and every instance and code entry extended 120 days ahead. Every change by the admin goes through the timelock, which waits 120 ledgers (about ten minutes) on Testnet and two days on the live network; the guardian can cancel it meanwhile. Usance's Testnet USDC is Blend's test USDC, which Blend's faucet hands out ([decision](docs/adr/ADR-2026-12-25-testnet-blend-pool.md)). Twelve markets run: CETES, tUSDY, tBENJI and tUSDM1, each for 7 days (an auction every day) and 28 and 91 days (every week). A redeployment gives new IDs, and these tables change with it.
 
 | Contract                                         | ID                                                                                                                                                                      |
 | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Timelock (admin of the contracts below)          | [`CBCLWCWCT6MZCRY3VUQOFJNBKJY44VPIVQV5CZM6HYCRUCVY4X7JQPGM`](https://stellar.expert/explorer/testnet/contract/CBCLWCWCT6MZCRY3VUQOFJNBKJY44VPIVQV5CZM6HYCRUCVY4X7JQPGM) |
-| Auction                                          | [`CBSIH55C74QVX7PF2LFAVSXTEATHKDY2QN42E743NHCIZZ4AZGZHYQHH`](https://stellar.expert/explorer/testnet/contract/CBSIH55C74QVX7PF2LFAVSXTEATHKDY2QN42E743NHCIZZ4AZGZHYQHH) |
-| Locker                                           | [`CBXEGVSEGTHUTPLHVRXHFLSQV5TXYC7H5QPAC6USFJUA6IC3NAQE42KU`](https://stellar.expert/explorer/testnet/contract/CBXEGVSEGTHUTPLHVRXHFLSQV5TXYC7H5QPAC6USFJUA6IC3NAQE42KU) |
-| Oracle guard                                     | [`CDVTARPJ5SD7CKKUK5JHQD6FJVVMA6QOBEETHA3H5KFHTRLH3NLKEXCB`](https://stellar.expert/explorer/testnet/contract/CDVTARPJ5SD7CKKUK5JHQD6FJVVMA6QOBEETHA3H5KFHTRLH3NLKEXCB) |
-| Rate feed                                        | [`CBL5XL2SWHQUGL4UJGODYD5Q6EUEQJS6KDJRUW2BJAWCUAKVAD55TRZ7`](https://stellar.expert/explorer/testnet/contract/CBL5XL2SWHQUGL4UJGODYD5Q6EUEQJS6KDJRUW2BJAWCUAKVAD55TRZ7) |
-| Admin account, proposer (Ed25519 and ML-DSA)     | [`CBSEQFRW7WB43PEWEEYFLEMCLV3YSYSFS5QJ4KSUZSX62GG6PDB6KTCT`](https://stellar.expert/explorer/testnet/contract/CBSEQFRW7WB43PEWEEYFLEMCLV3YSYSFS5QJ4KSUZSX62GG6PDB6KTCT) |
-| Backup account, proposer (Ed25519 and ML-DSA)    | [`CBBL45HJWXGEMETTSMS7OTE3L7QDGNXLSXDESDE4U5SFH24TGU25WEDP`](https://stellar.expert/explorer/testnet/contract/CBBL45HJWXGEMETTSMS7OTE3L7QDGNXLSXDESDE4U5SFH24TGU25WEDP) |
-| Guardian account, canceller (Ed25519 and ML-DSA) | [`CD5PE5DQKIZQBEESUSZGKMRRAQCSXQYFMURNE7CU5IY6LN476ZTOBRW2`](https://stellar.expert/explorer/testnet/contract/CD5PE5DQKIZQBEESUSZGKMRRAQCSXQYFMURNE7CU5IY6LN476ZTOBRW2) |
-| ML-DSA-65 verifier                               | [`CD6PKJRMB6YVFKIC3T3LIOSXKRCP4JPWMMIK3QQTS6E3FNNGRPLPKHMN`](https://stellar.expert/explorer/testnet/contract/CD6PKJRMB6YVFKIC3T3LIOSXKRCP4JPWMMIK3QQTS6E3FNNGRPLPKHMN) |
-| Ed25519 verifier                                 | [`CCMLNR7YN4SDDVA4QY7YFES7VJBRUAJ5RHRWILIBYSLG4ZZKPBQKDNJA`](https://stellar.expert/explorer/testnet/contract/CCMLNR7YN4SDDVA4QY7YFES7VJBRUAJ5RHRWILIBYSLG4ZZKPBQKDNJA) |
+| Timelock (owner of the contracts below)          | [`CBVI7WXITAYFMXEHMLRHWDYXNLWLPUK47WXMFMMB2Q2C5PIAD3ZGQVJH`](https://stellar.expert/explorer/testnet/contract/CBVI7WXITAYFMXEHMLRHWDYXNLWLPUK47WXMFMMB2Q2C5PIAD3ZGQVJH) |
+| Auction                                          | [`CCPAQ23BPHP5V4SQFOSEORRAUTQ4SBJ2V4TK3IU34GIIG3FEZK22GPOI`](https://stellar.expert/explorer/testnet/contract/CCPAQ23BPHP5V4SQFOSEORRAUTQ4SBJ2V4TK3IU34GIIG3FEZK22GPOI) |
+| Locker                                           | [`CCIQWZVITWHURS5P5ZU52A3DM5ZMAEWAUGASDY32MAL6X3PHPN735OAK`](https://stellar.expert/explorer/testnet/contract/CCIQWZVITWHURS5P5ZU52A3DM5ZMAEWAUGASDY32MAL6X3PHPN735OAK) |
+| Oracle guard                                     | [`CBJEZ5WLXKGVCMNMKURUCXDGB6ENFJMHUXWQGHYLHJJQUCL2TZKEX7XL`](https://stellar.expert/explorer/testnet/contract/CBJEZ5WLXKGVCMNMKURUCXDGB6ENFJMHUXWQGHYLHJJQUCL2TZKEX7XL) |
+| Rate feed                                        | [`CC4SBYFK5GTHV3VJEQ3TWIMTECVG3VVIZZDQAN46UF7SSEEYFRQGHWY7`](https://stellar.expert/explorer/testnet/contract/CC4SBYFK5GTHV3VJEQ3TWIMTECVG3VVIZZDQAN46UF7SSEEYFRQGHWY7) |
+| Lend vault (on Blend's Testnet v2.1 pool)        | [`CAJS62TRH2D6IBCKXHZK4N22PTE7PEQMNTXATWGOTV2OW7LCBSNTRVHZ`](https://stellar.expert/explorer/testnet/contract/CAJS62TRH2D6IBCKXHZK4N22PTE7PEQMNTXATWGOTV2OW7LCBSNTRVHZ) |
+| Test value feed (Testnet stand-ins only)         | [`CABPCZ76L4E4XXVKYH27V76SEYJA2ABKGYF2N3RLCIPEU6SNRCQADL7V`](https://stellar.expert/explorer/testnet/contract/CABPCZ76L4E4XXVKYH27V76SEYJA2ABKGYF2N3RLCIPEU6SNRCQADL7V) |
+| Admin account, proposer (Ed25519 and ML-DSA)     | [`CCRQPSFGZ22CHIX7YFMCPOIORPJAURPGQOHKBQPCOC4T3ZH6JCTCL7AL`](https://stellar.expert/explorer/testnet/contract/CCRQPSFGZ22CHIX7YFMCPOIORPJAURPGQOHKBQPCOC4T3ZH6JCTCL7AL) |
+| Backup account, proposer (Ed25519 and ML-DSA)    | [`CCSCPBVX3CLGGOU3A4DXZSEGXBLLZBFTVQTCZDWCIJENQFQ7YHYK7VZG`](https://stellar.expert/explorer/testnet/contract/CCSCPBVX3CLGGOU3A4DXZSEGXBLLZBFTVQTCZDWCIJENQFQ7YHYK7VZG) |
+| Guardian account, canceller (Ed25519 and ML-DSA) | [`CB4YUBMCSWDAPVHAOHGK5CMHE2UC3BQPAJWXEESLQK2VZ4QAJGA33EFK`](https://stellar.expert/explorer/testnet/contract/CB4YUBMCSWDAPVHAOHGK5CMHE2UC3BQPAJWXEESLQK2VZ4QAJGA33EFK) |
+| ML-DSA-65 verifier                               | [`CBMR3HMGD6AQ6RLTPC5LXGNYVIX2YPPDMUCCZCPRRJ3S6P5SJEUGRO7Q`](https://stellar.expert/explorer/testnet/contract/CBMR3HMGD6AQ6RLTPC5LXGNYVIX2YPPDMUCCZCPRRJ3S6P5SJEUGRO7Q) |
+| Ed25519 verifier                                 | [`CC25FA2GAUVCXC7N56GCF3RDK3XN2XWCMO7RV5HWDG2UABBJBDKWL657`](https://stellar.expert/explorer/testnet/contract/CC25FA2GAUVCXC7N56GCF3RDK3XN2XWCMO7RV5HWDG2UABBJBDKWL657) |
+
+| Asset or pool                        | ID                                                                                                                                                                      |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| USDC (Blend's test issuer)           | [`CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU`](https://stellar.expert/explorer/testnet/contract/CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU) |
+| tUSDY stand-in (revocable, clawback) | [`CBTWVCZPMCWF4GKC67TVT2MTBHSUVFMDSOA5QKJSGMXIBOVOEBISFRZN`](https://stellar.expert/explorer/testnet/contract/CBTWVCZPMCWF4GKC67TVT2MTBHSUVFMDSOA5QKJSGMXIBOVOEBISFRZN) |
+| tBENJI stand-in (approval required)  | [`CCJ7LX2BTTWI35YHCAGIBUSTWK36MUHS3KW4KO6Z4OG3M6CDC3ZVUJ4A`](https://stellar.expert/explorer/testnet/contract/CCJ7LX2BTTWI35YHCAGIBUSTWK36MUHS3KW4KO6Z4OG3M6CDC3ZVUJ4A) |
+| tUSDM1 stand-in (no issuer flags)    | [`CDJZQAJLMHN7SQO7KKEXQTG7OIY72DUV6ZTC2WECUB4G6HIYNTTPXIWB`](https://stellar.expert/explorer/testnet/contract/CDJZQAJLMHN7SQO7KKEXQTG7OIY72DUV6ZTC2WECUB4G6HIYNTTPXIWB) |
+| Blend Testnet v2.1 pool              | [`CB3447A446DY3USGWPIDXTNQHF5EX24XDQA2EN6TAZP62JTPBTNOA52Q`](https://stellar.expert/explorer/testnet/contract/CB3447A446DY3USGWPIDXTNQHF5EX24XDQA2EN6TAZP62JTPBTNOA52Q) |
 
 Each claim token is created by the locker when its auction clears.
 
 Governance on Testnet, each proposal and cancellation signed with an Ed25519 and an ML-DSA key:
 
-- Admin queues setting the auction's locker: [`828a17add380…`](https://stellar.expert/explorer/testnet/tx/828a17add3809225e4880de41b70aa98b3d1fde00f2d71a73e85a1572a29c1c2)
-- Guardian cancels a queued role grant: [`8f344567fa3c…`](https://stellar.expert/explorer/testnet/tx/8f344567fa3cdfb34112685ea40f567bc0fd5cbe252f5cbb60edd8ee54102db9)
-- The locker is set after the delay: [`b2a654b652a1…`](https://stellar.expert/explorer/testnet/tx/b2a654b652a16cb3adbf0b22857c7cfef1ab1d7af44a828e6b8a1f63af24614e)
-- Price sources are set after the delay: [`aa656c17d680…`](https://stellar.expert/explorer/testnet/tx/aa656c17d680b77ed8c4096fb5506ac84eecf929404320c799008e586bb4753e), [`593af8edfbff…`](https://stellar.expert/explorer/testnet/tx/593af8edfbffaae43da76553d9e868c5420ec1eca5ec44933da07d0dda1d5427)
-- Guardian pauses at once: [`6ddb98136aca…`](https://stellar.expert/explorer/testnet/tx/6ddb98136aca93aab96151a885a506685239722b0338c6b4aeaafa6e94dd952b)
-
-The flow is described in [the timelock record](docs/adr/ADR-2026-12-21-timelock.md).
+- Admin queues setting the auction's locker: [`5afc8a396df6…`](https://stellar.expert/explorer/testnet/tx/5afc8a396df67e0c0365dabe0a9974f2ce51cd1a28242d497a5141a0d0dcebae)
+- Guardian cancels a queued role grant: [`4160f7dce6f7…`](https://stellar.expert/explorer/testnet/tx/4160f7dce6f7de14751b7ad73ac08f8abcc406a8df372b3c4ed47361e4c556b2)
+- The locker is set after the delay: [`ae4c1d4742aa…`](https://stellar.expert/explorer/testnet/tx/ae4c1d4742aa552c5e07a5e351ac9a544deeb2c6f8b2a955045fa313211186b2)
+- Price sources are set after the delay: [`e888a23087bb…`](https://stellar.expert/explorer/testnet/tx/e888a23087bbc04e78bcf1650db8d701271094dbf7a5a2cda50df45848f740d9), [`ac5e526cbc5a…`](https://stellar.expert/explorer/testnet/tx/ac5e526cbc5ab4d6014d904b48616fd3f20523226f8d930d89e744296b4b75c3)
+- The vault's cap is raised after the delay: [`09c0db15cfa5…`](https://stellar.expert/explorer/testnet/tx/09c0db15cfa545c425e5c8aebf64d410240a911829138a31c989dc235e06f520)
+- Guardian pauses at once: [`4963bc876a33…`](https://stellar.expert/explorer/testnet/tx/4963bc876a33896c6b074b53680e9320e998687380225ef672a3928f58125239)
 
 ## Requirements
 
