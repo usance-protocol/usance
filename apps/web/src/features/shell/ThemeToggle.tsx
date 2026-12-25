@@ -16,6 +16,7 @@ function subscribe(onChange: () => void) {
 
 function choose(theme: Theme) {
   document.documentElement.dataset.theme = theme;
+  document.documentElement.classList.toggle("dark", theme === "dark");
   try {
     localStorage.setItem(THEME_KEY, theme);
   } catch (error) {

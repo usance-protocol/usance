@@ -7,7 +7,7 @@ usance/
 ├── contracts/     Soroban contracts and pure Rust libraries (Cargo workspace)
 ├── services/      keeper, indexer, read API (TypeScript)
 ├── packages/      sdk: contract bindings; store: the indexed tables (TypeScript)
-├── apps/          web app, docs site (TypeScript)
+├── apps/          web app, with the docs and whitepaper at /docs and /whitepaper (TypeScript)
 ├── docs/          PRD, ADRs, standards
 └── scripts/       preflight and tooling
 ```
@@ -99,4 +99,4 @@ apps/web/src/
 
 ## Docs
 
-Explanations that would otherwise become long comments live in the docs site (`apps/docs`), one page per mechanism, each naming the reference it follows.
+Explanations that would otherwise become long comments live in the docs site (`apps/web`, content in `apps/web/content/docs`), one page per mechanism, each naming the reference it follows.

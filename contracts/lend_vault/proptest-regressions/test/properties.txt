@@ -5,3 +5,4 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc 794525d7efe8ed993f87a70dc74f5d1e1944c49c46cffeefd62294495f1e9363 # shrinks to steps = [Wait(3600), Deposit(0, 1000000)]
+cc 45235a5e4cdc18398de4107bd6ad04f0c9531e52c68131269d2c762241ecbd93 # shrinks to steps = [Deposit(0, 131508000000), Wait(82800), Deposit(1, 41216000000), Deposit(1, 114789000000), Withdraw(1, 90), Deposit(1, 99250000000), Deposit(1, 132277000000), Withdraw(1, 22)]

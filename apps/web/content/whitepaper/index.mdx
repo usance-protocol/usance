@@ -1,0 +1,269 @@
+---
+title: "Usance: Sealed-Bid Term Repo Auctions on Stellar"
+description: Protocol specification for Usance, a fixed-rate, fixed-term repo market on Stellar that clears by uniform-price sealed-bid auction.
+updated: "2026-12-25"
+version: Draft 0.1
+---
+
+## Abstract
+
+Usance is a protocol for fixed-rate, fixed-term secured lending on the Stellar network. Lenders supply USDC; borrowers pledge tokenized treasury instruments as collateral. Rates are discovered in periodic sealed-bid double auctions that clear at a single uniform rate, and each cleared auction opens a series of loans with a common maturity. Lender positions are represented by transferable claim tokens redeemable at maturity. Collateral is valued through an oracle guard that aggregates independent price sources, and undercollateralised or defaulted loans are closed by descending-price auctions. Two extensions remove the main operational burdens on participants: a lend vault that holds idle lender cash in a Blend lending pool between auctions, and timelock-encrypted commitments that can be revealed by any party once the commit window has closed. This document specifies the mechanism as implemented in the protocol's Soroban contracts and states its security assumptions and limitations. The protocol is deployed on Stellar Testnet and has not been independently audited.
+
+## 1. Introduction
+
+A repurchase agreement, or repo, is a short-term loan of cash secured by securities. The borrower sells securities to the lender and agrees to buy them back at a higher price on a set date; the difference between the two prices is the interest. Repo is the principal funding market for government debt, and its rates are fixed for the term of each trade.
+
+Lending protocols on public blockchains have mostly taken a different form. Pool-based designs such as Aave and Blend pay lenders a rate that changes continuously with pool utilisation, so neither side knows the cost or return of a position in advance. Fixed-rate designs exist, notably Term Finance on Ethereum, which runs periodic auctions for fixed-term loans [1].
+
+Usance follows the auction approach on Stellar, where tokenized treasury products are already issued as native assets. Its design goals are:
+
+1. a single, fair rate per auction that no participant can improve by observing others' bids;
+2. fixed terms and fixed repayment amounts known at clearing;
+3. lender protection through overcollateralisation, independent price sources and an orderly liquidation process;
+4. no dependence on a privileged operator for any step a participant needs to complete a loan;
+5. minimal idle capital and minimal required interaction for participants.
+
+Section 2 introduces notation. Sections 3 to 7 specify the auction, settlement, margin, liquidation and pricing. Section 8 describes the reference rate, sections 9 and 10 the two extensions, and sections 11 to 15 governance, fees, supporting services, security and limitations.
+
+## 2. Notation and parameters
+
+A market is defined by a purchase token (USDC), a collateral token and a term of `d` days. Rates are expressed in ticks of one basis point; a rate of `r` ticks is `r / 10,000` per year. Interest is simple and accrues on an actual/360 basis, the convention of the money markets.
+
+For an amount `A` lent for `d` days at rate `r`, the repurchase amount is
+
+```
+R(A, r, d) = A × (1 + (r / 10,000) × (d / 360))
+```
+
+Table 1 lists the parameters of a market and the values used on Testnet.
+
+| Parameter                   | Symbol  | Testnet value                       |
+| --------------------------- | ------- | ----------------------------------- |
+| Term                        | `d`     | 7, 28 or 91 days                    |
+| Commit window               |         | 20 hours                            |
+| Reveal window               |         | 4 hours                             |
+| Rate cap                    | `r_cap` | 5,000 ticks (50%)                   |
+| Reveal bond                 | `b`     | 0.5% of the order amount            |
+| Minimum funding per auction |         | set per market                      |
+| Initial margin              | `m_i`   | 120% (traded bonds), 105% (funds)   |
+| Maintenance margin          | `m_m`   | 110% (traded bonds), 102.5% (funds) |
+| Repurchase window           |         | 24 hours after maturity             |
+| Servicing fee               | `f`     | 0.30% per year                      |
+| Liquidation penalty         |         | 5% of the debt                      |
+| Timelock delay              |         | 120 ledgers (about ten minutes)     |
+
+_Table 1. Market parameters._
+
+## 3. Auction mechanism
+
+### 3.1 Timing
+
+Each auction has three stored timestamps: the start of the commit window, the end of the commit window and the end of the reveal window. Every phase test compares the ledger timestamp with these values; storage expiry is never used as a deadline, because any account can extend a ledger entry's lifetime.
+
+Auctions are created individually or from a calendar. A calendar repeats a window at a fixed interval for a fixed number of slots, and its last window must end no more than 183 days after its first begins. Any account may open a slot within a short period before its commit window starts; the auction then takes the market's terms in force at that moment. On Testnet the 7-day term is auctioned daily and the 28-day and 91-day terms weekly.
+
+### 3.2 Commitment scheme
+
+During the commit window a lender submits an offer `(A, c)`, locking `A` USDC together with a bond `bA`, where `c` is a commitment to its minimum acceptable rate. A borrower submits a bid `(A, C, c)`, locking collateral `C` and the bond, where `c` commits to its maximum acceptable rate. The commitment is
+
+```
+c = SHA-256("usance.commit.v2" ‖ N ‖ X ‖ K ‖ owner ‖ side ‖ r ‖ s)
+```
+
+where `N` is the network identifier, `X` the auction contract address, `K` the auction key, `owner` the account placing the order, `side` the order side, `r` the rate in ticks and `s` a 256-bit salt. The key `K` is the auction number for a single auction, or the pair (calendar, slot) for a scheduled auction, which allows a rate to be committed before its auction exists. Binding the network, contract, auction, owner and side prevents a commitment from being replayed in another auction or claimed by another account.
+
+Order amounts and sides are public; only rates are hidden. A borrower's collateral is checked at commit against the published rate cap rather than its hidden limit, so that the lock reveals nothing about the bid:
+
+```
+value(C) ≥ m_i × R(A, r_cap, d)
+```
+
+### 3.3 Reveal
+
+During the reveal window any account holding `(r, s)` for an order may reveal it. The contract recomputes the commitment and accepts the reveal only on an exact match, and only if `r ≤ r_cap`. A bid is voided and refunded in full if its collateral no longer covers the initial margin at its own rate, `value(C) < m_i × R(A, r, d)`.
+
+An order that is not revealed takes no part in clearing and is refunded after clearing, less its bond. Unrevealed orders therefore cannot prevent an auction from clearing.
+
+### 3.4 Clearing
+
+Let `B` be the set of revealed bids and `O` the set of revealed offers. For a rate `r`, aggregate demand and supply are
+
+```
+D(r) = Σ { A_j : j ∈ B, r_j ≥ r }
+S(r) = Σ { A_k : k ∈ O, r_k ≤ r }
+```
+
+`D` is non-increasing and `S` non-decreasing in `r`. The matched volume is the maximum tradeable quantity,
+
+```
+V* = max over r of min(D(r), S(r))
+```
+
+the objective of a uniform-price double auction [1][2]. Let `r_o` be the marginal offer rate, the highest offer rate needed to supply `V*`, and `r_b` the marginal bid rate, the lowest bid rate needed to absorb it. The clearing rate is the midpoint
+
+```
+r* = floor((r_o + r_b) / 2)
+```
+
+which divides the surplus between the two sides and is independent of who calls the function. If `V*` is zero or below the market's minimum funding, the auction fails and every order is refunded together with its bond.
+
+Revealed amounts are aggregated per tick in a Fenwick tree over 8,192 ticks [3], so the cost of reveal and clearing is logarithmic in the number of ticks and independent of the number of orders.
+
+### 3.5 Allocation
+
+All matched orders trade at `r*`. Orders strictly better than the marginal rate on their side are filled in full. Orders at the marginal tick of the side with excess volume are filled pro rata by a single stored ratio, the allocation rule of US Treasury auctions [4] and of Term Finance [1].
+
+## 4. Settlement
+
+Settlement is performed per order and may be called by any account.
+
+A lender order with fill `F` receives claim tokens with face value `R(F, r*, d)`, rounded down, and is refunded its unfilled amount `A − F` and its bond.
+
+A borrower order with fill `F` receives `F − fee` plus its bond, where the servicing fee is `fee = F × f × (d / 360)`, rounded up and deducted at settlement. An obligation is recorded for the repurchase amount `R(F, r*, d)`, rounded up. Unfilled bids are refunded in full and their collateral released.
+
+All roundings are against the account that receives the amount, so the contracts cannot become liable for more than they hold. Each cleared auction creates one claim token, a SEP-41 token minted only by settlement and burned only by redemption. Claim tokens are freely transferable.
+
+## 5. Term, repayment and redemption
+
+A borrower may repay any part of its obligation at any time until the end of the repurchase window, 24 hours after maturity on Testnet. Repayment is at the full repurchase amount; there is no early-repayment discount.
+
+After the repurchase window closes, claim-token holders redeem for USDC. If all obligations were repaid, each claim token redeems at face value. If a liquidation leaves a shortfall, redemption is suspended until every obligation and sale in the series is resolved, after which every holder receives the same fraction of face value:
+
+```
+payout = face × collected / total face
+```
+
+This is the redemption rule used by Term Finance [1].
+
+## 6. Margin and liquidation
+
+### 6.1 Margin
+
+The initial margin `m_i` is the collateral value required at commit and the level down to which a borrower may withdraw excess collateral. The maintenance margin `m_m` is the level below which a loan may be liquidated. An obligation with debt `R` and collateral `C` is liquidatable when
+
+```
+value(C) < m_m × R
+```
+
+or, regardless of collateral value, when it remains unpaid after the repurchase window. A borrower may add collateral at any time.
+
+### 6.2 Descending-price sale
+
+Liquidation follows the design of MakerDAO's Liquidations 2.0 [5]. Any account may start a sale of a liquidatable obligation. The amount to be raised is the debt plus a penalty. The starting price is the guarded oracle price multiplied by a buffer above one, and the price then decreases in discrete steps:
+
+```
+p(t) = p_0 × cut^floor(t / step)
+```
+
+Any account may buy part or all of the collateral at the current price, provided the remaining amount to be raised does not fall below a dust floor. A sale whose duration exceeds a limit, or whose price falls below a fixed fraction of its starting price, must be restarted at a fresh starting price.
+
+Sale proceeds are applied first to the debt, which is credited to the series for lenders; then to the share of the penalty owed to the account that started the sale; and finally to the protocol reserve. Collateral remaining when the target is met is returned to the borrower. The total amount under sale in a series is capped, and a guardian-controlled breaker can suspend new sales, restarts or purchases in stages.
+
+A descending-price sale does not rely on the oracle price being exact: the sale continues until a buyer accepts a price, so the clearing price of collateral is set by the market.
+
+## 7. Collateral valuation
+
+All prices pass through an oracle guard contract. For each token the guard holds between one and five sources, drawn from independent providers (Reflector, Chainlink, RedStone), a quorum and a maximum spread. A price is formed as the median of the fresh sources, provided the quorum is met and the sources agree within the spread; a source older than its configured maximum age is excluded. The purchase token is priced by its own sources and is not assumed to trade at par. The median aggregation and quorum rules are specified in the median-price decision record of the protocol repository.
+
+Two limit modes apply, chosen per token:
+
+- **Cap**, for market-priced instruments. When the token is valued as collateral, a price above a ceiling is replaced by the ceiling. The ceiling grows at a configured annual rate, following Aave's capped price adapter [6], which bounds the effect of a manipulated or erroneous upward move on borrowing power.
+- **Band**, for funds that publish a net asset value. A single source suffices, but its price must lie between the expected value less a discount allowance and the expected value, grown at a configured annual rate, plus a tolerance. Outside that band the guard returns no price until the band is reset through the timelock.
+
+A change of sources is subject to the timelock (section 11) and may not move the working price of a token by more than 10%. The guardian may suspend pricing for a token, which halts new bids, scheduled auctions and liquidation starts against it.
+
+## 8. Reference rate
+
+After each cleared auction a rate feed records the term, clearing rate, matched volume and time. For each term it publishes the volume-weighted median rate of recent auctions within a lookback window, the method used by the Federal Reserve Bank of New York for SOFR [7]. Each auction's weight is capped so that a single auction cannot set the rate alone, and no rate is published until a minimum number of auctions and a minimum volume fall within the window. The feed's set of eligible collateral is fixed at deployment.
+
+## 9. Lend vault
+
+Between auctions, cash committed to the auction contract earns nothing. The lend vault holds lender cash in a Blend v2 lending pool [8] and moves it into auctions only when an offer is committed, an approach taken from Term Finance's vault strategy [9].
+
+A lender's deposit is supplied to the Blend pool, and the vault records against the lender exactly the number of Blend b-tokens minted. Because balances are recorded per lender rather than as shares of a common pool, there is no share price that a donation or rounding attack could inflate. Withdrawals burn the lender's b-tokens through Blend; Blend rounds the burn up, so rounding falls on the withdrawing lender.
+
+A lender may queue sealed offers for future calendar slots, up to 26 at a time. Each queued offer contains an amount, a commitment computed with the vault as owner and the (calendar, slot) key, and optionally a timelock-encrypted copy of the rate (section 10). Once the slot has opened and is in its commit window, any account may commit the queued offer. The vault then burns the lender's b-tokens for the amount plus bond, withdraws that amount from Blend, and places the order with itself as owner. If Blend cannot meet the withdrawal, the call fails and no state changes.
+
+After the auction any account may collect the order. The vault derives the outcome from the auction's own records, returns unfilled cash and the bond to the lender's Blend balance, and records the lender's claim tokens. At maturity any account may redeem the lender's claims through the locker, with the proceeds returned to Blend; alternatively the lender may withdraw its claim tokens. BLND emissions paid by Blend to the vault are distributed to lenders by a cumulative per-b-token index, settled for a lender before any change to its balance. Claiming emissions from Blend is attempted on each balance change but never causes a withdrawal to fail.
+
+Withdrawal, collection, redemption, claim-token withdrawal and emission claims cannot be paused. The vault inherits the risks of the Blend pool: a loss in the pool reduces vault balances, and when the pool is fully utilised, withdrawals wait for its borrowers to repay. On Testnet the vault uses Blend's Testnet v2.1 pool.
+
+## 10. Timelock-encrypted commitments
+
+A sealed-bid auction requires each participant to return in the reveal window. Usance removes this requirement without introducing a trusted party by using timelock encryption on drand [10][11].
+
+drand is a distributed randomness beacon operated by independent organisations, which produces a threshold BLS signature over each round number at a fixed interval of three seconds on its quicknet network. A signature for a future round cannot be produced before that round, and it serves as the decryption key for identity-based encryption to that round's number [11].
+
+At commit, the client encrypts `(r, s)` to the first round at or after the end of the commit window and attaches the ciphertext, of at most 1,024 bytes, to the order. The auction stores the ciphertext until the reveal window ends and publishes it in the commit event; it does not interpret it. Once the round's signature is published, any party can decrypt the ciphertext and reveal the order. The keeper does so after obtaining the signature from at least two relays, verifying it against quicknet's public key, and checking that the decrypted rate and salt reproduce the stored commitment.
+
+Before the round, the rate cannot be read by the protocol, the keeper or drand's operators individually. A malformed ciphertext affects only its own order, which may still be revealed manually.
+
+## 11. Governance and control
+
+Each contract's owner is a timelock. Changes to market terms, price sources, the vault's supply cap and other settings must be scheduled through the timelock and can be executed only after its delay. A guardian account may cancel a scheduled change, pause new auctions and commits, suspend pricing for a token and operate the liquidation breaker, all with immediate effect; it cannot transfer funds. Reveal, settlement, refunds, repayment, redemption and all lend-vault exits are not pausable.
+
+The contracts contain no upgrade function; a new version is deployed as a new set of contracts. The only funds the owner can transfer are those of the protocol reserve, through the timelock.
+
+The proposer and guardian accounts are smart accounts that require two signatures on every authorisation: an Ed25519 signature and an ML-DSA-65 signature, the module-lattice signature scheme standardised by NIST as FIPS 204 [12]. Control of the protocol therefore does not rest on a single classical key.
+
+## 12. Fees
+
+The protocol charges a servicing fee on the borrowed amount, deducted at settlement; a liquidation penalty, shared between the account that starts a sale and the protocol reserve; and forfeits the bond of any unrevealed order to the reserve. The lend vault charges no fee.
+
+## 13. Supporting services
+
+The contracts are sufficient to complete every operation. Three off-chain services make operation practical, and any party can run its own instances.
+
+The keeper opens scheduled auctions, clears and settles them, records reference rates, starts and restarts liquidations, reveals timelock-encrypted commitments and performs the lend vault's commits, collections and redemptions. Its operations are idempotent, so several keepers may run concurrently, and it refuses to run with a key that holds any role in the protocol.
+
+The indexer archives every contract event in a relational database, since Stellar RPC nodes retain events for approximately seven days. A read-only API serves the indexed history.
+
+## 14. Security considerations
+
+**Bid privacy.** Rates are hidden until reveal by a salted hash commitment. Amounts are public by design. A participant can learn the aggregate state of the book only after the reveal window.
+
+**Commitment binding.** The commitment includes the network, contract, auction key, owner and side, so a commitment cannot be reused in another auction or by another owner. Copying another owner's commitment inside the lend vault, where all queued offers share the vault as owner, yields only an order at the copied rate.
+
+**Non-revelation.** Unrevealed orders are excluded and lose their bond; they cannot block clearing.
+
+**Arithmetic.** All amounts are integers in token base units. Every division rounds against the account receiving the result, and contracts are compiled with overflow checks.
+
+**Bounded computation.** No contract function iterates over a set that users can grow without limit. Per-lender records in the lend vault are capped at 26 queued offers, 26 open orders and 32 open positions.
+
+**Oracle failure.** Prices require a quorum of agreeing sources, are bounded by a cap or band, and cannot be moved more than 10% by a change of sources. Liquidation by descending-price sale limits the damage from an inaccurate price.
+
+**Issuer controls.** Tokenized treasuries may be frozen or clawed back by their issuers. The locker accounts for the collateral it actually holds, so the effect of a clawback is shared in proportion among the borrowers of that collateral.
+
+**Dependencies.** The lend vault depends on the correctness and liquidity of the Blend pool it uses. Timelock-encrypted reveal depends on the drand network and on the `tlock-js` implementation; if drand ceased operation, orders would be revealed manually.
+
+An internal review of the contracts, including the lend vault and the timelock-reveal changes, is published in the repository. No independent audit has been performed.
+
+## 15. Limitations
+
+The protocol is deployed only on Stellar Testnet, where all tokens, including USDC and the tokenized fund stand-ins, have no value. Collateral listings on a production network would require issuer consent where the instrument restricts its holders, and appropriate price feeds. The design does not support early termination, rollover of a loan into the next auction, or partial liquidation to restore margin; each is a candidate for future work.
+
+## References
+
+[1] Term Finance. _Term Finance protocol contracts_, auction clearing and redemption logic. github.com/term-finance/term-finance-contracts.
+
+[2] P. Milgrom. _Putting Auction Theory to Work_. Cambridge University Press, 2004.
+
+[3] P. M. Fenwick. "A new data structure for cumulative frequency tables." _Software: Practice and Experience_ 24(3), 1994.
+
+[4] US Department of the Treasury. _Uniform Offering Circular for the Sale and Issue of Marketable Book-Entry Treasury Bills, Notes, and Bonds_, 31 CFR Part 356.
+
+[5] MakerDAO. _Liquidations 2.0_ (`clip.sol`, `abaci.sol`, `dog.sol`). github.com/makerdao/dss.
+
+[6] Aave. _Capped price adapters_ (`PriceCapAdapterBase.sol`). github.com/bgd-labs/aave-capo.
+
+[7] Federal Reserve Bank of New York. _Secured Overnight Financing Rate: methodology_.
+
+[8] Blend Capital. _Blend v2 protocol contracts_. github.com/blend-capital/blend-contracts-v2.
+
+[9] Term Finance. _Yearn v3 Term vault strategy_. github.com/term-finance/yearn-v3-term-vault.
+
+[10] drand. _Distributed randomness beacon_, quicknet network specification. drand.love.
+
+[11] N. Gailly, K. Melissaris, Y. Romailler. "tlock: Practical Timelock Encryption from Threshold BLS." IACR Cryptology ePrint Archive, 2023/189.
+
+[12] National Institute of Standards and Technology. _Module-Lattice-Based Digital Signature Standard_, FIPS 204, 2024.

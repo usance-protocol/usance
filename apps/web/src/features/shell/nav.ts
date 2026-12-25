@@ -1,5 +1,14 @@
 export type NavIcon =
-  "steps" | "markets" | "rate" | "shield" | "status" | "github" | "play" | "faucet" | "questions";
+  | "steps"
+  | "markets"
+  | "rate"
+  | "shield"
+  | "status"
+  | "github"
+  | "play"
+  | "faucet"
+  | "questions"
+  | "paper";
 
 export interface NavLink {
   href: string;
@@ -57,6 +66,12 @@ export const NAV: NavGroup[] = [
         label: "Security",
         note: "How lenders are protected",
         icon: "shield",
+      },
+      {
+        href: "/whitepaper",
+        label: "Whitepaper",
+        note: "The protocol specification, section by section",
+        icon: "paper",
       },
     ],
     feature: {

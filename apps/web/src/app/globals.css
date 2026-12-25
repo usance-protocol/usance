@@ -1,5 +1,18 @@
 @import "tailwindcss";
 @import "../../../../brand/tokens/tokens.css";
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/preset.css";
+
+@theme {
+  --radius-xs: 0;
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-xl: 0;
+  --radius-2xl: 0;
+  --radius-3xl: 0;
+  --radius-4xl: 0;
+}
 
 @theme inline {
   --font-sans: var(--font-mona), system-ui, sans-serif;
@@ -373,4 +386,54 @@
 
 @utility flow-glow {
   filter: drop-shadow(0 0 3px rgb(47 91 255 / 0.55));
+}
+
+@theme {
+  --color-fd-background: var(--color-ground);
+  --color-fd-foreground: var(--color-ink);
+  --color-fd-muted: var(--color-raised);
+  --color-fd-muted-foreground: var(--color-ink-2);
+  --color-fd-popover: var(--color-raised);
+  --color-fd-popover-foreground: var(--color-ink);
+  --color-fd-card: var(--color-raised);
+  --color-fd-card-foreground: var(--color-ink);
+  --color-fd-border: var(--color-rule);
+  --color-fd-primary: var(--color-link);
+  --color-fd-primary-foreground: var(--color-on-accent);
+  --color-fd-secondary: var(--color-raised);
+  --color-fd-secondary-foreground: var(--color-ink);
+  --color-fd-accent: var(--color-raised);
+  --color-fd-accent-foreground: var(--color-ink);
+  --color-fd-ring: var(--color-focus);
+}
+
+.dark {
+  --color-fd-background: var(--color-ground);
+  --color-fd-foreground: var(--color-ink);
+  --color-fd-muted: var(--color-raised);
+  --color-fd-muted-foreground: var(--color-ink-2);
+  --color-fd-popover: var(--color-raised);
+  --color-fd-popover-foreground: var(--color-ink);
+  --color-fd-card: var(--color-raised);
+  --color-fd-card-foreground: var(--color-ink);
+  --color-fd-border: var(--color-rule);
+  --color-fd-primary: var(--color-link);
+  --color-fd-primary-foreground: var(--color-on-accent);
+  --color-fd-secondary: var(--color-raised);
+  --color-fd-secondary-foreground: var(--color-ink);
+  --color-fd-accent: var(--color-raised);
+  --color-fd-accent-foreground: var(--color-ink);
+  --color-fd-ring: var(--color-focus);
+}
+
+*,
+::before,
+::after {
+  border-radius: 0;
+}
+
+.dark #nd-sidebar {
+  --color-fd-muted: var(--color-raised);
+  --color-fd-secondary: var(--color-raised);
+  --color-fd-muted-foreground: var(--color-ink-2);
 }

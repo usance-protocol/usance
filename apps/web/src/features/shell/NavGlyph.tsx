@@ -3,6 +3,7 @@ import {
   ChartNoAxesColumn,
   CircleHelp,
   Droplet,
+  FileText,
   Layers,
   Play,
   Shield,
@@ -20,6 +21,7 @@ const LUCIDE = {
   play: Play,
   faucet: Droplet,
   questions: CircleHelp,
+  paper: FileText,
 } as const;
 
 export function NavGlyph({ icon, className }: { icon: NavIcon; className?: string }) {
