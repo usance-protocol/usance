@@ -157,7 +157,14 @@ fn an_ml_dsa_account_lends_and_borrows_with_real_signatures_and_nothing_else_pas
     let locker = fixture.locker.address.clone();
     let id = fixture.in_commit_phase();
     let offer_seal = fixture.seal(id, &lender.address, Side::Offer, 400, 1);
-    let offer_args: Vec<Val> = (id, lender.address.clone(), K, offer_seal.clone()).into_val(env);
+    let offer_args: Vec<Val> = (
+        id,
+        lender.address.clone(),
+        K,
+        offer_seal.clone(),
+        None::<Bytes>,
+    )
+        .into_val(env);
     let offer_cash = [call(
         &fixture.usdc,
         "transfer",
@@ -166,8 +173,14 @@ fn an_ml_dsa_account_lends_and_borrows_with_real_signatures_and_nothing_else_pas
     )];
     let commit = call(&auction, "commit_offer", offer_args.clone(), &offer_cash);
     let without_cash = call(&auction, "commit_offer", offer_args, &[]);
-    let smaller_args: Vec<Val> =
-        (id, lender.address.clone(), K - 1, offer_seal.clone()).into_val(env);
+    let smaller_args: Vec<Val> = (
+        id,
+        lender.address.clone(),
+        K - 1,
+        offer_seal.clone(),
+        None::<Bytes>,
+    )
+        .into_val(env);
     let smaller_cash = [call(
         &fixture.usdc,
         "transfer",
@@ -180,7 +193,7 @@ fn an_ml_dsa_account_lends_and_borrows_with_real_signatures_and_nothing_else_pas
         env.set_auths(&[entry]);
         fixture
             .client
-            .try_commit_offer(&id, &lender.address, &K, &offer_seal)
+            .try_commit_offer(&id, &lender.address, &K, &offer_seal, &None)
     };
     assert!(offer(signed(env, &lender.address, &stranger, &commit)).is_err());
     assert!(offer(tampered(signed(env, &lender.address, &lender, &commit))).is_err());
@@ -202,7 +215,7 @@ fn an_ml_dsa_account_lends_and_borrows_with_real_signatures_and_nothing_else_pas
     let other = fixture.funded(2 * K, 0);
     let seal = fixture.seal(id, &other, Side::Offer, 900, 1);
     env.cost_estimate().budget().reset_default();
-    let mocked = fixture.client.commit_offer(&id, &other, &K, &seal);
+    let mocked = fixture.client.commit_offer(&id, &other, &K, &seal, &None);
     let without = env.cost_estimate().budget().cpu_instruction_cost();
     assert!(with_ml_dsa > without && with_ml_dsa - without < 8_000_000);
 
@@ -213,6 +226,7 @@ fn an_ml_dsa_account_lends_and_borrows_with_real_signatures_and_nothing_else_pas
         K,
         COLLATERAL,
         bid_seal.clone(),
+        None::<Bytes>,
     )
         .into_val(env);
     let bid_moves = [
@@ -231,9 +245,10 @@ fn an_ml_dsa_account_lends_and_borrows_with_real_signatures_and_nothing_else_pas
     ];
     let bid = call(&auction, "commit_bid", bid_args, &bid_moves);
     env.set_auths(&[signed(env, &borrower.address, &borrower, &bid)]);
-    let bid_id = fixture
-        .client
-        .commit_bid(&id, &borrower.address, &K, &COLLATERAL, &bid_seal);
+    let bid_id =
+        fixture
+            .client
+            .commit_bid(&id, &borrower.address, &K, &COLLATERAL, &bid_seal, &None);
     assert_eq!(eurc.balance(&locker), COLLATERAL);
 
     fixture.in_reveal_phase();

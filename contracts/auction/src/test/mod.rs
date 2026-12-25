@@ -1,6 +1,7 @@
 mod admin;
 mod audit;
 mod calendar;
+mod commit_v2;
 mod conservation;
 mod governance;
 mod indexer;

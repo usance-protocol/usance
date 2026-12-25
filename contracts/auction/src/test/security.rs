@@ -15,7 +15,11 @@ fn a_sealed_rate_cannot_be_copied_replayed_guessed_or_opened_twice() {
     let id = fixture.in_commit_phase();
     let (victim, honest) = fixture.offer(id, K, 400);
     let copier = fixture.funded(8 * K, 0);
-    let commit = |sealed| fixture.client.commit_offer(&id, &copier, &K, &sealed);
+    let commit = |sealed| {
+        fixture
+            .client
+            .commit_offer(&id, &copier, &K, &sealed, &None)
+    };
     let copied = commit(fixture.seal(id, &victim, Side::Offer, 400, 1));
     let from_other_auction = commit(fixture.seal(other_auction, &copier, Side::Offer, 400, 1));
     let from_other_side = commit(fixture.seal(id, &copier, Side::Bid, 400, 1));
@@ -92,7 +96,11 @@ fn every_phase_boundary_is_exact_to_the_second() {
     let id = fixture.create(&fixture.config());
     let lender = fixture.funded(10 * K, 0);
     let sealed = fixture.seal(id, &lender, Side::Offer, 400, 1);
-    let commit = || fixture.client.try_commit_offer(&id, &lender, &K, &sealed);
+    let commit = || {
+        fixture
+            .client
+            .try_commit_offer(&id, &lender, &K, &sealed, &None)
+    };
     let reveal = |order: u32| {
         fixture
             .client
@@ -138,7 +146,7 @@ fn a_borrower_cannot_hold_a_bid_without_margin() {
         (
             fixture
                 .client
-                .try_commit_bid(&id, &borrower, &K, &collateral, &sealed),
+                .try_commit_bid(&id, &borrower, &K, &collateral, &sealed, &None),
             borrower,
         )
     };
@@ -244,11 +252,11 @@ fn a_pause_stops_new_business_but_never_an_exit() {
     assert!(fixture.try_create(&fixture.config()).is_err());
     assert!(fixture
         .client
-        .try_commit_offer(&id, &lender, &K, &fixture.sealed())
+        .try_commit_offer(&id, &lender, &K, &fixture.sealed(), &None)
         .is_err());
     assert!(fixture
         .client
-        .try_commit_bid(&id, &lender, &K, &K, &fixture.sealed())
+        .try_commit_bid(&id, &lender, &K, &K, &fixture.sealed(), &None)
         .is_err());
     fixture.client.cancel_commit(&id, &leaving);
 
@@ -398,12 +406,17 @@ fn hostile_amounts_and_unknown_ids_are_rejected_and_move_nothing() {
     let offer = |amount: i128| {
         fixture
             .client
-            .try_commit_offer(&id, &attacker, &amount, &fixture.sealed())
+            .try_commit_offer(&id, &attacker, &amount, &fixture.sealed(), &None)
     };
     let bid = |amount: i128, collateral: i128| {
-        fixture
-            .client
-            .try_commit_bid(&id, &attacker, &amount, &collateral, &fixture.sealed())
+        fixture.client.try_commit_bid(
+            &id,
+            &attacker,
+            &amount,
+            &collateral,
+            &fixture.sealed(),
+            &None,
+        )
     };
 
     assert_eq!(offer(-K), Err(Ok(Error::AmountTooSmall)));
@@ -420,7 +433,7 @@ fn hostile_amounts_and_unknown_ids_are_rejected_and_move_nothing() {
     assert_eq!(
         fixture
             .client
-            .try_commit_offer(&9, &attacker, &K, &fixture.sealed()),
+            .try_commit_offer(&9, &attacker, &K, &fixture.sealed(), &None),
         Err(Ok(Error::AuctionNotFound))
     );
     assert_eq!(
@@ -456,7 +469,7 @@ fn nobody_can_block_an_auction_by_filling_it_with_orders() {
     for _ in 0..300 {
         fixture
             .client
-            .commit_offer(&id, &attacker, &(100 * UNIT), &fixture.sealed());
+            .commit_offer(&id, &attacker, &(100 * UNIT), &fixture.sealed(), &None);
     }
     let (_, offer) = fixture.offer(id, K, 400);
     let (_, bid) = fixture.bid(id, K, 400);

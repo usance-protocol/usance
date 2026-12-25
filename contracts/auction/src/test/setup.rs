@@ -11,8 +11,8 @@ use usance_interfaces::oracle::{OracleError, Price, PriceOracle};
 use usance_locker::{LockerContract, LockerContractClient};
 
 use crate::{
-    commitment::commitment, AuctionConfig, AuctionContract, AuctionContractClient, Error, Side,
-    Terms, Window,
+    commitment::{commitment, Key},
+    AuctionConfig, AuctionContract, AuctionContractClient, Error, Origin, Side, Terms, Window,
 };
 
 pub mod claim_wasm {
@@ -249,15 +249,21 @@ impl Fixture {
 
     pub fn seal(&self, id: u32, owner: &Address, side: Side, tick: u32, salt: u8) -> BytesN<32> {
         let salt = self.salt(salt);
+        let key = match self.client.auction(&id).origin {
+            Origin::Single => Key::Auction(id),
+            Origin::Slot(schedule_id, slot) => Key::Slot(schedule_id, slot),
+        };
         self.env.as_contract(&self.client.address, || {
-            commitment(&self.env, id, owner, side, tick, &salt)
+            commitment(&self.env, key, owner, side, tick, &salt)
         })
     }
 
     pub fn offer(&self, id: u32, amount: i128, tick: u32) -> (Address, u32) {
         let lender = self.funded(2 * amount, 0);
         let sealed = self.seal(id, &lender, Side::Offer, tick, 1);
-        let order_id = self.client.commit_offer(&id, &lender, &amount, &sealed);
+        let order_id = self
+            .client
+            .commit_offer(&id, &lender, &amount, &sealed, &None);
         (lender, order_id)
     }
 
@@ -267,7 +273,7 @@ impl Fixture {
         let sealed = self.seal(id, &borrower, Side::Bid, tick, 1);
         let order_id = self
             .client
-            .commit_bid(&id, &borrower, &amount, &collateral, &sealed);
+            .commit_bid(&id, &borrower, &amount, &collateral, &sealed, &None);
         (borrower, order_id)
     }
 

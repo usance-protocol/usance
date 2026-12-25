@@ -2392,6 +2392,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "usance-lend-vault"
+version = "0.0.0"
+dependencies = [
+ "proptest",
+ "soroban-sdk",
+ "stellar-access",
+ "stellar-contract-utils",
+ "stellar-macros",
+ "usance-auction",
+ "usance-interfaces",
+ "usance-locker",
+ "usance-math",
+]
+
+[[package]]
 name = "usance-locker"
 version = "0.0.0"
 dependencies = [
@@ -2451,6 +2466,15 @@ dependencies = [
  "stellar-accounts",
  "stellar-xdr",
  "usance-mldsa-verifier",
+]
+
+[[package]]
+name = "usance-test-value-feed"
+version = "0.0.0"
+dependencies = [
+ "soroban-sdk",
+ "usance-interfaces",
+ "usance-oracle-guard",
 ]
 
 [[package]]

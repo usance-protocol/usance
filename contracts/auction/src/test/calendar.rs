@@ -234,9 +234,13 @@ fn a_calendar_must_be_bounded_well_formed_and_for_a_known_market() {
     );
     with_market(&fixture);
 
-    let broken: [fn(&mut Schedule); 7] = [
+    let broken: [fn(&mut Schedule); 8] = [
         |s| s.slots = 0,
-        |s| s.slots = 27,
+        |s| s.slots = 28,
+        |s| {
+            s.every = 24 * HOUR;
+            s.slots = 184;
+        },
         |s| s.every = 0,
         |s| s.open_ahead = s.every + 1,
         |s| s.first.commit_end = s.first.commit_start,
@@ -248,7 +252,14 @@ fn a_calendar_must_be_bounded_well_formed_and_for_a_known_market() {
         change(&mut schedule);
         assert_eq!(add(&schedule), Err(Ok(Error::InvalidCalendar)));
     }
-    assert_eq!(add(&calendar(&fixture, WEEK, 26)), Ok(Ok(0)));
+    assert_eq!(add(&calendar(&fixture, WEEK, 27)), Ok(Ok(0)));
+    let mut daily = calendar(&fixture, HOUR, 183);
+    daily.every = 24 * HOUR;
+    daily.first.commit_end = daily.first.commit_start + 20 * HOUR;
+    daily.first.reveal_end = daily.first.commit_start + 24 * HOUR;
+    assert_eq!(add(&daily), Ok(Ok(1)));
+    daily.first.reveal_end += 1;
+    assert_eq!(add(&daily), Err(Ok(Error::InvalidCalendar)));
     assert_eq!(
         fixture.client.try_open_scheduled(&7, &0),
         Err(Ok(Error::ScheduleNotFound))

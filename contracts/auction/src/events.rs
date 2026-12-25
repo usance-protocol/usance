@@ -1,4 +1,4 @@
-use soroban_sdk::{contractevent, Address};
+use soroban_sdk::{contractevent, Address, Bytes};
 
 use crate::types::{AuctionConfig, Schedule, Side, Terms};
 
@@ -22,6 +22,7 @@ pub struct Committed {
     pub amount: i128,
     pub collateral: i128,
     pub bond: i128,
+    pub sealed: Option<Bytes>,
 }
 
 #[contractevent]

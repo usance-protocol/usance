@@ -46,7 +46,7 @@ fn a_bid_is_refused_whole_when_the_issuer_has_not_approved_the_locker() {
     let commit = || {
         fixture
             .client
-            .try_commit_bid(&id, &borrower, &K, &COLLATERAL, &sealed)
+            .try_commit_bid(&id, &borrower, &K, &COLLATERAL, &sealed, &None)
     };
     assert!(commit().is_err());
     assert_eq!(fixture.client.auction(&id).next_order_id, 0);
@@ -157,7 +157,7 @@ fn a_token_that_is_short_takes_no_new_collateral_and_lets_none_out_early() {
     let bid = || {
         fixture
             .client
-            .try_commit_bid(&next, &newcomer, &K, &COLLATERAL, &fixture.sealed())
+            .try_commit_bid(&next, &newcomer, &K, &COLLATERAL, &fixture.sealed(), &None)
     };
     assert!(bid().is_err());
     assert_eq!(fixture.eurc_of(&newcomer), COLLATERAL);
@@ -280,7 +280,7 @@ fn a_loan_of_ten_million_tokens_with_18_decimals_can_be_made_and_sold() {
     let sealed = fixture.seal(id, &borrower, Side::Bid, 400, 1);
     let bid = fixture
         .client
-        .commit_bid(&id, &borrower, &amount, &collateral, &sealed);
+        .commit_bid(&id, &borrower, &amount, &collateral, &sealed, &None);
     fixture.in_reveal_phase();
     fixture.reveal(id, offer, 400);
     fixture.reveal(id, bid, 400);
