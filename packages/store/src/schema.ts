@@ -25,7 +25,6 @@ export interface AuctionsTable {
   auction_id: string;
   config: unknown;
   status: string;
-  next_order_id: string;
   rate_tick: string | null;
   matched: string | null;
   created_ledger: string;
@@ -33,8 +32,8 @@ export interface AuctionsTable {
 
 export interface OrdersTable {
   auction_id: string;
-  order_id: string;
   owner: string;
+  commitment: string;
   side: string;
   amount: string;
   collateral: string;
@@ -156,12 +155,12 @@ export interface VaultQueuedTable {
   amount: string;
   status: string;
   auction_id: string | null;
-  order_id: string | null;
+  commitment: string | null;
 }
 
 export interface VaultPositionsTable {
   auction_id: string;
-  order_id: string;
+  commitment: string;
   lender: string;
   amount: string;
   bond: string;

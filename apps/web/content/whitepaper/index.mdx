@@ -2,7 +2,7 @@
 title: "Usance: Sealed-Bid Term Repo Auctions on Stellar"
 description: Protocol specification for Usance, a fixed-rate, fixed-term repo market on Stellar that clears by uniform-price sealed-bid auction.
 updated: "2026-12-25"
-version: Draft 0.1
+version: Draft 0.2
 ---
 
 ## Abstract
@@ -77,6 +77,8 @@ Order amounts and sides are public; only rates are hidden. A borrower's collater
 ```
 value(C) ≥ m_i × R(A, r_cap, d)
 ```
+
+An order is identified by its owner and its commitment, and stored under that pair. Both are known before the order is sent and do not depend on any other order, so commits to the same auction never invalidate one another, and no account can occupy a key that contains another account's address. An owner cannot commit the same commitment twice in one auction.
 
 ### 3.3 Reveal
 
@@ -182,7 +184,7 @@ Between auctions, cash committed to the auction contract earns nothing. The lend
 
 A lender's deposit is supplied to the Blend pool, and the vault records against the lender exactly the number of Blend b-tokens minted. Because balances are recorded per lender rather than as shares of a common pool, there is no share price that a donation or rounding attack could inflate. Withdrawals burn the lender's b-tokens through Blend; Blend rounds the burn up, so rounding falls on the withdrawing lender.
 
-A lender may queue sealed offers for future calendar slots, up to 26 at a time. Each queued offer contains an amount, a commitment computed with the vault as owner and the (calendar, slot) key, and optionally a timelock-encrypted copy of the rate (section 10). Once the slot has opened and is in its commit window, any account may commit the queued offer. The vault then burns the lender's b-tokens for the amount plus bond, withdraws that amount from Blend, and places the order with itself as owner. If Blend cannot meet the withdrawal, the call fails and no state changes.
+A lender may queue sealed offers for future calendar slots, up to 26 at a time. Each queued offer contains an amount, a commitment computed with the vault as owner and the (calendar, slot) key, and optionally a timelock-encrypted copy of the rate (section 10). Because every vault order has the vault as owner, the vault reserves each queued commitment for the lender that queued it until the resulting position is closed; a second lender cannot queue the same commitment. Once the slot has opened and is in its commit window, any account may commit the queued offer. The vault then burns the lender's b-tokens for the amount plus bond, withdraws that amount from Blend, and places the order with itself as owner. If Blend cannot meet the withdrawal, the call fails and no state changes.
 
 After the auction any account may collect the order. The vault derives the outcome from the auction's own records, returns unfilled cash and the bond to the lender's Blend balance, and records the lender's claim tokens. At maturity any account may redeem the lender's claims through the locker, with the proceeds returned to Blend; alternatively the lender may withdraw its claim tokens. BLND emissions paid by Blend to the vault are distributed to lenders by a cumulative per-b-token index, settled for a lender before any change to its balance. Claiming emissions from Blend is attempted on each balance change but never causes a withdrawal to fail.
 
@@ -214,7 +216,7 @@ The protocol charges a servicing fee on the borrowed amount, deducted at settlem
 
 The contracts are sufficient to complete every operation. Three off-chain services make operation practical, and any party can run its own instances.
 
-The keeper opens scheduled auctions, clears and settles them, records reference rates, starts and restarts liquidations, reveals timelock-encrypted commitments and performs the lend vault's commits, collections and redemptions. Its operations are idempotent, so several keepers may run concurrently, and it refuses to run with a key that holds any role in the protocol.
+The keeper opens scheduled auctions, clears and settles them, records reference rates, starts and restarts liquidations, reveals timelock-encrypted commitments and performs the lend vault's commits, collections and redemptions. It learns of orders from the auction contract's commit events and reads each order from the contract before acting on it. Its operations are idempotent, so several keepers may run concurrently, and it refuses to run with a key that holds any role in the protocol.
 
 The indexer archives every contract event in a relational database, since Stellar RPC nodes retain events for approximately seven days. A read-only API serves the indexed history.
 

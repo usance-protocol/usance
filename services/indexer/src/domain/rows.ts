@@ -10,7 +10,6 @@ export interface AuctionRow {
   auctionId: number;
   config: auction.AuctionConfig;
   status: AuctionStatus;
-  nextOrderId: number;
   rateTick: number | null;
   matched: bigint | null;
   createdLedger: number;
@@ -18,8 +17,8 @@ export interface AuctionRow {
 
 export interface OrderRow {
   auctionId: number;
-  orderId: number;
   owner: string;
+  commitment: string;
   side: Side;
   amount: bigint;
   collateral: bigint;
@@ -145,14 +144,14 @@ export interface VaultQueuedRow {
   amount: bigint;
   status: QueuedStatus;
   auctionId: number | null;
-  orderId: number | null;
+  commitment: string | null;
 }
 
 export type PositionStatus = "Open" | "Collected";
 
 export interface VaultPositionRow {
   auctionId: number;
-  orderId: number;
+  commitment: string;
   lender: string;
   amount: bigint;
   bond: bigint;

@@ -5,7 +5,7 @@ use usance_interfaces::claim::ClaimTokenClient;
 use usance_locker::{Backing, Error as LockerError};
 
 use super::setup::{claim_wasm, Fixture, EUR_USD, LOAN_DEBT, LOAN_FACE, UNIT, WINDOW_END};
-use crate::{AuctionStatus, OrderStatus, Side};
+use crate::{AuctionStatus, Error, OrderKey, OrderStatus, Side};
 
 const K: i128 = 1_000 * UNIT;
 const COLLATERAL: i128 = 1_200 * UNIT;
@@ -17,12 +17,12 @@ fn loans(fixture: &Fixture, amounts: &[i128]) -> (u32, Address, std::vec::Vec<Ad
     let (lender, offer) = fixture.offer(id, amounts.iter().sum(), 400);
     let bids: std::vec::Vec<_> = amounts.iter().map(|a| fixture.bid(id, *a, 400)).collect();
     fixture.in_reveal_phase();
-    let orders = || core::iter::once(offer).chain(bids.iter().map(|(_, order)| *order));
+    let orders = || core::iter::once(&offer).chain(bids.iter().map(|(_, order)| order));
     orders().for_each(|order| fixture.reveal(id, order, 400));
     fixture.after_reveal();
     fixture.client.clear(&id);
     orders().for_each(|order| {
-        fixture.client.settle(&id, &order);
+        fixture.client.settle(&id, order);
     });
     let borrowers = bids.into_iter().map(|(borrower, _)| borrower).collect();
     (id, lender, borrowers)
@@ -49,7 +49,14 @@ fn a_bid_is_refused_whole_when_the_issuer_has_not_approved_the_locker() {
             .try_commit_bid(&id, &borrower, &K, &COLLATERAL, &sealed, &None)
     };
     assert!(commit().is_err());
-    assert_eq!(fixture.client.auction(&id).next_order_id, 0);
+    let never_stored = OrderKey {
+        owner: borrower.clone(),
+        commitment: sealed.clone(),
+    };
+    assert_eq!(
+        fixture.client.try_order(&id, &never_stored),
+        Err(Ok(Error::OrderNotFound))
+    );
     assert_eq!(fixture.eurc_of(&borrower), COLLATERAL);
     assert_eq!(fixture.locker.backing(&fixture.eurc).recorded, 0);
 
@@ -70,14 +77,14 @@ fn a_freeze_at_any_step_delays_collateral_but_blocks_nobody() {
     fixture.freeze(eurc, &locker.address, true);
     fixture.client.cancel_commit(&id, &leaves.1);
     fixture.in_reveal_phase();
-    fixture.reveal(id, offer, 400);
-    fixture.reveal(id, repays.1, 400);
-    fixture.reveal(id, defaults.1, 400);
-    fixture.reveal(id, unmatched.1, 100);
+    fixture.reveal(id, &offer, 400);
+    fixture.reveal(id, &repays.1, 400);
+    fixture.reveal(id, &defaults.1, 400);
+    fixture.reveal(id, &unmatched.1, 100);
     fixture.after_reveal();
     assert_eq!(fixture.client.clear(&id), AuctionStatus::Cleared);
-    for order in [offer, repays.1, defaults.1, unmatched.1] {
-        fixture.client.settle(&id, &order);
+    for order in [&offer, &repays.1, &defaults.1, &unmatched.1] {
+        fixture.client.settle(&id, order);
     }
     assert_eq!(repay_all(&fixture, id, &repays.0), 0);
 
@@ -176,7 +183,7 @@ fn lost_collateral_voids_a_bid_and_makes_a_loan_unsafe_at_once() {
     let (borrower, bid) = fixture.bid(id, K, 400);
     fixture.claw_back(&fixture.locker.address, COLLATERAL / 2);
     fixture.in_reveal_phase();
-    fixture.reveal(id, bid, 400);
+    fixture.reveal(id, &bid, 400);
     assert_eq!(fixture.client.order(&id, &bid).status, OrderStatus::Voided);
     fixture.client.refund(&id, &bid);
     assert_eq!(fixture.eurc_of(&borrower), COLLATERAL / 2);
@@ -282,8 +289,8 @@ fn a_loan_of_ten_million_tokens_with_18_decimals_can_be_made_and_sold() {
         .client
         .commit_bid(&id, &borrower, &amount, &collateral, &sealed, &None);
     fixture.in_reveal_phase();
-    fixture.reveal(id, offer, 400);
-    fixture.reveal(id, bid, 400);
+    fixture.reveal(id, &offer, 400);
+    fixture.reveal(id, &bid, 400);
     fixture.after_reveal();
     fixture.client.clear(&id);
     fixture.client.settle(&id, &offer);

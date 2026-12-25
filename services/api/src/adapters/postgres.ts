@@ -71,19 +71,20 @@ function summary(row: Selectable<Database["auctions"]>): AuctionSummary {
     revealEnd: config.reveal_end.toString(),
     rateTick: maybe(row.rate_tick),
     matched: row.matched,
-    nextOrderId: num(row.next_order_id),
     createdLedger: num(row.created_ledger),
   };
 }
 
 function order(row: Selectable<Database["orders"]>): Order {
   if (row.side !== "Offer" && row.side !== "Bid") {
-    throw new Error(`order ${row.auction_id}/${row.order_id} has an unknown side ${row.side}`);
+    throw new Error(
+      `order ${row.auction_id}/${row.owner}/${row.commitment} has an unknown side ${row.side}`
+    );
   }
   return {
     auctionId: num(row.auction_id),
-    orderId: num(row.order_id),
     owner: row.owner,
+    commitment: row.commitment,
     side: row.side,
     amount: row.amount,
     collateral: row.collateral,
@@ -171,7 +172,8 @@ export class PostgresReads implements Reads {
       .selectFrom("orders")
       .selectAll()
       .where("auction_id", "=", String(id))
-      .orderBy("order_id")
+      .orderBy("owner")
+      .orderBy("commitment")
       .execute();
     const events = await this.#db
       .selectFrom("events")
@@ -220,7 +222,7 @@ export class PostgresReads implements Reads {
         .selectAll()
         .where("owner", "=", address)
         .orderBy("auction_id")
-        .orderBy("order_id")
+        .orderBy("commitment")
         .execute(),
       this.#db
         .selectFrom("claim_balances")
@@ -381,7 +383,7 @@ export class PostgresReads implements Reads {
         .where("lender", "=", address)
         .where("status", "=", "Open")
         .orderBy("auction_id")
-        .orderBy("order_id")
+        .orderBy("commitment")
         .execute(),
       this.#db
         .selectFrom("vault_claims")
@@ -404,7 +406,7 @@ export class PostgresReads implements Reads {
       })),
       positions: positions.map((row) => ({
         auctionId: num(row.auction_id),
-        orderId: num(row.order_id),
+        commitment: row.commitment,
         amount: row.amount,
         bond: row.bond,
       })),

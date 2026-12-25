@@ -77,7 +77,6 @@ pub struct Auction {
     pub origin: Origin,
     pub purchase_decimals: u32,
     pub collateral_decimals: u32,
-    pub next_order_id: u32,
     pub status: AuctionStatus,
 }
 
@@ -124,6 +123,13 @@ pub struct Order {
     pub tick_offset: i128,
 }
 
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct OrderKey {
+    pub owner: Address,
+    pub commitment: BytesN<32>,
+}
+
 #[contractclient(name = "AuctionClient")]
 pub trait AuctionMarket {
     fn opened(env: Env, schedule_id: u32, slot: u32) -> Option<u32>;
@@ -132,9 +138,9 @@ pub trait AuctionMarket {
 
     fn phase(env: Env, auction_id: u32) -> Phase;
 
-    fn order(env: Env, auction_id: u32, order_id: u32) -> Order;
+    fn order(env: Env, auction_id: u32, key: OrderKey) -> Order;
 
-    fn filled(env: Env, auction_id: u32, order_id: u32) -> i128;
+    fn filled(env: Env, auction_id: u32, key: OrderKey) -> i128;
 
     fn result(env: Env, auction_id: u32) -> Option<ClearingResult>;
 
@@ -147,13 +153,13 @@ pub trait AuctionMarket {
         amount: i128,
         commitment: BytesN<32>,
         sealed: Option<Bytes>,
-    ) -> u32;
+    ) -> OrderKey;
 
-    fn cancel_commit(env: Env, auction_id: u32, order_id: u32);
+    fn cancel_commit(env: Env, auction_id: u32, key: OrderKey);
 
-    fn settle(env: Env, auction_id: u32, order_id: u32) -> i128;
+    fn settle(env: Env, auction_id: u32, key: OrderKey) -> i128;
 
-    fn refund(env: Env, auction_id: u32, order_id: u32) -> i128;
+    fn refund(env: Env, auction_id: u32, key: OrderKey) -> i128;
 
     fn held(env: Env, token: Address, owner: Address) -> i128;
 

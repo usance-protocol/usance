@@ -60,16 +60,24 @@ fn a_lender_earns_in_blend_lends_through_a_sealed_slot_and_is_repaid_into_blend(
         .commit_bid(&id, &borrower, &K, &(1_200 * UNIT), &bid_seal, &None);
 
     fixture.to_reveal(0);
-    fixture
-        .auction
-        .reveal(&id, &ada_order, &300, &fixture.salt(1));
-    fixture
-        .auction
-        .reveal(&id, &bea_order, &500, &fixture.salt(2));
+    fixture.auction.reveal(
+        &id,
+        &fixture.vault_order(&ada_order),
+        &300,
+        &fixture.salt(1),
+    );
+    fixture.auction.reveal(
+        &id,
+        &fixture.vault_order(&bea_order),
+        &500,
+        &fixture.salt(2),
+    );
     fixture.auction.reveal(&id, &bid, &400, &fixture.salt(3));
     fixture.to_clear(0);
     fixture.auction.clear(&id);
-    fixture.auction.settle(&id, &ada_order);
+    fixture
+        .auction
+        .settle(&id, &fixture.vault_order(&ada_order));
     let bea_cash = fixture.vault.collect(&id, &bea_order);
     let ada_cash = fixture.vault.collect(&id, &ada_order);
     fixture.auction.settle(&id, &bid);
@@ -80,7 +88,10 @@ fn a_lender_earns_in_blend_lends_through_a_sealed_slot_and_is_repaid_into_blend(
     assert!(face > K);
     assert_eq!(fixture.vault.claims(&bea, &id), 0);
     assert_eq!(
-        fixture.auction.order(&id, &ada_order).status,
+        fixture
+            .auction
+            .order(&id, &fixture.vault_order(&ada_order))
+            .status,
         OrderStatus::Settled
     );
     assert_eq!(fixture.vault.position(&id, &ada_order), None);

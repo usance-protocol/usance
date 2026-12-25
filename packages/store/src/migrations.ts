@@ -264,6 +264,37 @@ const vault: Migration = {
   },
 };
 
+const orderKeys: Migration = {
+  async up(db: Kysely<unknown>) {
+    await db.schema.alterTable("auctions").dropColumn("next_order_id").execute();
+    await db.schema.alterTable("orders").dropConstraint("orders_pk").execute();
+    await db.schema
+      .alterTable("orders")
+      .dropColumn("order_id")
+      .addColumn("commitment", "text", (c) => c.notNull())
+      .execute();
+    await db.schema
+      .alterTable("orders")
+      .addPrimaryKeyConstraint("orders_pk", ["auction_id", "owner", "commitment"])
+      .execute();
+    await db.schema
+      .alterTable("vault_queued")
+      .dropColumn("order_id")
+      .addColumn("commitment", "text")
+      .execute();
+    await db.schema.alterTable("vault_positions").dropConstraint("vault_positions_pk").execute();
+    await db.schema
+      .alterTable("vault_positions")
+      .dropColumn("order_id")
+      .addColumn("commitment", "text", (c) => c.notNull())
+      .execute();
+    await db.schema
+      .alterTable("vault_positions")
+      .addPrimaryKeyConstraint("vault_positions_pk", ["auction_id", "commitment"])
+      .execute();
+  },
+};
+
 export const migrations: MigrationProvider = {
   async getMigrations() {
     return {
@@ -271,6 +302,7 @@ export const migrations: MigrationProvider = {
       "2026-12-22-calendar": calendar,
       "2026-12-22-reads": reads,
       "2026-12-25-vault": vault,
+      "2026-12-26-order-keys": orderKeys,
     };
   },
 };

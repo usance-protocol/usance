@@ -2,7 +2,8 @@ use soroban_sdk::{contracttype, Address};
 use usance_interfaces::locker::LiquidationParams;
 
 pub use usance_interfaces::auction::{
-    Auction, AuctionConfig, AuctionStatus, ClearingResult, Order, OrderStatus, Origin, Phase, Side,
+    Auction, AuctionConfig, AuctionStatus, ClearingResult, Order, OrderKey, OrderStatus, Origin,
+    Phase, Side,
 };
 
 #[contracttype]

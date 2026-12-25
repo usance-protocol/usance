@@ -24,4 +24,5 @@ pub enum Error {
     LockerNotSet = 18,
     NothingOwed = 19,
     InvalidRecipient = 20,
+    CommitmentTaken = 21,
 }

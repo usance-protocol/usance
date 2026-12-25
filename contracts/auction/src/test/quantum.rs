@@ -252,9 +252,9 @@ fn an_ml_dsa_account_lends_and_borrows_with_real_signatures_and_nothing_else_pas
     assert_eq!(eurc.balance(&locker), COLLATERAL);
 
     fixture.in_reveal_phase();
-    fixture.reveal(id, offer_id, 400);
-    fixture.reveal(id, bid_id, 400);
-    fixture.reveal(id, mocked, 900);
+    fixture.reveal(id, &offer_id, 400);
+    fixture.reveal(id, &bid_id, 400);
+    fixture.reveal(id, &mocked, 900);
     fixture.after_reveal();
     fixture.client.clear(&id);
     fixture.client.settle(&id, &offer_id);

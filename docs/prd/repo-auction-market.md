@@ -87,7 +87,7 @@ Notation: borrowers bid a maximum rate, lenders offer a minimum rate. For a rate
 
 ### 6.4 Settlement
 
-Settlement is pull-based per order, as in EasyAuction [V], and permissionless: anyone may call `settle(order_id)`.
+Settlement is pull-based per order, as in EasyAuction [V], and permissionless: anyone may call `settle(auction_id, key)`, where `key` is the order's owner and commitment.
 
 - Lender order: receives claim tokens with face `filled × (1 + r* × d / 360)` rounded down, plus refund of the unfilled USDC and the bond.
 - Borrower order: receives `filled − servicing_fee`, where `servicing_fee = filled × fee_rate × d / 360` deducted up front (Term's convention [V]). Collateral above initial margin at the clearing rate is released. An obligation is opened for the repurchase price, rounded up.

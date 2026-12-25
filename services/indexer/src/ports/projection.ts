@@ -22,7 +22,7 @@ import type {
 export interface Projection {
   auction(auctionId: number): Promise<AuctionRow | undefined>;
   putAuction(row: AuctionRow): Promise<void>;
-  order(auctionId: number, orderId: number): Promise<OrderRow | undefined>;
+  order(auctionId: number, owner: string, commitment: string): Promise<OrderRow | undefined>;
   putOrder(row: OrderRow): Promise<void>;
   series(seriesId: number): Promise<SeriesRow | undefined>;
   putSeries(row: SeriesRow): Promise<void>;
@@ -53,7 +53,7 @@ export interface Projection {
   putVaultAccount(row: VaultAccountRow): Promise<void>;
   queuedOpen(lender: string, scheduleId: number, slot: number): Promise<VaultQueuedRow | undefined>;
   putQueued(row: VaultQueuedRow): Promise<void>;
-  vaultPosition(auctionId: number, orderId: number): Promise<VaultPositionRow | undefined>;
+  vaultPosition(auctionId: number, commitment: string): Promise<VaultPositionRow | undefined>;
   putVaultPosition(row: VaultPositionRow): Promise<void>;
   vaultClaim(lender: string, seriesId: number): Promise<VaultClaimRow | undefined>;
   putVaultClaim(row: VaultClaimRow): Promise<void>;

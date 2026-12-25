@@ -51,7 +51,7 @@ async function expectSameAs(memory: MemoryProjection, archive: PostgresArchive) 
     for (const row of memory.auctions.values())
       expect(await stored.auction(row.auctionId)).toEqual(row);
     for (const row of memory.orders.values())
-      expect(await stored.order(row.auctionId, row.orderId)).toEqual(row);
+      expect(await stored.order(row.auctionId, row.owner, row.commitment)).toEqual(row);
     for (const row of memory.seriesRows.values())
       expect(await stored.series(row.seriesId)).toEqual(row);
     for (const row of memory.obligations.values())

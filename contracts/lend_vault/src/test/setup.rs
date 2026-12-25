@@ -6,7 +6,7 @@ use soroban_sdk::{
 };
 use usance_auction::{
     commitment::{commitment, Key},
-    AuctionContract, AuctionContractClient, Schedule, Side, Terms, Window,
+    AuctionContract, AuctionContractClient, OrderKey, Schedule, Side, Terms, Window,
 };
 use usance_interfaces::{
     locker::LiquidationParams,
@@ -381,6 +381,13 @@ impl Fixture {
 
     pub fn blnd_of(&self, account: &Address) -> i128 {
         TokenClient::new(&self.env, &self.blnd).balance(account)
+    }
+
+    pub fn vault_order(&self, commitment: &BytesN<32>) -> OrderKey {
+        OrderKey {
+            owner: self.vault.address.clone(),
+            commitment: commitment.clone(),
+        }
     }
 
     pub fn salt(&self, byte: u8) -> BytesN<32> {

@@ -2,9 +2,10 @@ import {
   Keypair,
   Operation,
   rpc,
+  scValToNative,
   TransactionBuilder,
+  xdr,
   type Transaction,
-  type xdr,
 } from "@stellar/stellar-sdk";
 import {
   basicNodeSigner,
@@ -24,6 +25,7 @@ import {
 import type { CalendarView } from "../domain/calendar.js";
 import type {
   AuctionView,
+  OrderRef,
   OrderStatus,
   OrderView,
   SaleView,
@@ -31,7 +33,7 @@ import type {
 } from "../domain/market.js";
 import { isUrgent, type Job } from "../domain/plan.js";
 import type { Roles } from "../domain/rent.js";
-import type { ChainReader, Ledger } from "../ports/chain.js";
+import type { ChainReader, Committed, CommittedPage, Ledger } from "../ports/chain.js";
 import type { Outcome, Submitter } from "../ports/submitter.js";
 import { deliver, type Network, type Seen, type Sent } from "./deliver.js";
 import { errorName, type ErrorTable } from "./errors.js";
@@ -127,10 +129,39 @@ function found<T>(call: Simulated<T>, table: ErrorTable, missing: string): T | n
   return call.result.unwrap();
 }
 
+const COMMITTED = xdr.ScVal.scvSymbol("committed").toXDR("base64");
+const EVENTS_PER_PAGE = 200;
+const EVENT_PAGES = 50;
+
+function committedOrder(event: rpc.Api.EventResponse): Committed {
+  const [, auctionTopic, ownerTopic] = event.topic;
+  if (auctionTopic === undefined || ownerTopic === undefined) {
+    throw new Error(`event ${event.id} is not a commit`);
+  }
+  const auctionId: unknown = scValToNative(auctionTopic);
+  const owner: unknown = scValToNative(ownerTopic);
+  const data: unknown = scValToNative(event.value);
+  const commitment: unknown =
+    typeof data === "object" && data !== null ? Reflect.get(data, "commitment") : undefined;
+  if (
+    typeof auctionId !== "number" ||
+    typeof owner !== "string" ||
+    !(commitment instanceof Uint8Array)
+  ) {
+    throw new Error(`event ${event.id} does not carry an auction, an owner and a commitment`);
+  }
+  return { auctionId, owner, commitment: Buffer.from(commitment).toString("hex") };
+}
+
+function key(order: OrderRef): auction.OrderKey {
+  return { owner: order.owner, commitment: Buffer.from(order.commitment, "hex") };
+}
+
 export class RpcChainReader implements ChainReader {
   readonly #connection: Connection;
   readonly #server: rpc.Server;
   readonly #operator: string;
+  readonly #contracts: Contracts;
   readonly #auction: auction.Client;
   readonly #locker: locker.Client;
   readonly #vault: lendVault.Client;
@@ -139,9 +170,49 @@ export class RpcChainReader implements ChainReader {
     this.#connection = connection;
     this.#server = server(connection);
     this.#operator = operator;
+    this.#contracts = contracts;
     this.#auction = new auction.Client(options(connection, contracts.auction));
     this.#locker = new locker.Client(options(connection, contracts.locker));
     this.#vault = new lendVault.Client(options(connection, contracts.lendVault));
+  }
+
+  async committed(cursor: string | null): Promise<CommittedPage> {
+    const filters = [
+      {
+        type: "contract" as const,
+        contractIds: [this.#contracts.auction],
+        topics: [[COMMITTED, "*", "*"]],
+      },
+    ];
+    const orders: Committed[] = [];
+    let request: rpc.Api.GetEventsRequest =
+      cursor === null
+        ? {
+            filters,
+            startLedger: (await this.#server.getHealth()).oldestLedger,
+            limit: EVENTS_PER_PAGE,
+          }
+        : { filters, cursor, limit: EVENTS_PER_PAGE };
+    let historyFrom: bigint | null = null;
+    for (let pages = 1; ; pages += 1) {
+      const page = await this.#server.getEvents(request);
+      historyFrom ??= BigInt(page.oldestLedgerCloseTime);
+      orders.push(...page.events.map(committedOrder));
+      const last = page.events.at(-1);
+      if (page.events.length < EVENTS_PER_PAGE) {
+        return {
+          orders,
+          cursor: page.cursor,
+          coveredUntil: BigInt(page.latestLedgerCloseTime),
+          historyFrom,
+        };
+      }
+      if (pages === EVENT_PAGES && last !== undefined) {
+        const closed = BigInt(Math.floor(Date.parse(last.ledgerClosedAt) / 1000));
+        return { orders, cursor: page.cursor, coveredUntil: closed - 1n, historyFrom };
+      }
+      request = { filters, cursor: page.cursor, limit: EVENTS_PER_PAGE };
+    }
   }
 
   async latest(): Promise<Ledger> {
@@ -169,7 +240,6 @@ export class RpcChainReader implements ChainReader {
       commitStart: read.config.commit_start,
       commitEnd: read.config.commit_end,
       revealEnd: read.config.reveal_end,
-      nextOrderId: read.next_order_id,
       matched: result?.matched ?? 0n,
       purchase: read.config.purchase_token,
       collateral: read.config.collateral_token,
@@ -200,9 +270,9 @@ export class RpcChainReader implements ChainReader {
     };
   }
 
-  async order(auctionId: number, orderId: number): Promise<OrderView | null> {
+  async order(auctionId: number, order: OrderRef): Promise<OrderView | null> {
     const read = found(
-      await this.#auction.order({ auction_id: auctionId, order_id: orderId }),
+      await this.#auction.order({ auction_id: auctionId, key: key(order) }),
       auction.Error,
       "OrderNotFound"
     );
@@ -211,7 +281,6 @@ export class RpcChainReader implements ChainReader {
     }
     const status: OrderStatus = read.status.tag;
     return {
-      id: orderId,
       side: read.side.tag,
       status,
       owner: read.owner,
@@ -272,13 +341,18 @@ export class RpcChainReader implements ChainReader {
     return (await client.total_supply()).result;
   }
 
-  async sealed(auctionId: number, orderId: number): Promise<Uint8Array | null> {
-    const read = (await this.#auction.sealed({ auction_id: auctionId, order_id: orderId })).result;
+  async sealed(auctionId: number, order: OrderRef): Promise<Uint8Array | null> {
+    const read = (await this.#auction.sealed({ auction_id: auctionId, key: key(order) })).result;
     return read === undefined || read === null ? null : new Uint8Array(read);
   }
 
-  async vaultPosition(auctionId: number, orderId: number): Promise<string | null> {
-    const read = (await this.#vault.position({ auction_id: auctionId, order_id: orderId })).result;
+  async vaultPosition(auctionId: number, commitment: string): Promise<string | null> {
+    const read = (
+      await this.#vault.position({
+        auction_id: auctionId,
+        commitment: Buffer.from(commitment, "hex"),
+      })
+    ).result;
     return read === undefined || read === null ? null : read.lender;
   }
 
@@ -466,9 +540,9 @@ export class RpcSubmitter implements Submitter {
       case "clear":
         return this.#auction.clear({ auction_id: job.auctionId }, method);
       case "settle":
-        return this.#auction.settle({ auction_id: job.auctionId, order_id: job.orderId }, method);
+        return this.#auction.settle({ auction_id: job.auctionId, key: key(job.order) }, method);
       case "refund":
-        return this.#auction.refund({ auction_id: job.auctionId, order_id: job.orderId }, method);
+        return this.#auction.refund({ auction_id: job.auctionId, key: key(job.order) }, method);
       case "record":
         return this.#rateFeed.record({ auction_id: job.auctionId }, method);
       case "startLiquidation":
@@ -492,7 +566,7 @@ export class RpcSubmitter implements Submitter {
         return this.#auction.reveal(
           {
             auction_id: job.auctionId,
-            order_id: job.orderId,
+            key: key(job.order),
             rate_tick: job.rateTick,
             salt: Buffer.from(job.salt, "hex"),
           },
@@ -504,7 +578,10 @@ export class RpcSubmitter implements Submitter {
           method
         );
       case "collect":
-        return this.#vault.collect({ auction_id: job.auctionId, order_id: job.orderId }, method);
+        return this.#vault.collect(
+          { auction_id: job.auctionId, commitment: Buffer.from(job.commitment, "hex") },
+          method
+        );
       case "redeemMatured":
         return this.#vault.redeem_matured({ lender: job.lender, series_id: job.seriesId }, method);
     }

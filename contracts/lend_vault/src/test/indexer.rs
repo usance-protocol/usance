@@ -138,15 +138,24 @@ fn the_vault_fixture_records_every_vault_event_and_the_views_it_leads_to() {
         .auction
         .commit_bid(&id, &borrower, &K, &(1_200 * UNIT), &bid_seal, &None);
     fixture.to_reveal(0);
-    fixture
-        .auction
-        .reveal(&id, &ada_order, &300, &fixture.salt(1));
-    fixture
-        .auction
-        .reveal(&id, &bea_order, &300, &fixture.salt(2));
-    fixture
-        .auction
-        .reveal(&id, &eve_order, &300, &fixture.salt(5));
+    fixture.auction.reveal(
+        &id,
+        &fixture.vault_order(&ada_order),
+        &300,
+        &fixture.salt(1),
+    );
+    fixture.auction.reveal(
+        &id,
+        &fixture.vault_order(&bea_order),
+        &300,
+        &fixture.salt(2),
+    );
+    fixture.auction.reveal(
+        &id,
+        &fixture.vault_order(&eve_order),
+        &300,
+        &fixture.salt(5),
+    );
     fixture.auction.reveal(&id, &bid, &400, &fixture.salt(9));
     let second = fixture.open(1);
     fixture.auction.clear(&id);
@@ -188,15 +197,15 @@ fn the_vault_fixture_records_every_vault_event_and_the_views_it_leads_to() {
             ));
         }
     }
-    for (auction_id, order_id) in [
+    for (auction_id, commitment) in [
         (id, ada_order),
         (id, bea_order),
         (id, eve_order),
         (second, cyd_order),
     ] {
-        let position = vault.position(&auction_id, &order_id);
+        let position = vault.position(&auction_id, &commitment);
         state.push((
-            format!("position.{auction_id}.{order_id}"),
+            format!("position.{auction_id}.{}", hex(&commitment.to_array())),
             bytes_hex(&position.to_xdr(env)),
         ));
     }

@@ -54,7 +54,7 @@ describe("the vault endpoints answer what the vault contract holds", () => {
       }
       for (const position of body.positions) {
         const chain = vaultView<{ lender: string } | null>(
-          `position.${position.auctionId}.${position.orderId}`
+          `position.${position.auctionId}.${position.commitment}`
         );
         expect(chain?.lender).toBe(lender);
       }

@@ -31,7 +31,7 @@ use crate::{
     },
     storage::{self, Tree},
     types::{
-        Auction, AuctionConfig, AuctionStatus, Calendar, ClearingResult, Market, Order,
+        Auction, AuctionConfig, AuctionStatus, Calendar, ClearingResult, Market, Order, OrderKey,
         OrderStatus, Origin, Phase, Schedule, Side, Terms, Window,
     },
 };
@@ -263,7 +263,7 @@ impl AuctionContract {
         amount: i128,
         commitment: BytesN<32>,
         sealed: Option<Bytes>,
-    ) -> Result<u32, Error> {
+    ) -> Result<OrderKey, Error> {
         lender.require_auth();
         let auction = open_for_commits(e, auction_id, amount, &sealed)?;
         let order = Order {
@@ -290,7 +290,7 @@ impl AuctionContract {
         collateral: i128,
         commitment: BytesN<32>,
         sealed: Option<Bytes>,
-    ) -> Result<u32, Error> {
+    ) -> Result<OrderKey, Error> {
         borrower.require_auth();
         let auction = open_for_commits(e, auction_id, amount, &sealed)?;
         let config = &auction.config;
@@ -318,19 +318,19 @@ impl AuctionContract {
     }
 
     /// Withdraws an order during the commit phase and returns everything. Owner only.
-    pub fn cancel_commit(e: &Env, auction_id: u32, order_id: u32) -> Result<(), Error> {
+    pub fn cancel_commit(e: &Env, auction_id: u32, key: OrderKey) -> Result<(), Error> {
         let auction = Self::auction(e, auction_id)?;
-        let order = Self::order(e, auction_id, order_id)?;
+        let order = Self::order(e, auction_id, key.clone())?;
         order.owner.require_auth();
         if phase_of(&auction, e.ledger().timestamp()) != Phase::Commit {
             return Err(Error::WrongPhase);
         }
-        storage::remove_order(e, auction_id, order_id);
+        storage::remove_order(e, auction_id, &key);
         pay_out(e, &auction.config, &order, order.bond)?;
         CommitCancelled {
             auction_id,
             owner: order.owner,
-            order_id,
+            commitment: key.commitment.clone(),
         }
         .publish(e);
         Ok(())
@@ -340,12 +340,12 @@ impl AuctionContract {
     pub fn reveal(
         e: &Env,
         auction_id: u32,
-        order_id: u32,
+        key: OrderKey,
         rate_tick: u32,
         salt: BytesN<32>,
     ) -> Result<OrderStatus, Error> {
         let auction = Self::auction(e, auction_id)?;
-        let mut order = Self::order(e, auction_id, order_id)?;
+        let mut order = Self::order(e, auction_id, key.clone())?;
         if phase_of(&auction, e.ledger().timestamp()) != Phase::Reveal {
             return Err(Error::WrongPhase);
         }
@@ -355,22 +355,22 @@ impl AuctionContract {
         if rate_tick > auction.config.rate_cap_ticks {
             return Err(Error::RateAboveCap);
         }
-        let key = match auction.origin {
+        let scope = match auction.origin {
             Origin::Slot(schedule_id, slot) => Key::Slot(schedule_id, slot),
             Origin::Single => Key::Auction(auction_id),
         };
-        let expected = commitment(e, key, &order.owner, order.side, rate_tick, &salt);
+        let expected = commitment(e, scope, &order.owner, order.side, rate_tick, &salt);
         if expected != order.commitment {
             return Err(Error::CommitmentMismatch);
         }
 
         if order.side == Side::Bid && !covers_margin(e, &auction, &order, rate_tick)? {
             order.status = OrderStatus::Voided;
-            storage::set_order(e, auction_id, order_id, &order);
+            storage::set_order(e, auction_id, &key, &order);
             Voided {
                 auction_id,
                 owner: order.owner,
-                order_id,
+                commitment: key.commitment.clone(),
             }
             .publish(e);
             return Ok(OrderStatus::Voided);
@@ -384,11 +384,11 @@ impl AuctionContract {
         }
         order.status = OrderStatus::Revealed;
         order.rate_tick = rate_tick;
-        storage::set_order(e, auction_id, order_id, &order);
+        storage::set_order(e, auction_id, &key, &order);
         Revealed {
             auction_id,
             owner: order.owner,
-            order_id,
+            commitment: key.commitment.clone(),
             side: order.side,
             rate_tick,
             amount: order.amount,
@@ -441,16 +441,16 @@ impl AuctionContract {
     }
 
     /// Turns a matched order into a claim or a debt and returns the rest. Anyone may call. Never pausable.
-    pub fn settle(e: &Env, auction_id: u32, order_id: u32) -> Result<i128, Error> {
+    pub fn settle(e: &Env, auction_id: u32, key: OrderKey) -> Result<i128, Error> {
         let auction = Self::auction(e, auction_id)?;
-        let mut order = Self::order(e, auction_id, order_id)?;
+        let mut order = Self::order(e, auction_id, key.clone())?;
         let result = storage::get_result(e, auction_id).ok_or(Error::WrongPhase)?;
         if order.status != OrderStatus::Revealed {
             return Err(Error::WrongOrderStatus);
         }
         let fill = filled_amount(&result, &order)?;
         order.status = OrderStatus::Settled;
-        storage::set_order(e, auction_id, order_id, &order);
+        storage::set_order(e, auction_id, &key, &order);
 
         let config = &auction.config;
         let locker = locker(e)?;
@@ -487,7 +487,7 @@ impl AuctionContract {
         Settled {
             auction_id,
             owner: order.owner,
-            order_id,
+            commitment: key.commitment.clone(),
             side: order.side,
             fill,
             obligation,
@@ -498,9 +498,9 @@ impl AuctionContract {
     }
 
     /// Returns an order that can no longer trade to its owner. Anyone may call. Never pausable.
-    pub fn refund(e: &Env, auction_id: u32, order_id: u32) -> Result<i128, Error> {
+    pub fn refund(e: &Env, auction_id: u32, key: OrderKey) -> Result<i128, Error> {
         let auction = Self::auction(e, auction_id)?;
-        let mut order = Self::order(e, auction_id, order_id)?;
+        let mut order = Self::order(e, auction_id, key.clone())?;
         let bond_forfeited = match (auction.status, order.status) {
             (_, OrderStatus::Refunded) => return Err(Error::NotRefundable),
             (AuctionStatus::Failed | AuctionStatus::Cancelled, _) => 0,
@@ -509,7 +509,7 @@ impl AuctionContract {
             _ => return Err(Error::NotRefundable),
         };
         order.status = OrderStatus::Refunded;
-        storage::set_order(e, auction_id, order_id, &order);
+        storage::set_order(e, auction_id, &key, &order);
         if bond_forfeited > 0 {
             let token = &auction.config.purchase_token;
             storage::set_reserve(
@@ -527,7 +527,7 @@ impl AuctionContract {
         Refunded {
             auction_id,
             owner: order.owner,
-            order_id,
+            commitment: key.commitment.clone(),
             bond_forfeited,
         }
         .publish(e);
@@ -600,8 +600,8 @@ impl AuctionContract {
     }
 
     /// Returns how much of an order was matched in a cleared auction.
-    pub fn filled(e: &Env, auction_id: u32, order_id: u32) -> Result<i128, Error> {
-        let order = Self::order(e, auction_id, order_id)?;
+    pub fn filled(e: &Env, auction_id: u32, key: OrderKey) -> Result<i128, Error> {
+        let order = Self::order(e, auction_id, key)?;
         let result = storage::get_result(e, auction_id).ok_or(Error::WrongPhase)?;
         filled_amount(&result, &order)
     }
@@ -630,8 +630,8 @@ impl AuctionContract {
     }
 
     /// Returns the timelock ciphertext stored with an order until its reveal window ends.
-    pub fn sealed(e: &Env, auction_id: u32, order_id: u32) -> Option<Bytes> {
-        storage::get_sealed(e, auction_id, order_id)
+    pub fn sealed(e: &Env, auction_id: u32, key: OrderKey) -> Option<Bytes> {
+        storage::get_sealed(e, auction_id, &key)
     }
 
     /// Returns the locker, once set.
@@ -640,8 +640,8 @@ impl AuctionContract {
     }
 
     /// Returns an order.
-    pub fn order(e: &Env, auction_id: u32, order_id: u32) -> Result<Order, Error> {
-        storage::get_order(e, auction_id, order_id).ok_or(Error::OrderNotFound)
+    pub fn order(e: &Env, auction_id: u32, key: OrderKey) -> Result<Order, Error> {
+        storage::get_order(e, auction_id, &key).ok_or(Error::OrderNotFound)
     }
 
     /// Returns an auction's parameters and state.
@@ -777,7 +777,6 @@ fn create(e: &Env, config: AuctionConfig, origin: Origin) -> Result<u32, Error> 
         collateral_decimals: TokenClient::new(e, &config.collateral_token).decimals(),
         config: config.clone(),
         origin,
-        next_order_id: 0,
         status: AuctionStatus::Open,
     };
     let auction_id = storage::take_auction_id(e).ok_or(Error::Arithmetic)?;
@@ -1000,16 +999,20 @@ fn open_for_commits(
 fn accept(
     e: &Env,
     auction_id: u32,
-    mut auction: Auction,
+    auction: Auction,
     order: Order,
     sealed: Option<Bytes>,
-) -> Result<u32, Error> {
-    let order_id = auction.next_order_id;
-    auction.next_order_id = order_id.checked_add(1).ok_or(Error::Arithmetic)?;
-    storage::set_auction(e, auction_id, &auction);
-    storage::set_order(e, auction_id, order_id, &order);
+) -> Result<OrderKey, Error> {
+    let key = OrderKey {
+        owner: order.owner.clone(),
+        commitment: order.commitment.clone(),
+    };
+    if storage::has_order(e, auction_id, &key) {
+        return Err(Error::DuplicateOrder);
+    }
+    storage::set_order(e, auction_id, &key, &order);
     if let Some(bytes) = &sealed {
-        storage::set_sealed(e, auction_id, order_id, bytes, auction.config.reveal_end);
+        storage::set_sealed(e, auction_id, &key, bytes, auction.config.reveal_end);
     }
     storage::extend_instance(e);
 
@@ -1034,7 +1037,7 @@ fn accept(
     Committed {
         auction_id,
         owner: order.owner,
-        order_id,
+        commitment: key.commitment.clone(),
         side: order.side,
         amount: order.amount,
         collateral: order.collateral,
@@ -1042,7 +1045,7 @@ fn accept(
         sealed,
     }
     .publish(e);
-    Ok(order_id)
+    Ok(key)
 }
 
 fn pay_out(

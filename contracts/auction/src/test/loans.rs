@@ -5,7 +5,7 @@ use usance_interfaces::claim::ClaimTokenClient;
 use usance_locker::{Error as LockerError, Health};
 
 use super::setup::{split, Fixture, EUR_USD, LOAN_DEBT, LOAN_FACE, UNIT, WINDOW_END};
-use crate::{AuctionContract, AuctionContractClient, Error, OrderStatus};
+use crate::{AuctionContract, AuctionContractClient, Error, OrderKey, OrderStatus};
 
 const K: i128 = 1_000 * UNIT;
 const FEE: i128 = 2_333_334;
@@ -20,30 +20,34 @@ fn a_matched_order_settles_once_for_its_owner_whoever_calls_and_even_when_paused
     let (borrower, bid) = fixture.bid(id, K, 400);
     let (_, silent) = fixture.offer(id, K, 100);
     let (_, voided) = fixture.bid(id, K, 400);
-    let settle = |order: u32| fixture.client.try_settle(&id, &order);
+    let settle = |order: &OrderKey| fixture.client.try_settle(&id, order);
 
     fixture.in_reveal_phase();
-    fixture.reveal(id, offer, 400);
-    fixture.reveal(id, bid, 400);
+    fixture.reveal(id, &offer, 400);
+    fixture.reveal(id, &bid, 400);
     fixture.oracle.set_price(&(EUR_USD / 2));
-    fixture.reveal(id, voided, 400);
+    fixture.reveal(id, &voided, 400);
     assert_eq!(
         fixture.client.order(&id, &voided).status,
         OrderStatus::Voided
     );
-    assert_eq!(settle(offer), Err(Ok(Error::WrongPhase)));
+    assert_eq!(settle(&offer), Err(Ok(Error::WrongPhase)));
     fixture.after_reveal();
-    assert_eq!(settle(offer), Err(Ok(Error::WrongPhase)));
+    assert_eq!(settle(&offer), Err(Ok(Error::WrongPhase)));
 
     fixture.client.clear(&id);
     fixture.client.pause(&fixture.guardian);
     fixture.env.mock_auths(&[]);
-    assert_eq!(settle(offer), Ok(Ok(K)));
-    assert_eq!(settle(bid), Ok(Ok(K)));
-    for order in [offer, bid, silent, voided] {
+    assert_eq!(settle(&offer), Ok(Ok(K)));
+    assert_eq!(settle(&bid), Ok(Ok(K)));
+    for order in [&offer, &bid, &silent, &voided] {
         assert_eq!(settle(order), Err(Ok(Error::WrongOrderStatus)));
     }
-    assert_eq!(settle(99), Err(Ok(Error::OrderNotFound)));
+    let never_stored = OrderKey {
+        owner: lender.clone(),
+        commitment: fixture.sealed(),
+    };
+    assert_eq!(settle(&never_stored), Err(Ok(Error::OrderNotFound)));
     assert_eq!(
         fixture.client.try_refund(&id, &offer),
         Err(Ok(Error::NotRefundable))
@@ -341,7 +345,7 @@ fn an_early_redeemer_cannot_be_paid_before_every_matched_order_is_settled() {
         let (_, unpaid_bid) = fixture.bid(id, K, 400);
         let orders = [first_offer, late_offer, paid_bid, unpaid_bid];
         fixture.in_reveal_phase();
-        for order in orders {
+        for order in &orders {
             fixture.reveal(id, order, 400);
         }
         fixture.after_reveal();
@@ -368,8 +372,8 @@ fn an_owner_who_cannot_receive_a_token_cannot_block_settlement() {
     let (lender, offer) = fixture.offer(id, K, 400);
     let (borrower, bid) = fixture.bid(id, K, 400);
     fixture.in_reveal_phase();
-    fixture.reveal(id, offer, 400);
-    fixture.reveal(id, bid, 400);
+    fixture.reveal(id, &offer, 400);
+    fixture.reveal(id, &bid, 400);
     fixture.after_reveal();
     fixture.client.clear(&id);
 

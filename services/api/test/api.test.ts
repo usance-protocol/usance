@@ -110,7 +110,6 @@ describe("answers match what the contracts did", () => {
       const chain = returned<auction.Auction>("auction", "auction", hex);
       const { body } = await get(`/v1/auctions/${key.split(".")[1]}`);
       expect(body.status).toBe(chain.status.tag);
-      expect(body.nextOrderId).toBe(chain.next_order_id);
       expect(body.config.commit_start).toBe(chain.config.commit_start.toString());
       expect(body.config.min_funding).toBe(chain.config.min_funding.toString());
       expect(body.transactions.map((t: { event: string }) => t.event)).toContain("AuctionCreated");
@@ -132,10 +131,15 @@ describe("answers match what the contracts did", () => {
 
   it("gives each order as the contract holds it", async () => {
     for (const [key, hex] of entries("order")) {
-      const [, auctionId, orderId] = key.split(".");
+      const [, auctionId, owner, commitment] = key.split(".");
       const chain = returned<auction.Order>("auction", "order", hex);
       const { body } = await get(`/v1/auctions/${auctionId}`);
-      const found = body.orders.find((o: { orderId: number }) => o.orderId === Number(orderId));
+      const ownerAddress = scValToNative(xdr.ScVal.fromXDR(owner ?? "", "hex")) as string;
+      const found = body.orders.find(
+        (o: { owner: string; commitment: string }) =>
+          o.owner === ownerAddress && o.commitment === commitment
+      );
+      expect(found.commitment).toBe(Buffer.from(chain.commitment).toString("hex"));
       expect(found.status).toBe(chain.status.tag);
       expect(found.amount).toBe(chain.amount.toString());
       expect(found.owner).toBe(chain.owner);

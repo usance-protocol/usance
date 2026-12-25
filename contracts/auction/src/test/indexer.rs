@@ -418,23 +418,40 @@ fn the_indexer_fixture_records_every_market_event_and_the_state_it_leads_to() {
     let (short_lender, short_offer) = rec.call(|| fixture.offer(short, 1_000 * UNIT, 400));
     let (short_borrower, short_bid) = rec.call(|| fixture.bid(short, 1_000 * UNIT, 400));
     rec.call(|| auction.cancel_auction(&cancelled, &fixture.guardian));
+    let orders = [
+        (cleared, lent.clone()),
+        (cleared, dear_offer.clone()),
+        (cleared, withdrawn.clone()),
+        (cleared, silent_offer.clone()),
+        (cleared, borrowed.clone()),
+        (cleared, low_bid.clone()),
+        (cleared, thin_bid.clone()),
+        (liquidated, risk_offer.clone()),
+        (liquidated, risky_bid.clone()),
+        (failed, lonely_offer.clone()),
+        (cancelled, stranded_bid.clone()),
+        (stuck, stuck_offer.clone()),
+        (stuck, stuck_bid.clone()),
+        (short, short_offer.clone()),
+        (short, short_bid.clone()),
+    ];
 
     rec.next_ledger();
     fixture.in_reveal_phase();
-    rec.call(|| fixture.reveal(cleared, lent, 400));
-    rec.call(|| fixture.reveal(cleared, dear_offer, 450));
-    rec.call(|| fixture.reveal(cleared, borrowed, 400));
-    rec.call(|| fixture.reveal(cleared, low_bid, 300));
+    rec.call(|| fixture.reveal(cleared, &lent, 400));
+    rec.call(|| fixture.reveal(cleared, &dear_offer, 450));
+    rec.call(|| fixture.reveal(cleared, &borrowed, 400));
+    rec.call(|| fixture.reveal(cleared, &low_bid, 300));
     fixture.oracle.set_price(&80_000_000_000_000);
-    rec.call(|| fixture.reveal(cleared, thin_bid, 420));
+    rec.call(|| fixture.reveal(cleared, &thin_bid, 420));
     fixture.oracle.set_price(&EUR_USD);
-    rec.call(|| fixture.reveal(liquidated, risk_offer, 400));
-    rec.call(|| fixture.reveal(liquidated, risky_bid, 400));
-    rec.call(|| fixture.reveal(failed, lonely_offer, 400));
-    rec.call(|| fixture.reveal(stuck, stuck_offer, 400));
-    rec.call(|| fixture.reveal(stuck, stuck_bid, 400));
-    rec.call(|| fixture.reveal(short, short_offer, 400));
-    rec.call(|| fixture.reveal(short, short_bid, 400));
+    rec.call(|| fixture.reveal(liquidated, &risk_offer, 400));
+    rec.call(|| fixture.reveal(liquidated, &risky_bid, 400));
+    rec.call(|| fixture.reveal(failed, &lonely_offer, 400));
+    rec.call(|| fixture.reveal(stuck, &stuck_offer, 400));
+    rec.call(|| fixture.reveal(stuck, &stuck_bid, 400));
+    rec.call(|| fixture.reveal(short, &short_offer, 400));
+    rec.call(|| fixture.reveal(short, &short_bid, 400));
 
     let all = [
         cleared, liquidated, failed, cancelled, stuck, short, scheduled,
@@ -575,11 +592,16 @@ fn the_indexer_fixture_records_every_market_event_and_the_state_it_leads_to() {
             format!("result.{id}"),
             auction.result(&id).map(|v| v.to_xdr(env)),
         );
-        for order in 0..auction.auction(&id).next_order_id {
+        for (_, key) in orders.iter().filter(|(auction_id, _)| *auction_id == id) {
+            let order = format!(
+                "{}.{}",
+                address_hex(env, &key.owner),
+                hex(&key.commitment.to_array())
+            );
             state.put(
                 format!("order.{id}.{order}"),
                 auction
-                    .try_order(&id, &order)
+                    .try_order(&id, key)
                     .ok()
                     .and_then(Result::ok)
                     .map(|v| v.to_xdr(env)),
@@ -587,7 +609,7 @@ fn the_indexer_fixture_records_every_market_event_and_the_state_it_leads_to() {
             state.put(
                 format!("filled.{id}.{order}"),
                 auction
-                    .try_filled(&id, &order)
+                    .try_filled(&id, key)
                     .ok()
                     .and_then(Result::ok)
                     .map(|v| v.to_xdr(env)),
