@@ -2,9 +2,14 @@ export type AuctionStatus = "Open" | "Cleared" | "Failed" | "Cancelled";
 export type OrderStatus = "Committed" | "Revealed" | "Voided" | "Refunded" | "Settled";
 export type Side = "Bid" | "Offer";
 
+export type Origin = { scheduleId: number; slot: number } | null;
+
 export interface AuctionView {
   id: number;
   status: AuctionStatus;
+  origin: Origin;
+  commitStart: bigint;
+  commitEnd: bigint;
   revealEnd: bigint;
   nextOrderId: number;
   matched: bigint;
@@ -18,6 +23,7 @@ export interface OrderView {
   side: Side;
   status: OrderStatus;
   owner: string;
+  commitment: string;
 }
 
 export interface SeriesView {
@@ -25,6 +31,7 @@ export interface SeriesView {
   claimToken: string;
   nextSaleId: number;
   openSales: number;
+  windowEnd: bigint;
 }
 
 export interface SaleView {
@@ -42,6 +49,8 @@ export interface Tracked {
   closedSales: Set<number>;
   closedBorrowers: Set<string>;
   recorded: boolean;
+  vaultOpen: Set<number>;
+  vaultClosed: Set<number>;
 }
 
 export function tracked(auction: AuctionView): Tracked {
@@ -55,6 +64,8 @@ export function tracked(auction: AuctionView): Tracked {
     closedSales: new Set(),
     closedBorrowers: new Set(),
     recorded: false,
+    vaultOpen: new Set(),
+    vaultClosed: new Set(),
   };
 }
 
@@ -98,6 +109,9 @@ export function isDone(entry: Tracked): boolean {
       return false;
     }
   }
+  if (entry.vaultOpen.size > 0) {
+    return false;
+  }
   if (!hasSeries(auction)) {
     return true;
   }
@@ -107,4 +121,12 @@ export function isDone(entry: Tracked): boolean {
     entry.series.openSales === 0 &&
     entry.obligations.size === 0
   );
+}
+
+export function inRevealWindow(auction: AuctionView, now: bigint): boolean {
+  return auction.status === "Open" && now >= auction.commitEnd && now < auction.revealEnd;
+}
+
+export function inCommitWindow(auction: AuctionView, now: bigint): boolean {
+  return auction.status === "Open" && now >= auction.commitStart && now < auction.commitEnd;
 }

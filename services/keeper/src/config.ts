@@ -13,6 +13,16 @@ const schema = z.object({
   USANCE_RATE_FEED: contract,
   USANCE_ORACLE_GUARD: contract,
   USANCE_TIMELOCK: contract,
+  USANCE_LEND_VAULT: contract,
+  USANCE_API_URL: z.url({ protocol: /^https?$/ }),
+  USANCE_DRAND_RELAYS: z
+    .string()
+    .default(
+      "https://api.drand.sh,https://api2.drand.sh,https://api3.drand.sh,https://drand.cloudflare.com"
+    )
+    .transform((value) => value.split(",").map((relay) => relay.trim()))
+    .pipe(z.array(z.url({ protocol: /^https$/ })).min(2)),
+  USANCE_DRAND_AGREEMENT: z.coerce.number().int().min(2).default(2),
   USANCE_KEEPER_SECRET_FILE: z.string().min(1),
   USANCE_KEEPER_FEE_FLOOR: z.coerce.number().int().min(100).default(100),
   USANCE_KEEPER_FEE_CEILING: z.coerce.number().int().positive().default(50_000_000),
@@ -41,6 +51,9 @@ export function config(env: NodeJS.ProcessEnv) {
     throw new Error(`invalid configuration\n${problems.join("\n")}`);
   }
   const values = parsed.data;
+  if (values.USANCE_DRAND_AGREEMENT > values.USANCE_DRAND_RELAYS.length) {
+    throw new Error("invalid configuration\nmore drand relays must agree than are listed");
+  }
   if (values.USANCE_KEEPER_FEE_CEILING < values.USANCE_KEEPER_FEE_FLOOR) {
     throw new Error("invalid configuration\nthe fee ceiling is below the fee floor");
   }
@@ -52,7 +65,10 @@ export function config(env: NodeJS.ProcessEnv) {
       rateFeed: values.USANCE_RATE_FEED,
       oracleGuard: values.USANCE_ORACLE_GUARD,
       timelock: values.USANCE_TIMELOCK,
+      lendVault: values.USANCE_LEND_VAULT,
     },
+    apiUrl: values.USANCE_API_URL,
+    drand: { relays: values.USANCE_DRAND_RELAYS, agreement: values.USANCE_DRAND_AGREEMENT },
     secretFile: values.USANCE_KEEPER_SECRET_FILE,
     fees: { floor: values.USANCE_KEEPER_FEE_FLOOR, ceiling: values.USANCE_KEEPER_FEE_CEILING },
     limits: {

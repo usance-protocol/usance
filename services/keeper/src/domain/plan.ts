@@ -9,17 +9,25 @@ export type Job =
   | { kind: "clear"; auctionId: number }
   | { kind: "record"; auctionId: number }
   | { kind: "settle"; auctionId: number; orderId: number }
-  | { kind: "refund"; auctionId: number; orderId: number };
+  | { kind: "refund"; auctionId: number; orderId: number }
+  | { kind: "reveal"; auctionId: number; orderId: number; rateTick: number; salt: string }
+  | { kind: "commitQueued"; lender: string; scheduleId: number; slot: number }
+  | { kind: "collect"; auctionId: number; orderId: number }
+  | { kind: "redeemMatured"; lender: string; seriesId: number };
 
 const ORDER: Record<Job["kind"], number> = {
   startLiquidation: 0,
   restartLiquidation: 1,
   writeOff: 2,
   openScheduled: 3,
-  clear: 4,
-  record: 5,
-  settle: 6,
-  refund: 7,
+  reveal: 4,
+  commitQueued: 5,
+  clear: 6,
+  record: 7,
+  collect: 8,
+  settle: 9,
+  refund: 10,
+  redeemMatured: 11,
 };
 
 export function isUrgent(job: Job): boolean {
@@ -40,18 +48,26 @@ export function key(job: Job): string {
       return `${job.kind}:${job.auctionId}`;
     case "settle":
     case "refund":
+    case "reveal":
+    case "collect":
       return `${job.kind}:${job.auctionId}:${job.orderId}`;
+    case "commitQueued":
+      return `${job.kind}:${job.scheduleId}:${job.slot}:${job.lender}`;
+    case "redeemMatured":
+      return `${job.kind}:${job.seriesId}:${job.lender}`;
   }
 }
 
 export function plan(
   market: Iterable<Tracked>,
   calendars: Iterable<TrackedCalendar>,
-  now: bigint
+  now: bigint,
+  prepared: Job[] = [],
+  vault: string | null = null
 ): Job[] {
-  const jobs: Job[] = [];
+  const jobs: Job[] = [...prepared];
   for (const entry of market) {
-    jobs.push(...forAuction(entry, now));
+    jobs.push(...forAuction(entry, now, vault));
   }
   for (const calendar of calendars) {
     const slot = dueSlot(calendar, now);
@@ -62,7 +78,7 @@ export function plan(
   return jobs.sort((a, b) => ORDER[a.kind] - ORDER[b.kind] || compareIds(a, b));
 }
 
-function forAuction(entry: Tracked, now: bigint): Job[] {
+function forAuction(entry: Tracked, now: bigint, vault: string | null): Job[] {
   const { auction } = entry;
   const auctionId = auction.id;
   if (auction.status === "Open") {
@@ -71,6 +87,12 @@ function forAuction(entry: Tracked, now: bigint): Job[] {
   const jobs: Job[] = [];
   for (const order of entry.orders.values()) {
     const orderId = order.id;
+    if (vault !== null && order.owner === vault) {
+      if (entry.vaultOpen.has(orderId)) {
+        jobs.push({ kind: "collect", auctionId, orderId });
+      }
+      continue;
+    }
     if (auction.status !== "Cleared") {
       if (order.status !== "Refunded") {
         jobs.push({ kind: "refund", auctionId, orderId });

@@ -16,6 +16,9 @@ function auction(changes: Partial<AuctionView> = {}): AuctionView {
   return {
     id: 0,
     status: "Open",
+    origin: null,
+    commitStart: 0n,
+    commitEnd: 500n,
     revealEnd: REVEAL_END,
     nextOrderId: 0,
     matched: 0n,
@@ -27,7 +30,7 @@ function auction(changes: Partial<AuctionView> = {}): AuctionView {
 }
 
 function order(id: number, changes: Partial<OrderView> = {}): OrderView {
-  return { id, side: "Offer", status: "Revealed", owner: `G${id}`, ...changes };
+  return { id, side: "Offer", status: "Revealed", owner: `G${id}`, commitment: "", ...changes };
 }
 
 function market(view: AuctionView, orders: OrderView[] = []): Tracked {
@@ -107,7 +110,7 @@ describe("isDone", () => {
 
   function finished(): Tracked {
     const entry = market(auction({ status: "Cleared", matched: 5n }), settled);
-    entry.series = { id: 0, claimToken: "CCLAIM", nextSaleId: 1, openSales: 0 };
+    entry.series = { id: 0, claimToken: "CCLAIM", nextSaleId: 1, openSales: 0, windowEnd: 0n };
     entry.recorded = true;
     return entry;
   }
@@ -128,7 +131,7 @@ describe("isDone", () => {
     expect(isDone(owing)).toBe(false);
 
     const selling = finished();
-    selling.series = { id: 0, claimToken: "CCLAIM", nextSaleId: 1, openSales: 1 };
+    selling.series = { id: 0, claimToken: "CCLAIM", nextSaleId: 1, openSales: 1, windowEnd: 0n };
     expect(isDone(selling)).toBe(false);
 
     const unseen = finished();
