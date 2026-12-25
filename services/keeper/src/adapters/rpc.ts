@@ -11,7 +11,15 @@ import {
   type AssembledTransaction,
   type MethodOptions,
 } from "@stellar/stellar-sdk/contract";
-import { auction, claimToken, locker, oracleGuard, rateFeed, timelock } from "@usance/sdk";
+import {
+  auction,
+  claimToken,
+  lendVault,
+  locker,
+  oracleGuard,
+  rateFeed,
+  timelock,
+} from "@usance/sdk";
 
 import type { CalendarView } from "../domain/calendar.js";
 import type {
@@ -34,6 +42,7 @@ export interface Contracts {
   rateFeed: string;
   oracleGuard: string;
   timelock: string;
+  lendVault: string;
 }
 
 export interface Connection {
@@ -67,6 +76,10 @@ const TABLES: Record<Job["kind"], ErrorTable> = {
   restartLiquidation: locker.Error,
   writeOff: locker.Error,
   openScheduled: auction.Error,
+  reveal: auction.Error,
+  commitQueued: lendVault.Error,
+  collect: lendVault.Error,
+  redeemMatured: lendVault.Error,
 };
 
 function server(connection: Connection): rpc.Server {
@@ -120,6 +133,7 @@ export class RpcChainReader implements ChainReader {
   readonly #operator: string;
   readonly #auction: auction.Client;
   readonly #locker: locker.Client;
+  readonly #vault: lendVault.Client;
 
   constructor(connection: Connection, contracts: Contracts, operator: string) {
     this.#connection = connection;
@@ -127,6 +141,7 @@ export class RpcChainReader implements ChainReader {
     this.#operator = operator;
     this.#auction = new auction.Client(options(connection, contracts.auction));
     this.#locker = new locker.Client(options(connection, contracts.locker));
+    this.#vault = new lendVault.Client(options(connection, contracts.lendVault));
   }
 
   async latest(): Promise<Ledger> {
@@ -146,9 +161,13 @@ export class RpcChainReader implements ChainReader {
     const status = read.status.tag;
     const result =
       status === "Cleared" ? (await this.#auction.result({ auction_id: id })).result : null;
+    const origin = read.origin.tag === "Slot" ? read.origin.values : null;
     return {
       id,
       status,
+      origin: origin === null ? null : { scheduleId: origin[0], slot: origin[1] },
+      commitStart: read.config.commit_start,
+      commitEnd: read.config.commit_end,
       revealEnd: read.config.reveal_end,
       nextOrderId: read.next_order_id,
       matched: result?.matched ?? 0n,
@@ -191,7 +210,13 @@ export class RpcChainReader implements ChainReader {
       return null;
     }
     const status: OrderStatus = read.status.tag;
-    return { id: orderId, side: read.side.tag, status, owner: read.owner };
+    return {
+      id: orderId,
+      side: read.side.tag,
+      status,
+      owner: read.owner,
+      commitment: Buffer.from(read.commitment).toString("hex"),
+    };
   }
 
   async series(id: number): Promise<SeriesView | null> {
@@ -208,6 +233,7 @@ export class RpcChainReader implements ChainReader {
       claimToken: read.claim_token,
       nextSaleId: read.next_sale_id,
       openSales: read.open_sales,
+      windowEnd: read.params.window_end,
     };
   }
 
@@ -244,6 +270,25 @@ export class RpcChainReader implements ChainReader {
   async claimSupply(token: string): Promise<bigint> {
     const client = new claimToken.Client(options(this.#connection, token));
     return (await client.total_supply()).result;
+  }
+
+  async sealed(auctionId: number, orderId: number): Promise<Uint8Array | null> {
+    const read = (await this.#auction.sealed({ auction_id: auctionId, order_id: orderId })).result;
+    return read === undefined || read === null ? null : new Uint8Array(read);
+  }
+
+  async vaultPosition(auctionId: number, orderId: number): Promise<string | null> {
+    const read = (await this.#vault.position({ auction_id: auctionId, order_id: orderId })).result;
+    return read === undefined || read === null ? null : read.lender;
+  }
+
+  async vaultQueued(lender: string, scheduleId: number, slot: number): Promise<boolean> {
+    const read = (await this.#vault.queued({ lender, schedule_id: scheduleId, slot })).result;
+    return read !== undefined && read !== null;
+  }
+
+  async vaultClaims(lender: string, seriesId: number): Promise<bigint> {
+    return (await this.#vault.claims({ lender, series_id: seriesId })).result;
   }
 }
 
@@ -315,6 +360,7 @@ export class RpcSubmitter implements Submitter {
   readonly #auction: auction.Client;
   readonly #locker: locker.Client;
   readonly #rateFeed: rateFeed.Client;
+  readonly #vault: lendVault.Client;
 
   constructor(
     connection: Connection,
@@ -331,6 +377,7 @@ export class RpcSubmitter implements Submitter {
     this.#auction = new auction.Client(options(connection, contracts.auction, keypair));
     this.#locker = new locker.Client(options(connection, contracts.locker, keypair));
     this.#rateFeed = new rateFeed.Client(options(connection, contracts.rateFeed, keypair));
+    this.#vault = new lendVault.Client(options(connection, contracts.lendVault, keypair));
   }
 
   async attempt(job: Job): Promise<Outcome> {
@@ -441,6 +488,25 @@ export class RpcSubmitter implements Submitter {
           { schedule_id: job.scheduleId, slot: job.slot },
           method
         );
+      case "reveal":
+        return this.#auction.reveal(
+          {
+            auction_id: job.auctionId,
+            order_id: job.orderId,
+            rate_tick: job.rateTick,
+            salt: Buffer.from(job.salt, "hex"),
+          },
+          method
+        );
+      case "commitQueued":
+        return this.#vault.commit_queued(
+          { lender: job.lender, schedule_id: job.scheduleId, slot: job.slot },
+          method
+        );
+      case "collect":
+        return this.#vault.collect({ auction_id: job.auctionId, order_id: job.orderId }, method);
+      case "redeemMatured":
+        return this.#vault.redeem_matured({ lender: job.lender, series_id: job.seriesId }, method);
     }
   }
 }
@@ -455,6 +521,7 @@ export async function holdsNoRole(
     locker: new locker.Client(options(connection, contracts.locker)),
     oracleGuard: new oracleGuard.Client(options(connection, contracts.oracleGuard)),
     timelock: new timelock.Client(options(connection, contracts.timelock)),
+    lendVault: new lendVault.Client(options(connection, contracts.lendVault)),
   };
   const held: string[] = [];
   for (const [name, client] of Object.entries(clients)) {

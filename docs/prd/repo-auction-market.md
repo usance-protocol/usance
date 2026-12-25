@@ -68,11 +68,12 @@ Phases, each bounded by ledger timestamps: Announced, Commit, Reveal, Clearable,
 
 ### 6.2 Sealed commitment
 
-`commitment = sha256(domain_tag ‖ network_id ‖ contract_address ‖ auction_id ‖ bidder ‖ side ‖ rate_tick ‖ salt)`, salt 256 bits (see PQ-3).
+`commitment = sha256("usance.commit.v2" ‖ network_id ‖ contract_address ‖ key ‖ bidder ‖ side ‖ rate_tick ‖ salt)`, salt 256 bits (see PQ-3). `key` is `0 ‖ auction_id` for a one-off auction and `1 ‖ schedule_id ‖ slot` for a calendar auction, so a rate can be sealed for a slot before its auction exists (`ADR-2026-12-24-lend-vault.md`).
 
 - Decision: unlike Term, whose hash is `keccak256(price, nonce)` only [V], we bind bidder, auction, contract and network so a commitment cannot be replayed or copied by another bidder.
 - `sha256` and `keccak256` are both available in soroban-sdk 30 and return a 32-byte hash [V].
 - What stays public: amounts and sides. Only the rate is hidden.
+- Automatic reveal (`ADR-2026-12-24-timelock-reveal.md`). At commit the app may attach `sealed`, the rate and salt encrypted with drand quicknet timelock encryption to the first round at or after the commit window ends. The contract stores it until the reveal window ends and publishes it in the `Committed` event, but never reads it. Once that round is published anyone can decrypt it; the keeper does, recomputes the commitment, and reveals only a pair that matches. No one, Usance included, can read the rate before the round. Manual reveal always remains.
 
 ### 6.3 Clearing rule
 
@@ -135,6 +136,16 @@ Every price read passes through one guard contract.
 - `term_rate(tenor)` returns the volume-weighted median of cleared auctions in a lookback window: the rate at the 50th percentile of volume. This is the method the New York Fed uses for SOFR [V].
 - It returns nothing when total volume in the window is below a minimum, and callers can read the last value with its age. Rounded to one basis point, as SOFR is [V].
 
+### 6.11 Lend vault
+
+Lender cash earns in a Blend v2 pool between auctions (`ADR-2026-12-24-lend-vault.md`, reference: Term Finance's Yearn vault strategy).
+
+- `deposit` supplies USDC to Blend and records the exact b-tokens minted to the lender; there are no vault shares, so no share price to inflate.
+- `queue_offer` leaves a sealed offer for a calendar slot. `commit_queued` (anyone) burns that lender's b-tokens for the amount plus bond, withdraws from Blend and commits with the vault as owner.
+- `collect` (anyone) books a settled or refunded order from the auction's own views: cash back into Blend, claim tokens on the lender's record. `redeem_matured` (anyone) redeems matured claims back into Blend. `take_claims` hands claim tokens to the lender.
+- BLND emissions are passed through per lender by a running index; claims from Blend are best effort and never block an exit.
+- Withdraw, collect, redeem, take claims and claim BLND are never pausable. A Blend loss reduces vault lenders' balances, and at full utilisation withdrawals wait for Blend borrowers.
+
 ### 6.10 Fees
 
 - Servicing fee on the purchase price, actual/360, deducted from borrower proceeds.
@@ -159,7 +170,7 @@ Every price read passes through one guard contract.
 Contracts (Rust, soroban-sdk 30)
 
 - FR-1 `registry`: collateral listings (asset, feed, decimals, initial and maintenance ratios, growth cap, liquidation parameters, issuer flags recorded at listing), tenors, fee rates, caps, role addresses.
-- FR-2 `auction`: `create_auction`, `commit_bid`, `commit_offer`, `cancel_commit` (commit phase only), `reveal`, `clear`, `settle`, `refund_unrevealed`, views for auction state, tick totals after reveal, and order status.
+- FR-2 `auction`: `create_auction`, `commit_bid`, `commit_offer` (each with an optional `sealed` ciphertext of at most 1,024 bytes), `cancel_commit` (commit phase only), `reveal`, `clear`, `settle`, `refund_unrevealed`, views for auction state, tick totals after reveal, and order status.
 - FR-3 `locker`: `repay`, `add_collateral`, `withdraw_collateral`, `elect_rollover`, `health`, `start_liquidation`, `take`, `redo`, `redeem`, views for obligations and series totals.
 - FR-4 `claim_token`: one SEP-41 token per series, minted only by settlement, burned on redemption. SEP-41 `transfer` takes a `MuxedAddress` as recipient [V].
 - FR-5 `oracle_guard`: `price(asset)` returning the guarded price or a typed error (unavailable, deviated, paused).
@@ -168,11 +179,13 @@ Contracts (Rust, soroban-sdk 30)
 - FR-8 Every amount is an integer in token base units. Decimals are read from the token and the feed, never hardcoded.
 - FR-9 No function iterates over an unbounded set.
 - FR-10 Deadlines are stored values compared with the ledger timestamp. Storage expiry is never used as a deadline, because any account can extend any entry [V: state archival docs].
-- FR-11 Order, obligation and series data live in persistent storage (archived and restorable on expiry, never deleted) and extend their lifetime when touched. Temporary storage, which is deleted for good on expiry, is not used for anything of value [V].
+- FR-11 Order, obligation and series data live in persistent storage (archived and restorable on expiry, never deleted) and extend their lifetime when touched. Temporary storage, which is deleted for good on expiry, is not used for anything of value [V]. The only temporary entry is the `sealed` ciphertext, a copy of what the `Committed` event already published; losing it only means a manual reveal.
+- FR-11A `lend_vault`: section 6.11. One vault per purchase token and Blend pool, both fixed at construction; supply cap set through the timelock.
+- FR-11B `test_value_feed`: a SEP-40 feed whose admin publishes values for Testnet stand-in collateral. Its constructor refuses any network but Testnet.
 
 Off chain
 
-- FR-12 Keeper service: clears auctions, settles orders, starts and resets liquidations, watches margin. Idempotent; safe to run several copies.
+- FR-12 Keeper service: clears auctions, settles orders, starts and resets liquidations, watches margin, reveals sealed rates once their drand round is out (two relays must agree and the commitment must match), commits queued vault offers, collects vault orders and redeems matured vault claims. Idempotent; safe to run several copies.
 - FR-13 Indexer: reads contract events continuously into Postgres. RPC event retention is short (about 7 days [S]), so history must be stored by us.
 - FR-14 Read-only HTTP API over the indexed data for the app's history and charts. All live values and all writes go to the chain directly from the browser.
 - FR-15 Web app (section 11).
@@ -189,7 +202,7 @@ Off chain
 
 All values below are proposed Testnet defaults, to be confirmed in a risk review before any real use.
 
-- Tenors: 7, 28, 91 days. Commit window 20 hours, reveal window 4 hours (Testnet demo auctions also exist with minute-scale windows, clearly labelled).
+- Tenors: 7, 28, 91 days. The 7-day tenor opens daily; 28 and 91 days weekly. A calendar may reach at most 183 days ahead. Commit window 20 hours, reveal window 4 hours (Testnet demo auctions also exist with minute-scale windows, clearly labelled).
 - Tick size 1 bp; rate cap 50%.
 - Minimum order size; maximum orders per auction; per-auction notional cap; per-collateral exposure cap.
 - Reveal bond: 0.5% of order amount.
@@ -206,7 +219,8 @@ Lender flow
 2. Auctions page lists open auctions with collateral, tenor, phase and time left.
 3. Enter USDC amount and minimum rate. The app shows interest earned at that rate, the bond, and what happens if the order is not revealed.
 4. Sign the commit. The app stores the salt and rate locally, offers an encrypted backup file, and shows the reveal window with an add-to-calendar link.
-5. In the reveal window, one click reveals. Optional: the user can hand the reveal to our service at commit time; the app states plainly that this shares the rate with the service.
+5. In the reveal window, one click reveals. By default the commit also carries the sealed rate, so the reveal happens automatically when the window opens; the app states that the rate opens to everyone at that moment and to no one before.
+   5A. Or lend through the vault: deposit once, earn Blend's rate, and queue sealed offers for coming slots; everything after the queue happens without the lender.
 6. After clearing: filled amount, clearing rate, claim tokens to collect, refund.
 7. Portfolio shows each claim, its face value, maturity and redemption status. Redeem after the window closes.
 

@@ -27,6 +27,9 @@ import {
   type Sale,
   type Series,
   type Status,
+  type VaultClaim,
+  type VaultLender,
+  type VaultQueued,
 } from "../domain/schemas.js";
 import type { PageRequest, Reads } from "../ports/reads.js";
 
@@ -91,6 +94,7 @@ function order(row: Selectable<Database["orders"]>): Order {
     obligation: row.obligation,
     fee: row.fee,
     bondForfeited: row.bond_forfeited,
+    sealed: row.sealed,
   };
 }
 
@@ -311,6 +315,101 @@ export class PostgresReads implements Reads {
     }
     const rows = (await query.execute()).map(sale);
     return paged(rows, request.limit, (row) => `${row.seriesId}:${row.saleId}`);
+  }
+
+  async vaultQueued(
+    request: PageRequest & { scheduleId: number; slot: number }
+  ): Promise<Page<VaultQueued>> {
+    let query = this.#db
+      .selectFrom("vault_queued")
+      .selectAll()
+      .where("status", "=", "Queued")
+      .where("schedule_id", "=", String(request.scheduleId))
+      .where("slot", "=", String(request.slot))
+      .orderBy("queued_event")
+      .limit(request.limit + 1);
+    if (request.cursor !== undefined) {
+      query = query.where("queued_event", ">", request.cursor);
+    }
+    const rows = (await query.execute()).map((row) => ({
+      queuedEvent: row.queued_event,
+      lender: row.lender,
+      scheduleId: num(row.schedule_id),
+      slot: num(row.slot),
+      amount: row.amount,
+    }));
+    return paged(rows, request.limit, (row) => row.queuedEvent);
+  }
+
+  async vaultClaims(request: PageRequest & { seriesId: number }): Promise<Page<VaultClaim>> {
+    let query = this.#db
+      .selectFrom("vault_claims")
+      .selectAll()
+      .where("series_id", "=", String(request.seriesId))
+      .where("claims", ">", "0")
+      .orderBy("lender")
+      .limit(request.limit + 1);
+    if (request.cursor !== undefined) {
+      query = query.where("lender", ">", request.cursor);
+    }
+    const rows = (await query.execute()).map((row) => ({
+      lender: row.lender,
+      seriesId: num(row.series_id),
+      claims: row.claims,
+    }));
+    return paged(rows, request.limit, (row) => row.lender);
+  }
+
+  async vaultLender(address: string): Promise<VaultLender> {
+    const [account, queued, positions, claims] = await Promise.all([
+      this.#db
+        .selectFrom("vault_accounts")
+        .selectAll()
+        .where("lender", "=", address)
+        .executeTakeFirst(),
+      this.#db
+        .selectFrom("vault_queued")
+        .selectAll()
+        .where("lender", "=", address)
+        .where("status", "=", "Queued")
+        .orderBy("schedule_id")
+        .orderBy("slot")
+        .execute(),
+      this.#db
+        .selectFrom("vault_positions")
+        .selectAll()
+        .where("lender", "=", address)
+        .where("status", "=", "Open")
+        .orderBy("auction_id")
+        .orderBy("order_id")
+        .execute(),
+      this.#db
+        .selectFrom("vault_claims")
+        .selectAll()
+        .where("lender", "=", address)
+        .where("claims", ">", "0")
+        .orderBy("series_id")
+        .execute(),
+    ]);
+    return {
+      address,
+      bTokens: account?.b_tokens ?? "0",
+      blndPaid: account?.blnd_paid ?? "0",
+      queued: queued.map((row) => ({
+        queuedEvent: row.queued_event,
+        lender: row.lender,
+        scheduleId: num(row.schedule_id),
+        slot: num(row.slot),
+        amount: row.amount,
+      })),
+      positions: positions.map((row) => ({
+        auctionId: num(row.auction_id),
+        orderId: num(row.order_id),
+        amount: row.amount,
+        bond: row.bond,
+      })),
+      claims: claims.map((row) => ({ seriesId: num(row.series_id), claims: row.claims })),
+    };
   }
 
   async calendars(): Promise<Calendar[]> {

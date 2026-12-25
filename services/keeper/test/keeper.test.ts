@@ -1,8 +1,13 @@
+import { readFileSync } from "node:fs";
+
+import { Keypair, StrKey } from "@stellar/stellar-sdk";
+import { commitment, openSeal, roundOpensAt, sealRate, type Beacon } from "@usance/sdk";
 import { describe, expect, it } from "vitest";
 
 import type { AuctionView, OrderView, SaleView, SeriesView } from "../src/domain/market.js";
 import { key, type Job } from "../src/domain/plan.js";
-import { Keeper, type Limits } from "../src/keeper.js";
+import { Keeper, type Duties, type Limits } from "../src/keeper.js";
+import type { SealOpener, VaultHistory } from "../src/ports/vault.js";
 import type { CalendarView } from "../src/domain/calendar.js";
 import type { Holdings, Roles } from "../src/domain/rent.js";
 import type { ChainReader, Ledger } from "../src/ports/chain.js";
@@ -68,8 +73,33 @@ class Chain implements ChainReader {
     return this.supplies.get(token) ?? 0n;
   }
 
-  setOrder(auctionId: number, order: OrderView): void {
-    this.orders.set(`${auctionId}:${order.id}`, order);
+  setOrder(
+    auctionId: number,
+    order: Omit<OrderView, "commitment"> & { commitment?: string }
+  ): void {
+    this.orders.set(`${auctionId}:${order.id}`, { commitment: "", ...order });
+  }
+
+  sealedOrders = new Map<string, Uint8Array>();
+  positions = new Map<string, string>();
+  queuedOffers = new Set<string>();
+  claims = new Map<string, bigint>();
+
+  async sealed(auctionId: number, orderId: number): Promise<Uint8Array | null> {
+    this.reads.push(`sealed:${auctionId}:${orderId}`);
+    return this.sealedOrders.get(`${auctionId}:${orderId}`) ?? null;
+  }
+
+  async vaultPosition(auctionId: number, orderId: number): Promise<string | null> {
+    return this.positions.get(`${auctionId}:${orderId}`) ?? null;
+  }
+
+  async vaultQueued(lender: string, scheduleId: number, slot: number): Promise<boolean> {
+    return this.queuedOffers.has(`${lender}:${scheduleId}:${slot}`);
+  }
+
+  async vaultClaims(lender: string, seriesId: number): Promise<bigint> {
+    return this.claims.get(`${lender}:${seriesId}`) ?? 0n;
   }
 }
 
@@ -95,6 +125,9 @@ function auction(id: number, changes: Partial<AuctionView> = {}): AuctionView {
   return {
     id,
     status: "Cleared",
+    origin: null,
+    commitStart: 0n,
+    commitEnd: 500n,
     revealEnd: 1_000n,
     nextOrderId: 0,
     matched: 0n,
@@ -179,7 +212,13 @@ describe("Keeper", () => {
   it("stops asking to record once the rate feed says the auction is recorded", async () => {
     const chain = new Chain();
     chain.auctions = [auction(0, { matched: 5n })];
-    chain.allSeries.set(0, { id: 0, claimToken: "CCLAIM", nextSaleId: 0, openSales: 0 });
+    chain.allSeries.set(0, {
+      id: 0,
+      claimToken: "CCLAIM",
+      nextSaleId: 0,
+      openSales: 0,
+      windowEnd: 0n,
+    });
     const contracts = new Contracts(() => ({ kind: "refused", reason: "AlreadyRecorded" }));
     const keeper = new Keeper(chain, contracts, limits, clock);
     await keeper.cycle();
@@ -190,7 +229,13 @@ describe("Keeper", () => {
   it("keeps asking to record after a refusal that can change", async () => {
     const chain = new Chain();
     chain.auctions = [auction(0, { matched: 5n })];
-    chain.allSeries.set(0, { id: 0, claimToken: "CCLAIM", nextSaleId: 0, openSales: 0 });
+    chain.allSeries.set(0, {
+      id: 0,
+      claimToken: "CCLAIM",
+      nextSaleId: 0,
+      openSales: 0,
+      windowEnd: 0n,
+    });
     const contracts = new Contracts(() => ({ kind: "refused", reason: "Paused" }));
     const keeper = new Keeper(chain, contracts, limits, clock);
     await keeper.cycle();
@@ -230,7 +275,13 @@ describe("Keeper", () => {
     const chain = new Chain();
     chain.auctions = [auction(0, { matched: 5n, nextOrderId: 1 })];
     chain.setOrder(0, { id: 0, side: "Bid", status: "Settled", owner: "GBORROWER" });
-    chain.allSeries.set(0, { id: 0, claimToken: "CCLAIM", nextSaleId: 0, openSales: 0 });
+    chain.allSeries.set(0, {
+      id: 0,
+      claimToken: "CCLAIM",
+      nextSaleId: 0,
+      openSales: 0,
+      windowEnd: 0n,
+    });
     chain.obligations.add("0:GBORROWER");
     let reason = "OracleFailed";
     const contracts = new Contracts((job) =>
@@ -253,7 +304,13 @@ describe("Keeper", () => {
     chain.auctions = [auction(0, { matched: 5n, nextOrderId: 2 })];
     chain.setOrder(0, { id: 0, side: "Bid", status: "Settled", owner: "GBORROWER" });
     chain.setOrder(0, { id: 1, side: "Bid", status: "Revealed", owner: "GBORROWER" });
-    chain.allSeries.set(0, { id: 0, claimToken: "CCLAIM", nextSaleId: 0, openSales: 0 });
+    chain.allSeries.set(0, {
+      id: 0,
+      claimToken: "CCLAIM",
+      nextSaleId: 0,
+      openSales: 0,
+      windowEnd: 0n,
+    });
     const contracts = new Contracts((job) => {
       if (job.kind === "settle") {
         chain.setOrder(0, { id: 1, side: "Bid", status: "Settled", owner: "GBORROWER" });
@@ -271,7 +328,13 @@ describe("Keeper", () => {
   it("follows each open sale until it closes and warns when the operator runs low", async () => {
     const chain = new Chain();
     chain.auctions = [auction(0, { matched: 5n })];
-    chain.allSeries.set(0, { id: 0, claimToken: "CCLAIM", nextSaleId: 1, openSales: 1 });
+    chain.allSeries.set(0, {
+      id: 0,
+      claimToken: "CCLAIM",
+      nextSaleId: 1,
+      openSales: 1,
+      windowEnd: 0n,
+    });
     chain.sales.set("0:0", { id: 0, needsRestart: true });
     chain.funds = 1n;
     const contracts = new Contracts((job) => {
@@ -286,7 +349,13 @@ describe("Keeper", () => {
     expect(report.problems).toEqual([`operator balance 1 stroops is below ${limits.minBalance}`]);
 
     chain.sales.delete("0:0");
-    chain.allSeries.set(0, { id: 0, claimToken: "CCLAIM", nextSaleId: 1, openSales: 0 });
+    chain.allSeries.set(0, {
+      id: 0,
+      claimToken: "CCLAIM",
+      nextSaleId: 1,
+      openSales: 0,
+      windowEnd: 0n,
+    });
     chain.reads = [];
     expect((await keeper.cycle()).tracked).toBe(0);
     expect(chain.reads).toContain("sale:0:0");
@@ -335,7 +404,13 @@ describe("Keeper rent", () => {
       auction(0, { matched: 5n, purchase: "CUSD", collateral: "CCOL", termDays: 7 }),
       auction(1, { status: "Failed", purchase: "CUSD", collateral: "CGOLD", termDays: 28 }),
     ];
-    chain.allSeries.set(0, { id: 0, claimToken: "CCLAIM", nextSaleId: 0, openSales: 0 });
+    chain.allSeries.set(0, {
+      id: 0,
+      claimToken: "CCLAIM",
+      nextSaleId: 0,
+      openSales: 0,
+      windowEnd: 0n,
+    });
     chain.supplies.set("CCLAIM", 10n);
     chain.roleList = [
       { owner: "CAUCTION", role: "guardian", accounts: ["CGUARDIAN"] },
@@ -369,7 +444,13 @@ describe("Keeper rent", () => {
   it("lists the records of a live auction, its open sale and its recorded rate", async () => {
     const chain = new Chain();
     chain.auctions = [auction(0, { matched: 5n })];
-    chain.allSeries.set(0, { id: 0, claimToken: "CCLAIM", nextSaleId: 1, openSales: 1 });
+    chain.allSeries.set(0, {
+      id: 0,
+      claimToken: "CCLAIM",
+      nextSaleId: 1,
+      openSales: 1,
+      windowEnd: 0n,
+    });
     chain.sales.set("0:0", { id: 0, needsRestart: false });
     const landlord = new Landlord();
     const keeper = new Keeper(
@@ -469,5 +550,244 @@ describe("Keeper calendars", () => {
     chain.ledger = { sequence: 101, closeTime: 7_000n };
     await keeper.cycle();
     expect(landlord.passes[1]?.calendars).toEqual([]);
+  });
+});
+
+describe("Keeper duties for sealed rates and the lend vault", () => {
+  const beacon = JSON.parse(
+    readFileSync(
+      new URL("../../../packages/sdk/test/fixtures/quicknet-round-1000000.json", import.meta.url),
+      "utf8"
+    )
+  ) as Beacon;
+  const ROUND = 1_000_000;
+  const COMMIT_END = BigInt(roundOpensAt(ROUND));
+  const AUCTION = StrKey.encodeContract(Buffer.alloc(32, 7));
+  const VAULT = StrKey.encodeContract(Buffer.alloc(32, 9));
+  const PASSPHRASE = "Test SDF Network ; September 2015";
+  const salt = Uint8Array.from({ length: 32 }, (_, index) => index);
+
+  class StoredSeals implements SealOpener {
+    opened = 0;
+    failing = false;
+    async open(sealed: Uint8Array) {
+      this.opened += 1;
+      if (this.failing) throw new Error("fewer than 2 drand relays agreed");
+      return openSeal(sealed, { get: async () => beacon });
+    }
+  }
+
+  class History implements VaultHistory {
+    lenders: string[] = [];
+    holding: string[] = [];
+    down = false;
+    async queued() {
+      if (this.down) throw new Error("/v1/vault/queued answered 503");
+      return this.lenders;
+    }
+    async holders() {
+      if (this.down) throw new Error("/v1/vault/claims answered 503");
+      return this.holding;
+    }
+  }
+
+  function seal(owner: string, rateTick: number, origin: { auctionId: number }): string {
+    return Buffer.from(
+      commitment({
+        networkPassphrase: PASSPHRASE,
+        auction: AUCTION,
+        key: origin,
+        owner,
+        side: "Offer",
+        rateTick,
+        salt,
+      })
+    ).toString("hex");
+  }
+
+  function duties(seals: SealOpener, history: History): Duties {
+    return {
+      passphrase: PASSPHRASE,
+      auction: AUCTION,
+      seals,
+      vault: { address: VAULT, asset: "CUSD", history },
+    };
+  }
+
+  it("reveals a sealed rate only once its round has opened, with a verified beacon, and only if it recomputes the commitment", async () => {
+    const chain = new Chain();
+    chain.ledger = { sequence: 100, closeTime: COMMIT_END + 60n };
+    chain.auctions = [
+      auction(0, {
+        status: "Open",
+        nextOrderId: 4,
+        commitStart: COMMIT_END - 72_000n,
+        commitEnd: COMMIT_END,
+        revealEnd: COMMIT_END + 14_400n,
+      }),
+    ];
+    const honest = Keypair.random().publicKey();
+    const mismatched = Keypair.random().publicKey();
+    const early = Keypair.random().publicKey();
+    chain.setOrder(0, {
+      id: 0,
+      side: "Offer",
+      status: "Committed",
+      owner: honest,
+      commitment: seal(honest, 412, { auctionId: 0 }),
+    });
+    chain.setOrder(0, {
+      id: 1,
+      side: "Offer",
+      status: "Committed",
+      owner: mismatched,
+      commitment: seal(mismatched, 413, { auctionId: 0 }),
+    });
+    chain.setOrder(0, { id: 2, side: "Offer", status: "Committed", owner: "GPLAIN" });
+    chain.setOrder(0, {
+      id: 3,
+      side: "Offer",
+      status: "Committed",
+      owner: early,
+      commitment: seal(early, 412, { auctionId: 0 }),
+    });
+    chain.sealedOrders.set("0:0", await sealRate({ rateTick: 412, salt, commitEnd: COMMIT_END }));
+    chain.sealedOrders.set("0:1", await sealRate({ rateTick: 412, salt, commitEnd: COMMIT_END }));
+    chain.sealedOrders.set(
+      "0:3",
+      await sealRate({ rateTick: 412, salt, commitEnd: COMMIT_END + 3_000n })
+    );
+    const seals = new StoredSeals();
+    const contracts = new Contracts(() => landed);
+    const keeper = new Keeper(chain, contracts, limits, clock, null, duties(seals, new History()));
+
+    seals.failing = true;
+    let report = await keeper.cycle();
+    expect(contracts.tried).toEqual([]);
+    expect(report.problems.some((problem) => problem.includes("could not be opened yet"))).toBe(
+      true
+    );
+
+    seals.failing = false;
+    report = await keeper.cycle();
+    expect(contracts.tried).toEqual([`reveal:0:0`]);
+    expect(report.problems).toContain("order 0:1: its sealed rate does not match its commitment");
+    const opened = seals.opened;
+    await keeper.cycle();
+    expect(seals.opened).toBe(opened);
+    expect(
+      contracts.tried.filter(
+        (job) => job === "reveal:0:1" || job === "reveal:0:2" || job === "reveal:0:3"
+      )
+    ).toEqual([]);
+  });
+
+  it("commits a queued offer only for a lender the chain confirms, in the commit window, for the vault's asset", async () => {
+    const chain = new Chain();
+    const history = new History();
+    history.lenders = ["GL1", "GL2", "GL3"];
+    chain.queuedOffers = new Set(["GL1:0:3", "GL3:0:3"]);
+    chain.auctions = [
+      auction(0, {
+        status: "Open",
+        origin: { scheduleId: 0, slot: 3 },
+        commitStart: 4_000n,
+        commitEnd: 6_000n,
+        revealEnd: 7_000n,
+      }),
+      auction(1, {
+        status: "Open",
+        origin: { scheduleId: 1, slot: 0 },
+        purchase: "COTHER",
+        commitStart: 4_000n,
+        commitEnd: 6_000n,
+        revealEnd: 7_000n,
+      }),
+    ];
+    const contracts = new Contracts(() => landed);
+    const keeper = new Keeper(
+      chain,
+      contracts,
+      limits,
+      clock,
+      null,
+      duties(new StoredSeals(), history)
+    );
+
+    chain.ledger = { sequence: 100, closeTime: 3_000n };
+    await keeper.cycle();
+    expect(contracts.tried).toEqual([]);
+
+    chain.ledger = { sequence: 101, closeTime: 5_000n };
+    await keeper.cycle();
+    expect(contracts.tried).toEqual(["commitQueued:0:3:GL1", "commitQueued:0:3:GL3"]);
+
+    history.down = true;
+    const report = await keeper.cycle();
+    expect(contracts.tried).toHaveLength(2);
+    expect(
+      report.problems.some((problem) => problem.includes("vault history could not be read"))
+    ).toBe(true);
+  });
+
+  it("collects vault orders instead of settling them and keeps the auction until every position is booked", async () => {
+    const chain = new Chain();
+    chain.auctions = [auction(0, { nextOrderId: 2 })];
+    chain.setOrder(0, { id: 0, side: "Offer", status: "Revealed", owner: VAULT });
+    chain.setOrder(0, { id: 1, side: "Offer", status: "Revealed", owner: "GDIRECT" });
+    chain.positions.set("0:0", "GLENDER");
+    const contracts = new Contracts((job) => {
+      if (job.kind === "collect") {
+        chain.positions.delete(`${job.auctionId}:${job.orderId}`);
+        chain.setOrder(0, { id: 0, side: "Offer", status: "Settled", owner: VAULT });
+      }
+      if (job.kind === "settle") {
+        chain.setOrder(0, { id: 1, side: "Offer", status: "Settled", owner: "GDIRECT" });
+      }
+      return landed;
+    });
+    const keeper = new Keeper(
+      chain,
+      contracts,
+      limits,
+      clock,
+      null,
+      duties(new StoredSeals(), new History())
+    );
+    await keeper.cycle();
+    expect(contracts.tried).toEqual(["collect:0:0", "settle:0:1"]);
+    expect((await keeper.cycle()).tracked).toBe(0);
+  });
+
+  it("redeems a matured series only for lenders whose claims the chain confirms", async () => {
+    const chain = new Chain();
+    const history = new History();
+    history.holding = ["GL1", "GL2"];
+    chain.claims.set("GL1:0", 5n);
+    chain.auctions = [auction(0, { matched: 10n, nextOrderId: 0 })];
+    chain.allSeries.set(0, {
+      id: 0,
+      claimToken: "CCLAIM",
+      nextSaleId: 0,
+      openSales: 0,
+      windowEnd: 8_000n,
+    });
+    const contracts = new Contracts(() => landed);
+    const keeper = new Keeper(
+      chain,
+      contracts,
+      limits,
+      clock,
+      null,
+      duties(new StoredSeals(), history)
+    );
+    chain.ledger = { sequence: 100, closeTime: 7_000n };
+    await keeper.cycle();
+    expect(contracts.tried.filter((job) => job.startsWith("redeemMatured"))).toEqual([]);
+    chain.ledger = { sequence: 101, closeTime: 8_000n };
+    await keeper.cycle();
+    expect(contracts.tried.filter((job) => job.startsWith("redeemMatured"))).toEqual([
+      "redeemMatured:0:GL1",
+    ]);
   });
 });

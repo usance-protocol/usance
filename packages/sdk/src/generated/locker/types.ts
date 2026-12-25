@@ -24,24 +24,6 @@ export interface Health {
 }
 
 /**
- * Struct: Series
- */
-export interface Series {
-  borrowed: bigint;
-  claim_token: string;
-  claims: bigint;
-  collected: bigint;
-  debt: bigint;
-  lent: bigint;
-  next_sale_id: number;
-  on_sale: bigint;
-  open_sales: number;
-  params: SeriesParams;
-  recovered_cash: bigint;
-  recovered_claims: bigint;
-}
-
-/**
  * Struct: Purchase
  */
 export interface Purchase {
@@ -394,6 +376,24 @@ export interface AdminTransferInitiatedEvent {
     new_admin?: string;
     live_until_ledger?: number;
   };
+}
+
+/**
+ * Struct: Series
+ */
+export interface Series {
+  borrowed: bigint;
+  claim_token: string;
+  claims: bigint;
+  collected: bigint;
+  debt: bigint;
+  lent: bigint;
+  next_sale_id: number;
+  on_sale: bigint;
+  open_sales: number;
+  params: SeriesParams;
+  recovered_cash: bigint;
+  recovered_claims: bigint;
 }
 
 /**

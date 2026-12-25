@@ -5,7 +5,16 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const CONTRACTS = ["auction", "locker", "oracle_guard", "rate_feed", "claim_token", "timelock"];
+const CONTRACTS = [
+  "auction",
+  "locker",
+  "oracle_guard",
+  "rate_feed",
+  "claim_token",
+  "timelock",
+  "lend_vault",
+  "test_value_feed",
+];
 const SOURCES = ["client.ts", "types.ts", "index.ts"];
 const ERROR_ENUM = /\* Error Enum: (\w+)\s*\*\/\s*export const \1 = /g;
 

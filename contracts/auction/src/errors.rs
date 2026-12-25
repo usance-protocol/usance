@@ -39,4 +39,5 @@ pub enum Error {
     SlotNotDue = 33,
     SlotMissed = 34,
     InvalidCalendar = 35,
+    SealedTooLong = 36,
 }

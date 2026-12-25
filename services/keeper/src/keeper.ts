@@ -1,10 +1,15 @@
+import { commitment, QUICKNET, readSeal, roundOpensAt } from "@usance/sdk";
+
 import {
   bidsFinal,
   borrowers,
   hasSeries,
+  inCommitWindow,
+  inRevealWindow,
   isDone,
   isFinal,
   tracked,
+  type OrderView,
   type Tracked,
 } from "./domain/market.js";
 import { isFinished, type TrackedCalendar } from "./domain/calendar.js";
@@ -13,6 +18,7 @@ import type { Holdings } from "./domain/rent.js";
 import type { ChainReader, Ledger } from "./ports/chain.js";
 import type { Rent, RentReport } from "./ports/rent.js";
 import type { Outcome, Submitter } from "./ports/submitter.js";
+import type { OpenedSeal, SealOpener, VaultHistory } from "./ports/vault.js";
 
 export const RECORD_SETTLED = new Set(["AlreadyRecorded", "TooOld", "WrongMarket", "NotCleared"]);
 const WATCHED = new Set<Job["kind"]>([
@@ -45,6 +51,15 @@ export interface RentSchedule {
 
 const RENT_RESERVE_DAYS = 30n;
 
+export interface Duties {
+  passphrase: string;
+  auction: string;
+  seals: SealOpener;
+  vault: { address: string; asset: string; history: VaultHistory } | null;
+}
+
+type SealState = OpenedSeal | "skip";
+
 export interface Attempt {
   job: Job;
   outcome: Outcome;
@@ -75,6 +90,10 @@ export class Keeper {
   readonly #calendarRefused = new Map<number, string>();
   #nextAuction = 0;
   #nextCalendar = 0;
+  readonly #duties: Duties | null;
+  readonly #seals = new Map<string, SealState>();
+  readonly #vaultSeries = new Map<number, bigint>();
+  #dutyProblems: string[] = [];
   #lastRent: number | null = null;
   #rentProblems: string[] = [];
   #dailyRent = 0n;
@@ -84,13 +103,15 @@ export class Keeper {
     submitter: Submitter,
     limits: Limits,
     now: () => number,
-    rent: RentSchedule | null = null
+    rent: RentSchedule | null = null,
+    duties: Duties | null = null
   ) {
     this.#chain = chain;
     this.#submitter = submitter;
     this.#limits = limits;
     this.#now = now;
     this.#rent = rent;
+    this.#duties = duties;
   }
 
   async cycle(): Promise<Report> {
@@ -98,11 +119,19 @@ export class Keeper {
     const ledger = await this.#chain.latest();
     await this.#discover();
     for (const entry of this.#market.values()) {
-      await this.#refresh(entry);
+      await this.#refresh(entry, ledger.closeTime);
     }
     await this.#followCalendars(ledger.closeTime);
+    const prepared = await this.#prepare(ledger.closeTime);
     const attempts: Attempt[] = [];
-    for (const job of plan(this.#market.values(), this.#calendars.values(), ledger.closeTime)) {
+    const vault = this.#duties?.vault?.address ?? null;
+    for (const job of plan(
+      this.#market.values(),
+      this.#calendars.values(),
+      ledger.closeTime,
+      prepared,
+      vault
+    )) {
       if (this.#now() - started >= this.#limits.cycleMs) {
         break;
       }
@@ -224,7 +253,7 @@ export class Keeper {
     }
   }
 
-  async #refresh(entry: Tracked): Promise<void> {
+  async #refresh(entry: Tracked, now: bigint): Promise<void> {
     const id = entry.auction.id;
     if (entry.auction.status === "Open") {
       const auction = await this.#chain.auction(id);
@@ -233,9 +262,30 @@ export class Keeper {
       }
       entry.auction = auction;
       if (auction.status === "Open") {
+        if (this.#duties !== null && inRevealWindow(auction, now)) {
+          await this.#readOrders(entry);
+        }
         return;
       }
     }
+    await this.#readOrders(entry);
+    await this.#readVaultPositions(entry);
+    if (!hasSeries(entry.auction)) {
+      return;
+    }
+    const series = await this.#chain.series(id);
+    if (series === null) {
+      throw new Error(`series ${id} is missing for a cleared auction`);
+    }
+    entry.series = series;
+    if (this.#duties?.vault != null && !this.#vaultSeries.has(id)) {
+      this.#vaultSeries.set(id, series.windowEnd);
+    }
+    await this.#readRisk(entry, series.nextSaleId);
+  }
+
+  async #readOrders(entry: Tracked): Promise<void> {
+    const id = entry.auction.id;
     for (let orderId = 0; orderId < entry.auction.nextOrderId; orderId += 1) {
       if (entry.withdrawn.has(orderId)) {
         continue;
@@ -250,14 +300,28 @@ export class Keeper {
         }
       }
     }
-    if (!hasSeries(entry.auction)) {
+  }
+
+  async #readVaultPositions(entry: Tracked): Promise<void> {
+    const vault = this.#duties?.vault?.address;
+    if (vault === undefined) {
       return;
     }
-    const series = await this.#chain.series(id);
-    if (series === null) {
-      throw new Error(`series ${id} is missing for a cleared auction`);
+    for (const order of entry.orders.values()) {
+      if (order.owner !== vault || entry.vaultClosed.has(order.id)) {
+        continue;
+      }
+      if ((await this.#chain.vaultPosition(entry.auction.id, order.id)) === null) {
+        entry.vaultOpen.delete(order.id);
+        entry.vaultClosed.add(order.id);
+      } else {
+        entry.vaultOpen.add(order.id);
+      }
     }
-    entry.series = series;
+  }
+
+  async #readRisk(entry: Tracked, nextSaleId: number): Promise<void> {
+    const id = entry.auction.id;
     for (const owner of borrowers(entry)) {
       if (entry.closedBorrowers.has(owner)) {
         continue;
@@ -271,7 +335,7 @@ export class Keeper {
         }
       }
     }
-    for (let saleId = 0; saleId < series.nextSaleId; saleId += 1) {
+    for (let saleId = 0; saleId < nextSaleId; saleId += 1) {
       if (entry.closedSales.has(saleId)) {
         continue;
       }
@@ -283,6 +347,147 @@ export class Keeper {
         entry.sales.set(saleId, sale);
       }
     }
+  }
+
+  async #prepare(now: bigint): Promise<Job[]> {
+    this.#dutyProblems = [];
+    const duties = this.#duties;
+    if (duties === null) {
+      return [];
+    }
+    const jobs: Job[] = [];
+    for (const entry of this.#market.values()) {
+      if (inRevealWindow(entry.auction, now)) {
+        for (const order of entry.orders.values()) {
+          if (order.status === "Committed") {
+            const job = await this.#revealOf(duties, entry, order, now);
+            if (job !== null) {
+              jobs.push(job);
+            }
+          }
+        }
+      }
+    }
+    const vault = duties.vault;
+    if (vault === null) {
+      return jobs;
+    }
+    for (const entry of this.#market.values()) {
+      const { auction } = entry;
+      if (
+        auction.origin === null ||
+        auction.purchase !== vault.asset ||
+        !inCommitWindow(auction, now)
+      ) {
+        continue;
+      }
+      const { scheduleId, slot } = auction.origin;
+      for (const lender of await this.#ask(() => vault.history.queued(scheduleId, slot))) {
+        if (await this.#chain.vaultQueued(lender, scheduleId, slot)) {
+          jobs.push({ kind: "commitQueued", lender, scheduleId, slot });
+        }
+      }
+    }
+    for (const [seriesId, windowEnd] of this.#vaultSeries) {
+      if (now < windowEnd) {
+        continue;
+      }
+      const holders = await this.#ask(() => vault.history.holders(seriesId), null);
+      if (holders === null) {
+        continue;
+      }
+      let holding = false;
+      for (const lender of holders) {
+        if ((await this.#chain.vaultClaims(lender, seriesId)) > 0n) {
+          holding = true;
+          jobs.push({ kind: "redeemMatured", lender, seriesId });
+        }
+      }
+      if (!holding && holders.length === 0) {
+        this.#vaultSeries.delete(seriesId);
+      }
+    }
+    return jobs;
+  }
+
+  async #ask<T, F = T>(read: () => Promise<T>, fallback?: F): Promise<T | F | []> {
+    try {
+      return await read();
+    } catch (error) {
+      this.#dutyProblems.push(
+        `the vault history could not be read: ${error instanceof Error ? error.message : String(error)}`
+      );
+      return fallback === undefined ? [] : fallback;
+    }
+  }
+
+  async #revealOf(
+    duties: Duties,
+    entry: Tracked,
+    order: OrderView,
+    now: bigint
+  ): Promise<Job | null> {
+    const auctionId = entry.auction.id;
+    const name = `${auctionId}:${order.id}`;
+    let state = this.#seals.get(name);
+    if (state === undefined) {
+      const sealed = await this.#chain.sealed(auctionId, order.id);
+      if (sealed === null) {
+        this.#seals.set(name, "skip");
+        return null;
+      }
+      let round: number;
+      try {
+        const header = readSeal(sealed);
+        if (header.chainHash !== QUICKNET.hash) {
+          this.#seals.set(name, "skip");
+          return null;
+        }
+        round = header.round;
+      } catch {
+        this.#seals.set(name, "skip");
+        return null;
+      }
+      if (BigInt(roundOpensAt(round)) > now) {
+        return null;
+      }
+      let opened: OpenedSeal;
+      try {
+        opened = await duties.seals.open(sealed);
+      } catch (error) {
+        this.#dutyProblems.push(
+          `order ${name}: its sealed rate could not be opened yet (${error instanceof Error ? error.message : String(error)})`
+        );
+        return null;
+      }
+      const origin = entry.auction.origin;
+      const expected = commitment({
+        networkPassphrase: duties.passphrase,
+        auction: duties.auction,
+        key: origin === null ? { auctionId } : origin,
+        owner: order.owner,
+        side: order.side,
+        rateTick: opened.rateTick,
+        salt: opened.salt,
+      });
+      if (Buffer.from(expected).toString("hex") !== order.commitment) {
+        this.#dutyProblems.push(`order ${name}: its sealed rate does not match its commitment`);
+        this.#seals.set(name, "skip");
+        return null;
+      }
+      state = opened;
+      this.#seals.set(name, state);
+    }
+    if (state === "skip") {
+      return null;
+    }
+    return {
+      kind: "reveal",
+      auctionId,
+      orderId: order.id,
+      rateTick: state.rateTick,
+      salt: Buffer.from(state.salt).toString("hex"),
+    };
   }
 
   #learn(job: Job, outcome: Outcome, ledger: Ledger): void {
@@ -356,6 +561,7 @@ export class Keeper {
       problems.push(`operator balance ${balance} stroops is below ${this.#limits.minBalance}`);
     }
     problems.push(...this.#rentProblems);
+    problems.push(...this.#dutyProblems);
     const reserve = this.#dailyRent * RENT_RESERVE_DAYS;
     if (balance < reserve) {
       problems.push(

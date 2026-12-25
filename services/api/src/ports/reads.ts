@@ -10,6 +10,9 @@ import type {
   Sale,
   Series,
   Status,
+  VaultClaim,
+  VaultLender,
+  VaultQueued,
 } from "../domain/schemas.js";
 
 export interface PageRequest {
@@ -29,5 +32,10 @@ export interface Reads {
   calendars(): Promise<Calendar[]>;
   markets(): Promise<Market[]>;
   status(): Promise<Status>;
+  vaultQueued(
+    request: PageRequest & { scheduleId: number; slot: number }
+  ): Promise<Page<VaultQueued>>;
+  vaultClaims(request: PageRequest & { seriesId: number }): Promise<Page<VaultClaim>>;
+  vaultLender(address: string): Promise<VaultLender>;
   alive(): Promise<boolean>;
 }

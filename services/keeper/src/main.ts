@@ -2,11 +2,14 @@ import { createServer } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { rpc } from "@stellar/stellar-sdk";
+import { lendVault } from "@usance/sdk";
 import { pino } from "pino";
 
 import { holdsNoRole, RpcChainReader, RpcNetwork, RpcSubmitter } from "./adapters/rpc.js";
 import { RpcRent } from "./adapters/rent.js";
+import { ApiVaultHistory } from "./adapters/history.js";
 import { readSecret } from "./adapters/secret.js";
+import { DrandSeals } from "./adapters/seals.js";
 import { config } from "./config.js";
 import { key } from "./domain/plan.js";
 import { Keeper } from "./keeper.js";
@@ -22,6 +25,17 @@ if (roles.length > 0) {
     { operator, roles },
     "the keeper key holds a role in a Usance contract; refusing to run"
   );
+  process.exit(1);
+}
+
+const vaultConfig = await new lendVault.Client({
+  contractId: settings.contracts.lendVault,
+  networkPassphrase: settings.connection.passphrase,
+  rpcUrl: settings.connection.rpcUrl,
+  allowHttp: new URL(settings.connection.rpcUrl).protocol === "http:",
+}).config();
+if (vaultConfig.result.auction !== settings.contracts.auction) {
+  log.fatal({ vault: settings.contracts.lendVault }, "the lend vault serves a different auction");
   process.exit(1);
 }
 
@@ -43,6 +57,16 @@ const keeper = new Keeper(
     ),
     everyLedgers: settings.rent.everyLedgers,
     contracts: settings.contracts,
+  },
+  {
+    passphrase: settings.connection.passphrase,
+    auction: settings.contracts.auction,
+    seals: new DrandSeals(settings.drand.relays, settings.drand.agreement),
+    vault: {
+      address: settings.contracts.lendVault,
+      asset: vaultConfig.result.asset,
+      history: new ApiVaultHistory(settings.apiUrl),
+    },
   }
 );
 

@@ -1,40 +1,6 @@
 import {Address} from '@stellar/stellar-sdk';
 
     /**
- * Union: Side
- */
- export type Side =
-  { tag: "Offer"; values: void } |
-  { tag: "Bid"; values: void };
-
-/**
- * Struct: Order
- */
-export interface Order {
-  amount: bigint;
-  bond: bigint;
-  collateral: bigint;
-  commitment: Uint8Array;
-  owner: string;
-  rate_tick: number;
-  side: Side;
-  status: OrderStatus;
-  tick_offset: bigint;
-}
-
-/**
- * Union: Phase
- */
- export type Phase =
-  { tag: "Pending"; values: void } |
-  { tag: "Commit"; values: void } |
-  { tag: "Reveal"; values: void } |
-  { tag: "Clearable"; values: void } |
-  { tag: "Cleared"; values: void } |
-  { tag: "Failed"; values: void } |
-  { tag: "Cancelled"; values: void };
-
-/**
  * Struct: Terms
  */
 export interface Terms {
@@ -70,17 +36,6 @@ export interface Window {
 }
 
 /**
- * Struct: Auction
- */
-export interface Auction {
-  collateral_decimals: number;
-  config: AuctionConfig;
-  next_order_id: number;
-  purchase_decimals: number;
-  status: AuctionStatus;
-}
-
-/**
  * Struct: Calendar
  */
 export interface Calendar {
@@ -99,61 +54,6 @@ export interface Schedule {
   purchase_token: string;
   slots: number;
   term_days: number;
-}
-
-/**
- * Union: OrderStatus
- */
- export type OrderStatus =
-  { tag: "Committed"; values: void } |
-  { tag: "Revealed"; values: void } |
-  { tag: "Voided"; values: void } |
-  { tag: "Refunded"; values: void } |
-  { tag: "Settled"; values: void };
-
-/**
- * Struct: AuctionConfig
- */
-export interface AuctionConfig {
-  bond_bps: number;
-  collateral_token: string;
-  commit_end: bigint;
-  commit_start: bigint;
-  initial_margin_bps: number;
-  liquidation: LiquidationParams;
-  maintenance_margin_bps: number;
-  min_funding: bigint;
-  min_order: bigint;
-  oracle: string;
-  purchase_token: string;
-  rate_cap_ticks: number;
-  repurchase_window: bigint;
-  reveal_end: bigint;
-  servicing_fee_bps: number;
-  term_days: number;
-}
-
-/**
- * Union: AuctionStatus
- */
- export type AuctionStatus =
-  { tag: "Open"; values: void } |
-  { tag: "Cleared"; values: void } |
-  { tag: "Failed"; values: void } |
-  { tag: "Cancelled"; values: void };
-
-/**
- * Struct: ClearingResult
- */
-export interface ClearingResult {
-  bid_fill: bigint;
-  bid_tick: number;
-  bid_total: bigint;
-  matched: bigint;
-  offer_fill: bigint;
-  offer_tick: number;
-  offer_total: bigint;
-  rate_tick: number;
 }
 
 /**
@@ -194,7 +94,8 @@ export const Error = {
   32 : { message: "SlotOpened" },
   33 : { message: "SlotNotDue" },
   34 : { message: "SlotMissed" },
-  35 : { message: "InvalidCalendar" }
+  35 : { message: "InvalidCalendar" },
+  36 : { message: "SealedTooLong" }
 } as const
 
 /**
@@ -266,6 +167,7 @@ export interface CommittedEvent {
     amount?: bigint;
     collateral?: bigint;
     bond?: bigint;
+    sealed?: Uint8Array | null;
   };
 }
 
@@ -576,6 +478,59 @@ export interface LiquidationParams {
 }
 
 /**
+ * Union: Side
+ */
+ export type Side =
+  { tag: "Offer"; values: void } |
+  { tag: "Bid"; values: void };
+
+/**
+ * Struct: Order
+ */
+export interface Order {
+  amount: bigint;
+  bond: bigint;
+  collateral: bigint;
+  commitment: Uint8Array;
+  owner: string;
+  rate_tick: number;
+  side: Side;
+  status: OrderStatus;
+  tick_offset: bigint;
+}
+
+/**
+ * Union: Phase
+ */
+ export type Phase =
+  { tag: "Pending"; values: void } |
+  { tag: "Commit"; values: void } |
+  { tag: "Reveal"; values: void } |
+  { tag: "Clearable"; values: void } |
+  { tag: "Cleared"; values: void } |
+  { tag: "Failed"; values: void } |
+  { tag: "Cancelled"; values: void };
+
+/**
+ * Union: Origin
+ */
+ export type Origin =
+  { tag: "Single"; values: void } |
+  { tag: "Slot"; values: readonly [number, number] };
+
+/**
+ * Struct: Auction
+ */
+export interface Auction {
+  collateral_decimals: number;
+  config: AuctionConfig;
+  next_order_id: number;
+  origin: Origin;
+  purchase_decimals: number;
+  status: AuctionStatus;
+}
+
+/**
  * Struct: Observation
  */
 export interface Observation {
@@ -585,6 +540,61 @@ export interface Observation {
   rate_tick: number;
   reveal_end: bigint;
   term_days: number;
+}
+
+/**
+ * Union: OrderStatus
+ */
+ export type OrderStatus =
+  { tag: "Committed"; values: void } |
+  { tag: "Revealed"; values: void } |
+  { tag: "Voided"; values: void } |
+  { tag: "Refunded"; values: void } |
+  { tag: "Settled"; values: void };
+
+/**
+ * Struct: AuctionConfig
+ */
+export interface AuctionConfig {
+  bond_bps: number;
+  collateral_token: string;
+  commit_end: bigint;
+  commit_start: bigint;
+  initial_margin_bps: number;
+  liquidation: LiquidationParams;
+  maintenance_margin_bps: number;
+  min_funding: bigint;
+  min_order: bigint;
+  oracle: string;
+  purchase_token: string;
+  rate_cap_ticks: number;
+  repurchase_window: bigint;
+  reveal_end: bigint;
+  servicing_fee_bps: number;
+  term_days: number;
+}
+
+/**
+ * Union: AuctionStatus
+ */
+ export type AuctionStatus =
+  { tag: "Open"; values: void } |
+  { tag: "Cleared"; values: void } |
+  { tag: "Failed"; values: void } |
+  { tag: "Cancelled"; values: void };
+
+/**
+ * Struct: ClearingResult
+ */
+export interface ClearingResult {
+  bid_fill: bigint;
+  bid_tick: number;
+  bid_total: bigint;
+  matched: bigint;
+  offer_fill: bigint;
+  offer_tick: number;
+  offer_total: bigint;
+  rate_tick: number;
 }
     export type ContractEvent = VoidedEvent | SettledEvent | RefundedEvent | RevealedEvent | CommittedEvent | LockerSetEvent | MarketSetEvent | PaymentHeldEvent | MarketPausedEvent | AuctionFailedEvent | ScheduleAddedEvent | ScheduleEndedEvent | AuctionClearedEvent | AuctionCreatedEvent | CommitCancelledEvent | AuctionCancelledEvent | ReserveWithdrawnEvent | HeldPaymentWithdrawnEvent | ScheduledAuctionOpenedEvent | RoleGrantedEvent | RoleRevokedEvent | AdminRenouncedEvent | RoleAdminChangedEvent | AdminTransferCompletedEvent | AdminTransferInitiatedEvent | PausedEvent | UnpausedEvent;
     

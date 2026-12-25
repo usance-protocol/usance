@@ -10,7 +10,15 @@ import {
   TransactionBuilder,
   type Transaction,
 } from "@stellar/stellar-sdk";
-import { auction, claimToken, commitment, newSalt } from "@usance/sdk";
+import {
+  auction,
+  claimToken,
+  commitment,
+  lendVault,
+  newSalt,
+  QUICKNET_RELAYS,
+  sealRate,
+} from "@usance/sdk";
 
 import { deliver } from "../dist/adapters/deliver.js";
 import {
@@ -32,12 +40,14 @@ import {
 import { instanceKey, recordKey } from "../dist/adapters/keys.js";
 import { RpcRent } from "../dist/adapters/rent.js";
 import type { Rent, RentReport } from "../dist/ports/rent.js";
-import { Keeper, type Attempt } from "../dist/keeper.js";
+import { DrandSeals } from "../dist/adapters/seals.js";
+import { Keeper, type Attempt, type Duties } from "../dist/keeper.js";
 
 const RPC_URL = process.env.USANCE_LOCAL_RPC_URL ?? "http://localhost:8000/rpc";
 const FRIENDBOT = new URL("/friendbot", RPC_URL).toString();
 const PASSPHRASE = "Standalone Network ; February 2017";
 const WASM = join(import.meta.dirname, "../../../target/wasm32v1-none/release");
+const BLEND = join(import.meta.dirname, "../../../contracts/lend_vault/blend");
 const UNIT = 10_000_000n;
 const connection: Connection = { rpcUrl: RPC_URL, passphrase: PASSPHRASE };
 const server = new rpc.Server(RPC_URL, { allowHttp: true });
@@ -93,12 +103,19 @@ function stellar(command: string[], options: string[], constructor: string[] = [
 }
 
 function deploy(payer: Keypair, wasm: string, ...constructor: string[]): string {
-  const wasmPath = join(WASM, `${wasm}.wasm`);
+  return deployFile(payer, join(WASM, `${wasm}.wasm`), ...constructor);
+}
+
+function deployFile(payer: Keypair, wasmPath: string, ...constructor: string[]): string {
   return stellar(
     ["contract", "deploy"],
     ["--source-account", payer.secret(), "--wasm", wasmPath],
     constructor
   );
+}
+
+function invoke(signer: Keypair, id: string, ...call: string[]): string {
+  return stellar(["contract", "invoke"], ["--source-account", signer.secret(), "--id", id], call);
 }
 
 async function classic(source: Keypair, build: (tx: TransactionBuilder) => void): Promise<void> {
@@ -211,6 +228,7 @@ async function main(): Promise<void> {
     auction: deploy(admin, "usance_auction", "--admin", g, "--guardian", g, "--oracle", guard),
     locker: "",
     rateFeed: "",
+    lendVault: "",
   };
   contracts.locker = deploy(
     admin,
@@ -243,6 +261,153 @@ async function main(): Promise<void> {
   const asAdmin = client(contracts.auction, admin);
   await send("set the locker", asAdmin.set_locker({ locker: contracts.locker }));
 
+  const blnd = new Asset("BLND", issuer.publicKey());
+  stellar(
+    ["contract", "asset", "deploy"],
+    ["--source-account", issuer.secret(), "--asset", `BLND:${issuer.publicKey()}`]
+  );
+  await classic(admin, (tx) =>
+    tx
+      .addOperation(Operation.changeTrust({ asset: blnd }))
+      .addOperation(Operation.changeTrust({ asset: usd }))
+  );
+  await classic(issuer, (tx) =>
+    tx
+      .addOperation(Operation.payment({ destination: g, asset: blnd, amount: "1000" }))
+      .addOperation(Operation.payment({ destination: g, asset: usd, amount: "25" }))
+  );
+  const comet = deployFile(admin, join(BLEND, "comet.wasm"));
+  invoke(
+    admin,
+    comet,
+    "init",
+    "--controller",
+    g,
+    "--tokens",
+    JSON.stringify([blnd.contractId(PASSPHRASE), usd.contractId(PASSPHRASE)]),
+    "--weights",
+    JSON.stringify(["8000000", "2000000"]),
+    "--balances",
+    JSON.stringify(["10000000000", "250000000"]),
+    "--swap_fee",
+    "30000"
+  );
+  const backstop = deployFile(
+    admin,
+    join(BLEND, "backstop.wasm"),
+    "--backstop_token",
+    comet,
+    "--emitter",
+    g,
+    "--blnd_token",
+    blnd.contractId(PASSPHRASE),
+    "--usdc_token",
+    usd.contractId(PASSPHRASE),
+    "--pool_factory",
+    g,
+    "--drop_list",
+    "[]"
+  );
+  const blendOracle = deployFile(admin, join(BLEND, "oracle_mock.wasm"));
+  const pool = deployFile(
+    admin,
+    join(BLEND, "pool.wasm"),
+    "--admin",
+    g,
+    "--name",
+    "Usance local",
+    "--oracle",
+    blendOracle,
+    "--bstop_rate",
+    "1000000",
+    "--max_positions",
+    "4",
+    "--min_collateral",
+    "0",
+    "--backstop_id",
+    backstop,
+    "--blnd_id",
+    blnd.contractId(PASSPHRASE)
+  );
+  const reserve = JSON.stringify({
+    c_factor: 9_000_000,
+    decimals: 7,
+    enabled: true,
+    index: 0,
+    l_factor: 9_500_000,
+    max_util: 9_500_000,
+    r_base: 100_000,
+    r_one: 500_000,
+    r_three: 15_000_000,
+    r_two: 5_000_000,
+    reactivity: 20,
+    supply_cap: "1000000000000000000",
+    util: 8_500_000,
+  });
+  invoke(
+    admin,
+    pool,
+    "queue_set_reserve",
+    "--asset",
+    usd.contractId(PASSPHRASE),
+    "--metadata",
+    reserve
+  );
+  invoke(admin, pool, "set_reserve", "--asset", usd.contractId(PASSPHRASE));
+  invoke(admin, pool, "set_status", "--pool_status", "2");
+  contracts.lendVault = deploy(
+    admin,
+    "usance_lend_vault",
+    "--admin",
+    g,
+    "--guardian",
+    g,
+    "--setup",
+    JSON.stringify({
+      auction: contracts.auction,
+      pool,
+      asset: usd.contractId(PASSPHRASE),
+      blnd: blnd.contractId(PASSPHRASE),
+      cap: "10000000000",
+    })
+  );
+  log(`a Blend pool ${pool} on its real Wasm, On-Ice, and the lend vault ${contracts.lendVault}`);
+
+  const saver = lenders[0];
+  check(saver !== undefined, "a lender exists");
+  if (saver === undefined) {
+    return;
+  }
+  const vault = new lendVault.Client({
+    contractId: contracts.lendVault,
+    networkPassphrase: PASSPHRASE,
+    rpcUrl: RPC_URL,
+    allowHttp: true,
+    publicKey: saver.publicKey(),
+    ...contract.basicNodeSigner(saver, PASSPHRASE),
+  });
+  const saverBefore = await balance(usd.contractId(PASSPHRASE), saver.publicKey());
+  ok(
+    await send(
+      "the saver deposited 20 USDC through Blend",
+      vault.deposit({ lender: saver.publicKey(), amount: 20n * UNIT })
+    )
+  );
+  const shares = (await vault.account({ lender: saver.publicKey() })).result.b_tokens;
+  check(shares > 0n, "the vault recorded the b-tokens Blend minted");
+  ok(
+    await send(
+      "the saver withdrew every b-token",
+      vault.withdraw({ lender: saver.publicKey(), b_tokens: shares, to: saver.publicKey() })
+    )
+  );
+  const saverAfter = await balance(usd.contractId(PASSPHRASE), saver.publicKey());
+  check(
+    saverBefore - saverAfter <= 2n,
+    `the saver lost at most rounding: ${saverBefore - saverAfter}`
+  );
+  check((await vault.shares()).result === 0n, "the vault records no b-tokens after the withdrawal");
+
   check(
     (await holdsNoRole(connection, contracts, keeperA.publicKey())).length === 0,
     "keeper A holds no role"
@@ -261,7 +426,7 @@ async function main(): Promise<void> {
 
   const start = await now();
   const commitEnd = start + 30n;
-  const revealEnd = commitEnd + 20n;
+  const revealEnd = commitEnd + 60n;
   const window = { commit_start: start, commit_end: commitEnd, reveal_end: revealEnd };
   const base = {
     purchase_token: usd.contractId(PASSPHRASE),
@@ -318,20 +483,25 @@ async function main(): Promise<void> {
       const seal = commitment({
         networkPassphrase: PASSPHRASE,
         auction: contracts.auction,
-        auctionId,
+        key: { auctionId },
         owner: lender.publicKey(),
         side: "Offer",
         rateTick: tick,
         salt,
       });
+      const ciphertext =
+        index === 2 && auctionId === failing
+          ? Buffer.from(await sealRate({ rateTick: tick, salt, commitEnd }))
+          : null;
       const orderId = ok(
         await send(
-          `lender ${index} committed to auction ${auctionId}`,
+          `lender ${index} committed to auction ${auctionId}${ciphertext === null ? "" : " with a sealed rate"}`,
           client(contracts.auction, lender).commit_offer({
             auction_id: auctionId,
             lender: lender.publicKey(),
             amount: 10n * UNIT,
             commitment: Buffer.from(seal),
+            sealed: ciphertext,
           })
         )
       );
@@ -368,6 +538,35 @@ async function main(): Promise<void> {
     )
   );
 
+  const limits = { cycleMs: 120_000, maxDueLedgers: 30, minBalance: 1n };
+  const duties: Duties = {
+    passphrase: PASSPHRASE,
+    auction: contracts.auction,
+    seals: new DrandSeals(QUICKNET_RELAYS, 2),
+    vault: {
+      address: contracts.lendVault,
+      asset: usd.contractId(PASSPHRASE),
+      history: { queued: async () => [], holders: async () => [] },
+    },
+  };
+  const keeper = (signer: Keypair) =>
+    new Keeper(
+      new RpcChainReader(connection, contracts, signer.publicKey()),
+      new RpcSubmitter(
+        connection,
+        contracts,
+        signer,
+        { floor: 100, ceiling: 100_000_000 },
+        network
+      ),
+      limits,
+      () => Date.now(),
+      null,
+      duties
+    );
+  const keepers = [keeper(keeperA), keeper(keeperB)];
+  const attempts: Attempt[] = [];
+  const problems: string[] = [];
   await until(commitEnd, "the reveal window");
   for (const order of sealed.filter((item) => item.auctionId === failing).slice(0, 2)) {
     ok(
@@ -382,25 +581,16 @@ async function main(): Promise<void> {
       )
     );
   }
-  await until(revealEnd, "the end of the reveal window");
+  log("keepers run through the reveal window");
+  while ((await now()) < revealEnd) {
+    const reports = await Promise.all(keepers.map((each) => each.cycle()));
+    for (const report of reports) {
+      attempts.push(...report.attempts);
+      problems.push(...report.problems);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+  }
 
-  const limits = { cycleMs: 120_000, maxDueLedgers: 30, minBalance: 1n };
-  const keeper = (signer: Keypair) =>
-    new Keeper(
-      new RpcChainReader(connection, contracts, signer.publicKey()),
-      new RpcSubmitter(
-        connection,
-        contracts,
-        signer,
-        { floor: 100, ceiling: 100_000_000 },
-        network
-      ),
-      limits,
-      () => Date.now()
-    );
-  const keepers = [keeper(keeperA), keeper(keeperB)];
-  const attempts: Attempt[] = [];
-  const problems: string[] = [];
   const deadline = Date.now() + 180_000;
   while (Date.now() < deadline) {
     const reports = await Promise.all(keepers.map((each) => each.cycle()));
@@ -428,7 +618,12 @@ async function main(): Promise<void> {
       landed.set(key(job), (landed.get(key(job)) ?? 0) + 1);
     }
   }
+  const sealedOrder = sealed.find(
+    (order) => order.auctionId === failing && order.lender === lenders[2]
+  );
+  check(sealedOrder !== undefined, "lender 2 sealed a rate in auction 0");
   const expected = [
+    `reveal:${failing}:${sealedOrder?.orderId}`,
     `clear:${failing}`,
     ...sealed.map((order) => `refund:${order.auctionId}:${order.orderId}`),
   ];

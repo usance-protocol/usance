@@ -43,6 +43,15 @@ class Broken implements Reads {
   status() {
     return this.#fail();
   }
+  vaultQueued() {
+    return this.#fail();
+  }
+  vaultClaims() {
+    return this.#fail();
+  }
+  vaultLender() {
+    return this.#fail();
+  }
   async alive() {
     return false;
   }
@@ -319,6 +328,9 @@ describe("refusals and attacks", () => {
       "/v1/sales",
       "/v1/series/{id}",
       "/v1/status",
+      "/v1/vault/claims",
+      "/v1/vault/lenders/{address}",
+      "/v1/vault/queued",
     ]);
   });
 });

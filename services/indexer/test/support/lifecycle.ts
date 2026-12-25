@@ -24,6 +24,7 @@ export async function foldLifecycle(databaseUrl: string): Promise<void> {
         rateFeed: contracts.rateFeed,
         oracleGuard: StrKey.encodeContract(randomBytes(32)),
         timelock: StrKey.encodeContract(randomBytes(32)),
+        lendVault: StrKey.encodeContract(randomBytes(32)),
       },
       Math.min(...rawEvents.map((event) => event.ledger))
     );

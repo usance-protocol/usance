@@ -4,6 +4,8 @@ members = [
   "contracts/auction",
   "contracts/claim_token",
   "contracts/locker",
+  "contracts/lend_vault",
+  "contracts/test_value_feed",
   "contracts/oracle_guard",
   "contracts/rate_feed",
   "contracts/mldsa_verifier",
@@ -29,6 +31,8 @@ stellar-macros = { git = "https://github.com/OpenZeppelin/stellar-contracts", re
 usance-clearing = { path = "contracts/libs/clearing" }
 usance-interfaces = { path = "contracts/interfaces" }
 usance-locker = { path = "contracts/locker" }
+usance-auction = { path = "contracts/auction" }
+usance-oracle-guard = { path = "contracts/oracle_guard" }
 usance-mldsa-verifier = { path = "contracts/mldsa_verifier" }
 usance-timelock = { path = "contracts/timelock" }
 usance-math = { path = "contracts/libs/math" }

@@ -27,8 +27,158 @@ export async function fold(store: Projection, event: ChainEvent): Promise<void> 
       return foldClaim(store, event, decoded.event);
     case "rateFeed":
       return foldRate(store, event, decoded.event);
+    case "lendVault":
+      return foldVault(store, event, decoded.event);
     case "oracleGuard":
     case "timelock":
+      return;
+  }
+}
+
+async function account(store: Projection, lender: string) {
+  return (await store.vaultAccount(lender)) ?? { lender, bTokens: 0n, blndPaid: 0n };
+}
+
+async function moveBTokens(store: Projection, event: ChainEvent, lender: string, change: bigint) {
+  const row = await account(store, lender);
+  const bTokens =
+    change < 0n ? minus(event, row.bTokens, -change, `${lender}'s b-tokens`) : row.bTokens + change;
+  await store.putVaultAccount({ ...row, bTokens });
+}
+
+async function foldVault(store: Projection, event: ChainEvent, decoded: EventOf<"lendVault">) {
+  switch (decoded.name) {
+    case "Deposited":
+      return moveBTokens(store, event, decoded.data.lender, decoded.data.b_tokens);
+    case "Withdrawn":
+      return moveBTokens(store, event, decoded.data.lender, -decoded.data.b_tokens);
+    case "OfferQueued": {
+      const { lender, schedule_id, slot, amount } = decoded.data;
+      if (await store.queuedOpen(lender, schedule_id, slot)) {
+        throw new FoldError(
+          event.id,
+          `${lender} already has an offer queued for ${schedule_id}/${slot}`
+        );
+      }
+      await store.putQueued({
+        queuedEvent: event.id,
+        lender,
+        scheduleId: schedule_id,
+        slot,
+        amount,
+        status: "Queued",
+        auctionId: null,
+        orderId: null,
+      });
+      return;
+    }
+    case "QueueCancelled": {
+      const { lender, schedule_id, slot } = decoded.data;
+      const row = present(
+        event,
+        await store.queuedOpen(lender, schedule_id, slot),
+        "the queued offer"
+      );
+      await store.putQueued({ ...row, status: "Cancelled" });
+      return;
+    }
+    case "OfferCommitted": {
+      const data = decoded.data;
+      const row = present(
+        event,
+        await store.queuedOpen(data.lender, data.schedule_id, data.slot),
+        "the queued offer"
+      );
+      if (row.amount !== data.amount) {
+        throw new FoldError(event.id, "the committed amount differs from the queued amount");
+      }
+      await store.putQueued({
+        ...row,
+        status: "Committed",
+        auctionId: data.auction_id,
+        orderId: data.order_id,
+      });
+      await moveBTokens(store, event, data.lender, -data.b_tokens);
+      if (await store.vaultPosition(data.auction_id, data.order_id)) {
+        throw new FoldError(
+          event.id,
+          `position ${data.auction_id}/${data.order_id} already exists`
+        );
+      }
+      await store.putVaultPosition({
+        auctionId: data.auction_id,
+        orderId: data.order_id,
+        lender: data.lender,
+        amount: data.amount,
+        bond: data.bond,
+        status: "Open",
+        cash: null,
+        claims: null,
+      });
+      return;
+    }
+    case "Collected": {
+      const data = decoded.data;
+      const row = present(
+        event,
+        await store.vaultPosition(data.auction_id, data.order_id),
+        `position ${data.auction_id}/${data.order_id}`
+      );
+      if (row.status !== "Open" || row.lender !== data.lender) {
+        throw new FoldError(
+          event.id,
+          `position ${data.auction_id}/${data.order_id} is not open for ${data.lender}`
+        );
+      }
+      await store.putVaultPosition({
+        ...row,
+        status: "Collected",
+        cash: data.cash,
+        claims: data.claims,
+      });
+      await moveBTokens(store, event, data.lender, data.b_tokens);
+      if (data.claims > 0n) {
+        const held = await store.vaultClaim(data.lender, data.auction_id);
+        await store.putVaultClaim({
+          lender: data.lender,
+          seriesId: data.auction_id,
+          claims: (held?.claims ?? 0n) + data.claims,
+        });
+      }
+      return;
+    }
+    case "Redeemed": {
+      const { lender, series_id, claims, b_tokens } = decoded.data;
+      const held = present(event, await store.vaultClaim(lender, series_id), "the lender's claims");
+      if (held.claims !== claims) {
+        throw new FoldError(
+          event.id,
+          "a redemption takes every claim the lender holds in the series"
+        );
+      }
+      await store.putVaultClaim({ ...held, claims: 0n });
+      await moveBTokens(store, event, lender, b_tokens);
+      return;
+    }
+    case "ClaimsTaken": {
+      const { lender, series_id, claims } = decoded.data;
+      const held = present(event, await store.vaultClaim(lender, series_id), "the lender's claims");
+      if (held.claims !== claims) {
+        throw new FoldError(
+          event.id,
+          "taking claims takes every claim the lender holds in the series"
+        );
+      }
+      await store.putVaultClaim({ ...held, claims: 0n });
+      return;
+    }
+    case "BlndPaid": {
+      const row = await account(store, decoded.data.lender);
+      await store.putVaultAccount({ ...row, blndPaid: row.blndPaid + decoded.data.amount });
+      return;
+    }
+    case "EmissionsClaimed":
+    case "CapSet":
       return;
   }
 }
@@ -129,6 +279,7 @@ async function foldAuction(store: Projection, event: ChainEvent, decoded: EventO
         obligation: null,
         fee: null,
         bondForfeited: null,
+        sealed: data.sealed === null ? null : Buffer.from(data.sealed).toString("hex"),
       });
       return;
     }

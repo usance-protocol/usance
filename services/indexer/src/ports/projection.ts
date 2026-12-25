@@ -13,6 +13,10 @@ import type {
   SaleRow,
   SeriesRow,
   SlotRow,
+  VaultAccountRow,
+  VaultClaimRow,
+  VaultPositionRow,
+  VaultQueuedRow,
 } from "../domain/rows.js";
 
 export interface Projection {
@@ -45,4 +49,12 @@ export interface Projection {
   putCalendar(row: CalendarRow): Promise<void>;
   slot(scheduleId: number, slot: number): Promise<SlotRow | undefined>;
   addSlot(row: SlotRow): Promise<void>;
+  vaultAccount(lender: string): Promise<VaultAccountRow | undefined>;
+  putVaultAccount(row: VaultAccountRow): Promise<void>;
+  queuedOpen(lender: string, scheduleId: number, slot: number): Promise<VaultQueuedRow | undefined>;
+  putQueued(row: VaultQueuedRow): Promise<void>;
+  vaultPosition(auctionId: number, orderId: number): Promise<VaultPositionRow | undefined>;
+  putVaultPosition(row: VaultPositionRow): Promise<void>;
+  vaultClaim(lender: string, seriesId: number): Promise<VaultClaimRow | undefined>;
+  putVaultClaim(row: VaultClaimRow): Promise<void>;
 }

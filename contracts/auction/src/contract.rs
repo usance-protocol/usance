@@ -1,4 +1,6 @@
-use soroban_sdk::{contract, contractimpl, token::TokenClient, Address, BytesN, Env, Symbol, Vec};
+use soroban_sdk::{
+    contract, contractimpl, token::TokenClient, Address, Bytes, BytesN, Env, Symbol, Vec,
+};
 use stellar_access::access_control::{self as access_control, AccessControl};
 use stellar_contract_utils::pausable::{self as pausable, Pausable};
 use stellar_macros::{only_admin, only_role, when_not_paused};
@@ -19,7 +21,7 @@ use usance_math::{
 };
 
 use crate::{
-    commitment::commitment,
+    commitment::{commitment, Key},
     errors::Error,
     events::{
         AuctionCancelled, AuctionCleared, AuctionCreated, AuctionFailed, CommitCancelled,
@@ -30,14 +32,16 @@ use crate::{
     storage::{self, Tree},
     types::{
         Auction, AuctionConfig, AuctionStatus, Calendar, ClearingResult, Market, Order,
-        OrderStatus, Phase, Schedule, Side, Terms, Window,
+        OrderStatus, Origin, Phase, Schedule, Side, Terms, Window,
     },
 };
 
 const BPS: u32 = 10_000;
 const GUARDIAN: &str = "guardian";
 const DAY: u64 = 86_400;
-const MAX_SLOTS: u32 = 26;
+const MAX_HORIZON: u64 = 183 * DAY;
+const MAX_SLOTS: u32 = 183;
+const MAX_SEALED: u32 = 1_024;
 
 #[contract]
 pub struct AuctionContract;
@@ -68,7 +72,7 @@ impl AuctionContract {
     #[only_admin]
     #[when_not_paused]
     pub fn create_auction(e: &Env, terms: Terms, window: Window) -> Result<u32, Error> {
-        create(e, config_of(e, terms, window)?)
+        create(e, config_of(e, terms, window)?, Origin::Single)
     }
 
     /// Sets the terms the next scheduled auctions of a market open with. Admin only.
@@ -136,7 +140,13 @@ impl AuctionContract {
         let bounded = (1..=MAX_SLOTS).contains(&schedule.slots)
             && schedule.every > 0
             && schedule.open_ahead <= schedule.every;
-        if !shaped || !bounded || slot_window(&schedule, schedule.slots - 1).is_none() {
+        let within = horizon(&schedule).is_some_and(|span| span <= MAX_HORIZON)
+            && schedule
+                .slots
+                .checked_sub(1)
+                .and_then(|last| slot_window(&schedule, last))
+                .is_some();
+        if !shaped || !bounded || !within {
             return Err(Error::InvalidCalendar);
         }
         let schedule_id = storage::take_schedule_id(e).ok_or(Error::Arithmetic)?;
@@ -207,7 +217,7 @@ impl AuctionContract {
             &config.purchase_token,
         )
         .ok_or(Error::OracleFailed)?;
-        let auction_id = create(e, config)?;
+        let auction_id = create(e, config, Origin::Slot(schedule_id, slot))?;
         storage::set_opened(e, schedule_id, slot, auction_id);
         ScheduledAuctionOpened {
             schedule_id,
@@ -252,9 +262,10 @@ impl AuctionContract {
         lender: Address,
         amount: i128,
         commitment: BytesN<32>,
+        sealed: Option<Bytes>,
     ) -> Result<u32, Error> {
         lender.require_auth();
-        let auction = open_for_commits(e, auction_id, amount)?;
+        let auction = open_for_commits(e, auction_id, amount, &sealed)?;
         let order = Order {
             owner: lender,
             side: Side::Offer,
@@ -266,7 +277,7 @@ impl AuctionContract {
             rate_tick: 0,
             tick_offset: 0,
         };
-        accept(e, auction_id, auction, order)
+        accept(e, auction_id, auction, order, sealed)
     }
 
     /// Locks collateral and a sealed maximum rate for a borrower.
@@ -278,9 +289,10 @@ impl AuctionContract {
         amount: i128,
         collateral: i128,
         commitment: BytesN<32>,
+        sealed: Option<Bytes>,
     ) -> Result<u32, Error> {
         borrower.require_auth();
-        let auction = open_for_commits(e, auction_id, amount)?;
+        let auction = open_for_commits(e, auction_id, amount, &sealed)?;
         let config = &auction.config;
         let required = margin_requirement(
             amount,
@@ -302,7 +314,7 @@ impl AuctionContract {
             rate_tick: 0,
             tick_offset: 0,
         };
-        accept(e, auction_id, auction, order)
+        accept(e, auction_id, auction, order, sealed)
     }
 
     /// Withdraws an order during the commit phase and returns everything. Owner only.
@@ -343,7 +355,11 @@ impl AuctionContract {
         if rate_tick > auction.config.rate_cap_ticks {
             return Err(Error::RateAboveCap);
         }
-        let expected = commitment(e, auction_id, &order.owner, order.side, rate_tick, &salt);
+        let key = match auction.origin {
+            Origin::Slot(schedule_id, slot) => Key::Slot(schedule_id, slot),
+            Origin::Single => Key::Auction(auction_id),
+        };
+        let expected = commitment(e, key, &order.owner, order.side, rate_tick, &salt);
         if expected != order.commitment {
             return Err(Error::CommitmentMismatch);
         }
@@ -613,6 +629,11 @@ impl AuctionContract {
         revealed_at_tick(&Tree::new(e, auction_id, side), side, rate_tick)
     }
 
+    /// Returns the timelock ciphertext stored with an order until its reveal window ends.
+    pub fn sealed(e: &Env, auction_id: u32, order_id: u32) -> Option<Bytes> {
+        storage::get_sealed(e, auction_id, order_id)
+    }
+
     /// Returns the locker, once set.
     pub fn locker(e: &Env) -> Option<Address> {
         storage::get_locker(e)
@@ -744,7 +765,7 @@ fn config_of(e: &Env, terms: Terms, window: Window) -> Result<AuctionConfig, Err
     })
 }
 
-fn create(e: &Env, config: AuctionConfig) -> Result<u32, Error> {
+fn create(e: &Env, config: AuctionConfig, origin: Origin) -> Result<u32, Error> {
     if storage::get_locker(e).is_none() {
         return Err(Error::LockerNotSet);
     }
@@ -755,6 +776,7 @@ fn create(e: &Env, config: AuctionConfig) -> Result<u32, Error> {
         purchase_decimals: TokenClient::new(e, &config.purchase_token).decimals(),
         collateral_decimals: TokenClient::new(e, &config.collateral_token).decimals(),
         config: config.clone(),
+        origin,
         next_order_id: 0,
         status: AuctionStatus::Open,
     };
@@ -772,6 +794,17 @@ fn slot_window(schedule: &Schedule, slot: u32) -> Option<Window> {
         commit_end: schedule.first.commit_end.checked_add(shift)?,
         reveal_end: schedule.first.reveal_end.checked_add(shift)?,
     })
+}
+
+fn horizon(schedule: &Schedule) -> Option<u64> {
+    let length = schedule
+        .first
+        .reveal_end
+        .checked_sub(schedule.first.commit_start)?;
+    schedule
+        .every
+        .checked_mul(u64::from(schedule.slots.checked_sub(1)?))?
+        .checked_add(length)
 }
 
 fn ensure_admin_or_guardian(e: &Env, caller: &Address) {
@@ -942,7 +975,18 @@ fn covers_margin(e: &Env, auction: &Auction, order: &Order, rate_tick: u32) -> R
     })
 }
 
-fn open_for_commits(e: &Env, auction_id: u32, amount: i128) -> Result<Auction, Error> {
+fn open_for_commits(
+    e: &Env,
+    auction_id: u32,
+    amount: i128,
+    sealed: &Option<Bytes>,
+) -> Result<Auction, Error> {
+    if sealed
+        .as_ref()
+        .is_some_and(|bytes| bytes.len() > MAX_SEALED)
+    {
+        return Err(Error::SealedTooLong);
+    }
     let auction = storage::get_auction(e, auction_id).ok_or(Error::AuctionNotFound)?;
     if phase_of(&auction, e.ledger().timestamp()) != Phase::Commit {
         return Err(Error::WrongPhase);
@@ -953,11 +997,20 @@ fn open_for_commits(e: &Env, auction_id: u32, amount: i128) -> Result<Auction, E
     Ok(auction)
 }
 
-fn accept(e: &Env, auction_id: u32, mut auction: Auction, order: Order) -> Result<u32, Error> {
+fn accept(
+    e: &Env,
+    auction_id: u32,
+    mut auction: Auction,
+    order: Order,
+    sealed: Option<Bytes>,
+) -> Result<u32, Error> {
     let order_id = auction.next_order_id;
     auction.next_order_id = order_id.checked_add(1).ok_or(Error::Arithmetic)?;
     storage::set_auction(e, auction_id, &auction);
     storage::set_order(e, auction_id, order_id, &order);
+    if let Some(bytes) = &sealed {
+        storage::set_sealed(e, auction_id, order_id, bytes, auction.config.reveal_end);
+    }
     storage::extend_instance(e);
 
     let contract = e.current_contract_address();
@@ -986,6 +1039,7 @@ fn accept(e: &Env, auction_id: u32, mut auction: Auction, order: Order) -> Resul
         amount: order.amount,
         collateral: order.collateral,
         bond: order.bond,
+        sealed,
     }
     .publish(e);
     Ok(order_id)

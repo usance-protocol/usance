@@ -96,6 +96,7 @@ export const order = z.object({
   obligation: integer.nullable(),
   fee: integer.nullable(),
   bondForfeited: integer.nullable(),
+  sealed: z.string().nullable(),
 });
 
 export const transaction = z.object({
@@ -183,6 +184,27 @@ export const status = z.object({
   nextLedger: z.number().nullable(),
 });
 
+export const vaultQueued = z.object({
+  queuedEvent: z.string(),
+  lender: z.string(),
+  scheduleId: z.number(),
+  slot: z.number(),
+  amount: integer,
+});
+
+export const vaultClaim = z.object({ lender: z.string(), seriesId: z.number(), claims: integer });
+
+export const vaultLender = z.object({
+  address: z.string(),
+  bTokens: integer,
+  blndPaid: integer,
+  queued: z.array(vaultQueued),
+  positions: z.array(
+    z.object({ auctionId: z.number(), orderId: z.number(), amount: integer, bond: integer })
+  ),
+  claims: z.array(z.object({ seriesId: z.number(), claims: integer })),
+});
+
 export const problem = z.object({ error: z.object({ code: z.string(), message: z.string() }) });
 
 export function page<T extends z.ZodType>(item: T) {
@@ -199,6 +221,16 @@ export const termParam = z.object({ termDays: id });
 export const addressParam = z.object({ address });
 export const auctionsQuery = z.object({ status: auctionStatus.optional(), limit, cursor });
 export const pageQuery = z.object({ limit, cursor });
+export const queuedQuery = z.object({
+  scheduleId: id,
+  slot: id,
+  limit,
+  cursor: z
+    .string()
+    .regex(/^\d{1,20}-\d{1,10}$/)
+    .optional(),
+});
+export const vaultClaimsQuery = z.object({ seriesId: id, limit, cursor: address.optional() });
 export const salesQuery = z.object({
   open: z.enum(["true", "false"]).optional(),
   limit,
@@ -216,6 +248,9 @@ export type Account = z.infer<typeof account>;
 export type Calendar = z.infer<typeof calendar>;
 export type Market = z.infer<typeof market>;
 export type Status = z.infer<typeof status>;
+export type VaultQueued = z.infer<typeof vaultQueued>;
+export type VaultClaim = z.infer<typeof vaultClaim>;
+export type VaultLender = z.infer<typeof vaultLender>;
 export interface Page<T> {
   items: T[];
   next: string | null;

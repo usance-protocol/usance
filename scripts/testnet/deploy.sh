@@ -5,10 +5,9 @@ cd "$(dirname "$0")/../.."
 . scripts/testnet/lib.sh
 
 OZ_REV=c7e9cc845ccffc21a4caf24fca02eb84727db66f
-USDC_ISSUER=GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5
+USDC_ISSUER=GATALTGTWIOT6BUDBCZM3Q4OQ4BO2COLOAZ7IYSKPLC2PMSOPPGF5V56
 CETES_ISSUER=GC3CW7EDYRTWQ635VDIGY6S4ZUF5L6TQ7AA4MWS7LEQDBLUSZXV7UPS4
 OZ=target/oz-$OZ_REV
-KEEP=${USANCE_KEEP_LEDGERS:-2073600}
 REFLECTOR_FX=CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63
 REFLECTOR_DEX=CA7MY6TYNL5Z5H5FYGMN7YWSY3JIZG7LFY3DZ26EEGRBQ2UKTFWHD4ZJ
 CHAINLINK=CBUF6IADAWPWIDWRTHJNINKXHG2UTIQ6TU2F2HRAXWAI7OT3KJPKK6O4
@@ -46,28 +45,6 @@ account() {
     --signers "[{\"External\":[\"$ED\",\"$ed\"]},{\"External\":[\"$PQ\",\"$pq\"]}]"
 }
 
-extended() {
-  local tx step
-  for step in $((KEEP / 4)) $((KEEP / 2)) $((KEEP * 3 / 4)) "$KEEP"; do
-    tx=$(stellar contract extend "${NET[@]}" --source "$PAYER" --ledgers-to-extend "$step" \
-      --durability persistent --build-only "$@")
-    tx=$(stellar tx simulate "${NET[@]}" --source "$PAYER" <<<"$tx")
-    send "$tx" >/dev/null
-  done
-}
-
-keep_alive() {
-  local id hash seen=" $CLAIM "
-  for id in "$@"; do
-    hash=$(stellar contract info hash "${NET[@]}" --contract-id "$id")
-    case "$seen" in *" $hash "*) ;; *) seen="$seen$hash " ;; esac
-    extended --contract-id "$id" >/dev/null
-  done
-  for hash in $seen; do
-    extended --wasm-hash "$hash" >/dev/null
-  done
-}
-
 source_cfg() {
   printf '{"contract":"%s","feed":%s,"decimals":%s,"max_age":%s}' "$@"
 }
@@ -91,14 +68,11 @@ CLAIM=$(stellar contract upload "${NET[@]}" --source "$PAYER" --wasm "$WASM/usan
 GUARD=$(deploy usance_oracle_guard -- --admin "$TIMELOCK" --guardian "$GUARDIAN")
 AUCTION=$(deploy usance_auction -- --admin "$TIMELOCK" --guardian "$GUARDIAN" --oracle "$GUARD")
 LOCKER=$(deploy usance_locker -- --admin "$TIMELOCK" --guardian "$GUARDIAN" --auction "$AUCTION" --claim_wasm "$CLAIM")
-INDEX=$(jq -nc --arg a "$AUCTION" --arg u "$USDC" --arg c "$CETES" \
-  '{auction:$a,purchase_token:$u,collaterals:[$c],lookback:2592000,weight_cap:"100000000000",min_auctions:3,min_volume:"0"}')
-RATE_FEED=$(deploy usance_rate_feed -- --index "$INDEX")
-log "guard $GUARD, auction $AUCTION, locker $LOCKER, rate feed $RATE_FEED, claim token Wasm $CLAIM"
+log "guard $GUARD, auction $AUCTION, locker $LOCKER, claim token Wasm $CLAIM"
 
 BEFORE=$(curl -s "https://horizon-testnet.stellar.org/accounts/$(stellar keys address "$PAYER")" | jq -r '[.balances[] | select(.asset_type=="native")][0].balance')
 if [ "$KEEP" -gt 0 ]; then
-  keep_alive "$ED" "$PQ" "$ADMIN" "$GUARDIAN" "$BACKUP" "$TIMELOCK" "$GUARD" "$AUCTION" "$LOCKER" "$RATE_FEED"
+  keep_alive "$ED" "$PQ" "$ADMIN" "$GUARDIAN" "$BACKUP" "$TIMELOCK" "$GUARD" "$AUCTION" "$LOCKER"
 fi
 AFTER=$(curl -s "https://horizon-testnet.stellar.org/accounts/$(stellar keys address "$PAYER")" | jq -r '[.balances[] | select(.asset_type=="native")][0].balance')
 log "every instance and code entry extended to $KEEP ledgers ahead: $(echo "$BEFORE - $AFTER" | bc) XLM"
@@ -109,7 +83,7 @@ if authorised admin "$ADMIN" "$AUCTION" set_locker --locker "$LOCKER" >/dev/null
 fi
 log "the admin cannot change the auction directly"
 
-USDC_CFG="{\"sources\":[$(source_cfg "$REFLECTOR_FX" '{"Sep40":{"Other":"USDC"}}' 14 900),$(source_cfg "$CHAINLINK" "{\"Chainlink\":\"01a80ff216000332$(printf '0%.0s' {1..48})\"}" 18 90000),$(source_cfg "$REFLECTOR_DEX" "{\"Sep40\":{\"Stellar\":\"$USDC\"}}" 8 90000)],\"quorum\":2,\"max_spread_bps\":200,\"limit\":{\"Cap\":{\"price\":\"150000000000000\",\"growth_bps\":1000}}}"
+USDC_CFG="{\"sources\":[$(source_cfg "$REFLECTOR_FX" '{"Sep40":{"Other":"USDC"}}' 14 900),$(source_cfg "$CHAINLINK" "{\"Chainlink\":\"01a80ff216000332$(printf '0%.0s' {1..48})\"}" 18 90000)],\"quorum\":2,\"max_spread_bps\":200,\"limit\":{\"Cap\":{\"price\":\"150000000000000\",\"growth_bps\":1000}}}"
 CETES_NOW=$(stellar contract invoke "${NET[@]}" --source "$PAYER" --id "$REFLECTOR_DEX" --send no -- \
   lastprice --asset '{"Other":"CETES"}' 2>&1 | grep -oE 'price.{0,40}hi: 0, lo: [0-9]+' | grep -oE '[0-9]+$' || true)
 if [ -z "$CETES_NOW" ]; then
@@ -179,7 +153,7 @@ CLAIM_WASM=$CLAIM
 ORACLE_GUARD=$GUARD
 AUCTION=$AUCTION
 LOCKER=$LOCKER
-RATE_FEED=$RATE_FEED
+USDC=$USDC
 KEEP_ALIVE_XLM=$(echo "$BEFORE - $AFTER" | bc)
 QUEUE_SET_LOCKER_TX=$QUEUE_LOCKER
 QUEUE_USDC_SOURCES_TX=$QUEUE_USDC

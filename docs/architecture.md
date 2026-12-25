@@ -22,7 +22,9 @@ services  ->  packages/sdk  ->  contract interfaces
 indexer, api  ->  packages/store
 ```
 
-Nothing in `contracts/` depends on TypeScript. Apps and services never talk to a contract except through `packages/sdk`. Services never import each other: the indexer writes the tables `packages/store` defines (schema, migrations, codecs) and the API reads them.
+Nothing in `contracts/` depends on TypeScript. Apps and services never talk to a contract except through `packages/sdk`. Services never import each other: the indexer writes the tables `packages/store` defines (schema, migrations, codecs) and the API reads them. The keeper asks the API over HTTP which vault offers are queued and who holds vault claims, and checks each answer on chain before it acts, so a wrong answer can cost at most a simulation.
+
+Types that cross contracts live in `contracts/interfaces` (the auction's orders and auctions, the locker's series, the part of Blend's pool the vault calls). Blend's own Wasm, fetched from Testnet and checked by hash, is vendored in `contracts/lend_vault/blend` and used only by tests.
 
 ## Contracts: functional core, thin contract shell
 

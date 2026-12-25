@@ -18,4 +18,8 @@ export interface ChainReader {
   balance(): Promise<bigint>;
   roles(contract: string): Promise<Roles[]>;
   claimSupply(token: string): Promise<bigint>;
+  sealed(auctionId: number, orderId: number): Promise<Uint8Array | null>;
+  vaultPosition(auctionId: number, orderId: number): Promise<string | null>;
+  vaultQueued(lender: string, scheduleId: number, slot: number): Promise<boolean>;
+  vaultClaims(lender: string, seriesId: number): Promise<bigint>;
 }

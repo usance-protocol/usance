@@ -1,6 +1,6 @@
 #![no_std]
 
-mod commitment;
+pub mod commitment;
 mod contract;
 mod errors;
 mod events;
@@ -17,5 +17,5 @@ pub use contract::{AuctionContract, AuctionContractClient};
 pub use errors::Error;
 pub use types::{
     Auction, AuctionConfig, AuctionStatus, Calendar, ClearingResult, Market, Order, OrderStatus,
-    Phase, Schedule, Side, Terms, Window,
+    Origin, Phase, Schedule, Side, Terms, Window,
 };
