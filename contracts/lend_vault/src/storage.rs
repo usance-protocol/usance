@@ -1,4 +1,4 @@
-use soroban_sdk::{contracttype, Address, Env};
+use soroban_sdk::{contracttype, Address, BytesN, Env};
 use usance_interfaces::ttl;
 
 use crate::types::{Account, Position, Queued, VaultConfig};
@@ -15,8 +15,9 @@ enum DataKey {
     Paid,
     Account(Address),
     Queued(Address, u32, u32),
-    Position(u32, u32),
+    Position(u32, BytesN<32>),
     Claims(Address, u32),
+    Reserved(BytesN<32>),
 }
 
 pub fn config(e: &Env) -> VaultConfig {
@@ -113,14 +114,36 @@ pub fn set_queued(e: &Env, lender: &Address, schedule_id: u32, slot: u32, queued
     ttl::extend_user(e, &key);
 }
 
+pub fn reserved(e: &Env, commitment: &BytesN<32>) -> bool {
+    e.storage()
+        .persistent()
+        .has(&DataKey::Reserved(commitment.clone()))
+}
+
+pub fn reserve(e: &Env, commitment: &BytesN<32>, lender: &Address) {
+    let key = DataKey::Reserved(commitment.clone());
+    e.storage().persistent().set(&key, lender);
+    ttl::extend_user(e, &key);
+}
+
+pub fn keep_reserved(e: &Env, commitment: &BytesN<32>) {
+    ttl::extend_user(e, &DataKey::Reserved(commitment.clone()));
+}
+
+pub fn release(e: &Env, commitment: &BytesN<32>) {
+    e.storage()
+        .persistent()
+        .remove(&DataKey::Reserved(commitment.clone()));
+}
+
 pub fn remove_queued(e: &Env, lender: &Address, schedule_id: u32, slot: u32) {
     e.storage()
         .persistent()
         .remove(&DataKey::Queued(lender.clone(), schedule_id, slot));
 }
 
-pub fn position(e: &Env, auction_id: u32, order_id: u32) -> Option<Position> {
-    let key = DataKey::Position(auction_id, order_id);
+pub fn position(e: &Env, auction_id: u32, commitment: &BytesN<32>) -> Option<Position> {
+    let key = DataKey::Position(auction_id, commitment.clone());
     let position = e.storage().persistent().get(&key);
     if position.is_some() {
         ttl::extend_user(e, &key);
@@ -128,16 +151,16 @@ pub fn position(e: &Env, auction_id: u32, order_id: u32) -> Option<Position> {
     position
 }
 
-pub fn set_position(e: &Env, auction_id: u32, order_id: u32, position: &Position) {
-    let key = DataKey::Position(auction_id, order_id);
+pub fn set_position(e: &Env, auction_id: u32, commitment: &BytesN<32>, position: &Position) {
+    let key = DataKey::Position(auction_id, commitment.clone());
     e.storage().persistent().set(&key, position);
     ttl::extend_user(e, &key);
 }
 
-pub fn remove_position(e: &Env, auction_id: u32, order_id: u32) {
+pub fn remove_position(e: &Env, auction_id: u32, commitment: &BytesN<32>) {
     e.storage()
         .persistent()
-        .remove(&DataKey::Position(auction_id, order_id));
+        .remove(&DataKey::Position(auction_id, commitment.clone()));
 }
 
 pub fn claims(e: &Env, lender: &Address, series_id: u32) -> i128 {

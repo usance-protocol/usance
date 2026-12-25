@@ -1,4 +1,4 @@
-use soroban_sdk::{contractevent, Address};
+use soroban_sdk::{contractevent, Address, BytesN};
 
 #[contractevent]
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -46,7 +46,7 @@ pub struct OfferCommitted {
     pub schedule_id: u32,
     pub slot: u32,
     pub auction_id: u32,
-    pub order_id: u32,
+    pub commitment: BytesN<32>,
     pub amount: i128,
     pub bond: i128,
     pub b_tokens: i128,
@@ -58,7 +58,7 @@ pub struct Collected {
     #[topic]
     pub lender: Address,
     pub auction_id: u32,
-    pub order_id: u32,
+    pub commitment: BytesN<32>,
     pub cash: i128,
     pub b_tokens: i128,
     pub claims: i128,

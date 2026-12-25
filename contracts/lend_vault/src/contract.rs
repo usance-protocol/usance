@@ -8,7 +8,7 @@ use stellar_access::access_control::{self as access_control, AccessControl};
 use stellar_contract_utils::pausable::{self as pausable, Pausable};
 use stellar_macros::{only_admin, only_role, when_not_paused};
 use usance_interfaces::{
-    auction::{AuctionClient, AuctionStatus, OrderStatus, Phase, Side},
+    auction::{AuctionClient, AuctionStatus, OrderKey, OrderStatus, Phase, Side},
     blend::BlendPoolClient,
     locker::SeriesClient,
 };
@@ -130,12 +130,16 @@ impl LendVault {
         if storage::queued(e, &lender, schedule_id, slot).is_some() {
             return Err(Error::AlreadyQueued);
         }
+        if storage::reserved(e, &commitment) {
+            return Err(Error::CommitmentTaken);
+        }
         let mut account = storage::account(e, &lender);
         if account.queued >= MAX_QUEUED {
             return Err(Error::TooManyQueued);
         }
         account.queued = step(account.queued, 1)?;
         storage::set_account(e, &lender, &account);
+        storage::reserve(e, &commitment, &lender);
         storage::set_queued(
             e,
             &lender,
@@ -165,9 +169,8 @@ impl LendVault {
         slot: u32,
     ) -> Result<(), Error> {
         lender.require_auth();
-        if storage::queued(e, &lender, schedule_id, slot).is_none() {
-            return Err(Error::NotQueued);
-        }
+        let queued = storage::queued(e, &lender, schedule_id, slot).ok_or(Error::NotQueued)?;
+        storage::release(e, &queued.commitment);
         storage::remove_queued(e, &lender, schedule_id, slot);
         let mut account = storage::account(e, &lender);
         account.queued = less(account.queued)?;
@@ -188,7 +191,7 @@ impl LendVault {
         lender: Address,
         schedule_id: u32,
         slot: u32,
-    ) -> Result<u32, Error> {
+    ) -> Result<BytesN<32>, Error> {
         let queued = storage::queued(e, &lender, schedule_id, slot).ok_or(Error::NotQueued)?;
         let config = storage::config(e);
         let market = AuctionClient::new(e, &config.auction);
@@ -218,17 +221,18 @@ impl LendVault {
         storage::set_account(e, &lender, &account);
         storage::remove_queued(e, &lender, schedule_id, slot);
         authorize_transfer(e, &config.asset, &config.auction, cash);
-        let order_id = market.commit_offer(
+        let key = market.commit_offer(
             &auction_id,
             &vault,
             &queued.amount,
             &queued.commitment,
             &queued.sealed,
         );
+        storage::keep_reserved(e, &key.commitment);
         storage::set_position(
             e,
             auction_id,
-            order_id,
+            &key.commitment,
             &Position {
                 lender: lender.clone(),
                 amount: queued.amount,
@@ -240,13 +244,13 @@ impl LendVault {
             schedule_id,
             slot,
             auction_id,
-            order_id,
+            commitment: key.commitment.clone(),
             amount: queued.amount,
             bond,
             b_tokens: burnt,
         }
         .publish(e);
-        Ok(order_id)
+        Ok(key.commitment)
     }
 
     /// Withdraws a committed offer during the commit window and puts the cash back in Blend. Never pausable.
@@ -254,26 +258,30 @@ impl LendVault {
         e: &Env,
         lender: Address,
         auction_id: u32,
-        order_id: u32,
+        commitment: BytesN<32>,
     ) -> Result<i128, Error> {
         lender.require_auth();
-        let position = storage::position(e, auction_id, order_id).ok_or(Error::PositionNotFound)?;
+        let position =
+            storage::position(e, auction_id, &commitment).ok_or(Error::PositionNotFound)?;
         if position.lender != lender {
             return Err(Error::NotOwner);
         }
         let config = storage::config(e);
-        AuctionClient::new(e, &config.auction).cancel_commit(&auction_id, &order_id);
+        let key = own_order(e, &commitment);
+        AuctionClient::new(e, &config.auction).cancel_commit(&auction_id, &key);
         let cash = add(position.amount, position.bond)?;
-        close(e, &config, &position, auction_id, order_id, cash, 0)
+        close(e, &config, &position, auction_id, &commitment, cash, 0)
     }
 
     /// Books a settled or refunded order for its lender: cash back to Blend, claims on record. Anyone may call. Never pausable.
-    pub fn collect(e: &Env, auction_id: u32, order_id: u32) -> Result<i128, Error> {
-        let position = storage::position(e, auction_id, order_id).ok_or(Error::PositionNotFound)?;
+    pub fn collect(e: &Env, auction_id: u32, commitment: BytesN<32>) -> Result<i128, Error> {
+        let position =
+            storage::position(e, auction_id, &commitment).ok_or(Error::PositionNotFound)?;
+        let key = own_order(e, &commitment);
         let config = storage::config(e);
         let market = AuctionClient::new(e, &config.auction);
         let auction = market.auction(&auction_id);
-        let mut order = market.order(&auction_id, &order_id);
+        let mut order = market.order(&auction_id, &key);
         if order.side != Side::Offer {
             return Err(Error::WrongMarket);
         }
@@ -282,17 +290,17 @@ impl LendVault {
                 return Err(Error::NotFinal)
             }
             (AuctionStatus::Cleared, OrderStatus::Revealed) => {
-                market.settle(&auction_id, &order_id);
+                market.settle(&auction_id, &key);
             }
             (_, OrderStatus::Committed | OrderStatus::Revealed | OrderStatus::Voided) => {
-                market.refund(&auction_id, &order_id);
+                market.refund(&auction_id, &key);
             }
             _ => {}
         }
-        order = market.order(&auction_id, &order_id);
+        order = market.order(&auction_id, &key);
         let (cash, face) = match order.status {
             OrderStatus::Settled => {
-                let fill = market.filled(&auction_id, &order_id);
+                let fill = market.filled(&auction_id, &key);
                 let result = market.result(&auction_id).ok_or(Error::NotFinal)?;
                 let face = claim_face(fill, result.rate_tick, auction.config.term_days)
                     .map_err(|_| Error::Arithmetic)?;
@@ -319,7 +327,7 @@ impl LendVault {
         if market.held(&config.asset, &vault) > 0 {
             market.withdraw_held(&config.asset, &vault, &vault);
         }
-        close(e, &config, &position, auction_id, order_id, cash, face)
+        close(e, &config, &position, auction_id, &commitment, cash, face)
     }
 
     /// Redeems a lender's matured claims through the locker and puts the USDC back in Blend. Anyone may call. Never pausable.
@@ -455,8 +463,8 @@ impl LendVault {
     }
 
     /// Returns the lender behind an auction order the vault placed.
-    pub fn position(e: &Env, auction_id: u32, order_id: u32) -> Option<Position> {
-        storage::position(e, auction_id, order_id)
+    pub fn position(e: &Env, auction_id: u32, commitment: BytesN<32>) -> Option<Position> {
+        storage::position(e, auction_id, &commitment)
     }
 
     /// Returns the claim tokens the vault holds for a lender in one series.
@@ -578,16 +586,24 @@ fn debit(e: &Env, lender: &Address, account: &mut Account, burnt: i128) -> Resul
     Ok(())
 }
 
+fn own_order(e: &Env, commitment: &BytesN<32>) -> OrderKey {
+    OrderKey {
+        owner: e.current_contract_address(),
+        commitment: commitment.clone(),
+    }
+}
+
 fn close(
     e: &Env,
     config: &VaultConfig,
     position: &Position,
     auction_id: u32,
-    order_id: u32,
+    commitment: &BytesN<32>,
     cash: i128,
     claims: i128,
 ) -> Result<i128, Error> {
-    storage::remove_position(e, auction_id, order_id);
+    storage::remove_position(e, auction_id, commitment);
+    storage::release(e, commitment);
     let minted = if cash > 0 {
         credit(e, config, &position.lender, cash)?
     } else {
@@ -606,7 +622,7 @@ fn close(
     Collected {
         lender: position.lender.clone(),
         auction_id,
-        order_id,
+        commitment: commitment.clone(),
         cash,
         b_tokens: minted,
         claims,

@@ -175,7 +175,13 @@ fn a_commit_blend_cannot_pay_fails_whole_and_the_offer_waits() {
         .vault
         .queued(&ada, &fixture.schedule_id, &0)
         .is_some());
-    assert_eq!(fixture.auction.auction(&id).next_order_id, 0);
+    assert_eq!(
+        fixture
+            .auction
+            .try_order(&id, &fixture.vault_order(&seal))
+            .err(),
+        Some(Ok(usance_auction::Error::OrderNotFound))
+    );
 }
 
 #[test]
@@ -183,27 +189,37 @@ fn every_list_a_lender_grows_is_bounded() {
     let fixture = Fixture::new();
     let ada = fixture.lender(2 * K);
     fixture.vault.deposit(&ada, &K);
-    let seal = fixture.seal_slot(0, &fixture.vault.address, Side::Offer, 300, 1);
+    let seal = |slot: u32| fixture.seal_slot(slot, &fixture.vault.address, Side::Offer, 300, 1);
     for slot in 0..26u32 {
         fixture.vault.queue_offer(
             &ada,
             &fixture.schedule_id,
             &slot,
             &(10 * UNIT),
-            &seal,
+            &seal(slot),
             &None,
         );
     }
     assert_eq!(
-        fixture
-            .vault
-            .try_queue_offer(&ada, &fixture.schedule_id, &26, &(10 * UNIT), &seal, &None),
+        fixture.vault.try_queue_offer(
+            &ada,
+            &fixture.schedule_id,
+            &26,
+            &(10 * UNIT),
+            &seal(26),
+            &None
+        ),
         Err(Ok(Error::TooManyQueued))
     );
     assert_eq!(
-        fixture
-            .vault
-            .try_queue_offer(&ada, &fixture.schedule_id, &0, &(10 * UNIT), &seal, &None),
+        fixture.vault.try_queue_offer(
+            &ada,
+            &fixture.schedule_id,
+            &0,
+            &(10 * UNIT),
+            &seal(0),
+            &None
+        ),
         Err(Ok(Error::AlreadyQueued))
     );
     let too_long = soroban_sdk::Bytes::from_array(&fixture.env, &[0u8; 1_025]);
@@ -214,7 +230,7 @@ fn every_list_a_lender_grows_is_bounded() {
             &fixture.schedule_id,
             &0,
             &(10 * UNIT),
-            &seal,
+            &seal(0),
             &Some(too_long)
         ),
         Err(Ok(Error::SealedTooLong))
@@ -245,9 +261,12 @@ fn an_unrevealed_vault_offer_costs_only_its_own_lenders_bond() {
         .auction
         .commit_bid(&id, &borrower, &K, &(1_200 * UNIT), &bid_seal, &None);
     fixture.to_reveal(0);
-    fixture
-        .auction
-        .reveal(&id, &bea_order, &300, &fixture.salt(2));
+    fixture.auction.reveal(
+        &id,
+        &fixture.vault_order(&bea_order),
+        &300,
+        &fixture.salt(2),
+    );
     fixture.auction.reveal(&id, &bid, &400, &fixture.salt(3));
     fixture.to_clear(0);
     fixture.auction.clear(&id);
@@ -345,4 +364,54 @@ fn a_queued_offer_commits_only_inside_its_own_slots_commit_window() {
         .vault
         .queued(&ada, &fixture.schedule_id, &1)
         .is_some());
+}
+
+#[test]
+fn a_lender_cannot_block_another_by_copying_a_queued_commitment() {
+    let fixture = Fixture::new();
+    let ada = fixture.lender(400 * K);
+    let mallory = fixture.lender(400 * K);
+    fixture.vault.deposit(&ada, &(400 * K));
+    fixture.vault.deposit(&mallory, &(400 * K));
+    let seal = fixture.seal_slot(0, &fixture.vault.address, Side::Offer, 300, 1);
+    let ciphertext = soroban_sdk::Bytes::from_array(&fixture.env, &[9u8; 64]);
+    fixture.vault.queue_offer(
+        &ada,
+        &fixture.schedule_id,
+        &0,
+        &(100 * K),
+        &seal,
+        &Some(ciphertext.clone()),
+    );
+    let copied = fixture
+        .vault
+        .queued(&ada, &fixture.schedule_id, &0)
+        .unwrap();
+    let mallory_queued = fixture.vault.try_queue_offer(
+        &mallory,
+        &fixture.schedule_id,
+        &0,
+        &K,
+        &copied.commitment,
+        &copied.sealed,
+    );
+    let id = fixture.open(0);
+    if mallory_queued.is_ok() {
+        let _ = fixture
+            .vault
+            .try_commit_queued(&mallory, &fixture.schedule_id, &0);
+    }
+
+    assert_eq!(
+        fixture
+            .vault
+            .try_commit_queued(&ada, &fixture.schedule_id, &0)
+            .map_err(|_| ()),
+        Ok(Ok(seal.clone()))
+    );
+    assert_eq!(fixture.vault.position(&id, &seal).unwrap().lender, ada);
+    assert_eq!(
+        mallory_queued.map_err(|error| error.ok()),
+        Err(Some(Error::CommitmentTaken))
+    );
 }
