@@ -99,7 +99,7 @@ fn a_sealed_ciphertext_is_kept_until_the_reveal_ends_published_once_and_capped()
     let lender = fixture.funded(2_000 * UNIT, 0);
     let sealed = fixture.seal(id, &lender, Side::Offer, 400, 1);
     let ciphertext = Bytes::from_array(&fixture.env, &[42u8; 300]);
-    let order_id = fixture.client.commit_offer(
+    let key = fixture.client.commit_offer(
         &id,
         &lender,
         &(100 * UNIT),
@@ -109,7 +109,7 @@ fn a_sealed_ciphertext_is_kept_until_the_reveal_ends_published_once_and_capped()
     let committed = Committed {
         auction_id: id,
         owner: lender.clone(),
-        order_id,
+        commitment: key.commitment.clone(),
         side: Side::Offer,
         amount: 100 * UNIT,
         collateral: 0,
@@ -123,12 +123,9 @@ fn a_sealed_ciphertext_is_kept_until_the_reveal_ends_published_once_and_capped()
         .filter_by_contract(&fixture.client.address)
         .events()
         .contains(&committed.to_xdr(&fixture.env, &fixture.client.address)));
-    assert_eq!(
-        fixture.client.sealed(&id, &order_id),
-        Some(ciphertext.clone())
-    );
+    assert_eq!(fixture.client.sealed(&id, &key), Some(ciphertext.clone()));
     fixture.in_reveal_phase();
-    assert_eq!(fixture.client.sealed(&id, &order_id), Some(ciphertext));
+    assert_eq!(fixture.client.sealed(&id, &key), Some(ciphertext));
 
     let too_long = Bytes::from_array(&fixture.env, &[1u8; 1_025]);
     let next = fixture.create(&{

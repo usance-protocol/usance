@@ -12,7 +12,8 @@ use usance_locker::{LockerContract, LockerContractClient};
 
 use crate::{
     commitment::{commitment, Key},
-    AuctionConfig, AuctionContract, AuctionContractClient, Error, Origin, Side, Terms, Window,
+    AuctionConfig, AuctionContract, AuctionContractClient, Error, OrderKey, Origin, Side, Terms,
+    Window,
 };
 
 pub mod claim_wasm {
@@ -258,7 +259,7 @@ impl Fixture {
         })
     }
 
-    pub fn offer(&self, id: u32, amount: i128, tick: u32) -> (Address, u32) {
+    pub fn offer(&self, id: u32, amount: i128, tick: u32) -> (Address, OrderKey) {
         let lender = self.funded(2 * amount, 0);
         let sealed = self.seal(id, &lender, Side::Offer, tick, 1);
         let order_id = self
@@ -267,7 +268,7 @@ impl Fixture {
         (lender, order_id)
     }
 
-    pub fn bid(&self, id: u32, amount: i128, tick: u32) -> (Address, u32) {
+    pub fn bid(&self, id: u32, amount: i128, tick: u32) -> (Address, OrderKey) {
         let collateral = amount * 12 / 10;
         let borrower = self.funded(amount, collateral);
         let sealed = self.seal(id, &borrower, Side::Bid, tick, 1);
@@ -282,8 +283,8 @@ impl Fixture {
         let (lender, offer) = self.offer(id, 1_000 * UNIT, 400);
         let (borrower, bid) = self.bid(id, 1_000 * UNIT, 400);
         self.in_reveal_phase();
-        self.reveal(id, offer, 400);
-        self.reveal(id, bid, 400);
+        self.reveal(id, &offer, 400);
+        self.reveal(id, &bid, 400);
         self.after_reveal();
         self.client.clear(&id);
         self.client.settle(&id, &offer);
@@ -299,8 +300,8 @@ impl Fixture {
         self.set_time(START + 21 * HOUR);
     }
 
-    pub fn reveal(&self, id: u32, order_id: u32, tick: u32) {
-        self.client.reveal(&id, &order_id, &tick, &self.salt(1));
+    pub fn reveal(&self, id: u32, key: &OrderKey, tick: u32) {
+        self.client.reveal(&id, key, &tick, &self.salt(1));
     }
 
     pub fn after_reveal(&self) {

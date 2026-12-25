@@ -2,14 +2,14 @@ use soroban_sdk::{contracttype, Address, Bytes, Env};
 use usance_fenwick::NodeStore;
 use usance_interfaces::ttl;
 
-use crate::types::{Auction, Calendar, ClearingResult, Market, Order, Side};
+use crate::types::{Auction, Calendar, ClearingResult, Market, Order, OrderKey, Side};
 
 #[contracttype]
 #[derive(Clone)]
 enum DataKey {
     NextAuctionId,
     Auction(u32),
-    Order(u32, u32),
+    Order(u32, OrderKey),
     Node(u32, Side, u32),
     Result(u32),
     Reserve(Address),
@@ -21,7 +21,7 @@ enum DataKey {
     Market(Address, Address, u32),
     Schedule(u32),
     Opened(u32, u32),
-    Sealed(u32, u32),
+    Sealed(u32, OrderKey),
 }
 
 pub fn extend_instance(env: &Env) {
@@ -153,8 +153,14 @@ pub fn set_auction(env: &Env, auction_id: u32, auction: &Auction) {
     ttl::extend_shared(env, &key);
 }
 
-pub fn get_order(env: &Env, auction_id: u32, order_id: u32) -> Option<Order> {
-    let key = DataKey::Order(auction_id, order_id);
+pub fn has_order(env: &Env, auction_id: u32, order: &OrderKey) -> bool {
+    env.storage()
+        .persistent()
+        .has(&DataKey::Order(auction_id, order.clone()))
+}
+
+pub fn get_order(env: &Env, auction_id: u32, order: &OrderKey) -> Option<Order> {
+    let key = DataKey::Order(auction_id, order.clone());
     let order = env.storage().persistent().get(&key);
     if order.is_some() {
         ttl::extend_user(env, &key);
@@ -162,15 +168,15 @@ pub fn get_order(env: &Env, auction_id: u32, order_id: u32) -> Option<Order> {
     order
 }
 
-pub fn set_order(env: &Env, auction_id: u32, order_id: u32, order: &Order) {
-    let key = DataKey::Order(auction_id, order_id);
+pub fn set_order(env: &Env, auction_id: u32, order_key: &OrderKey, order: &Order) {
+    let key = DataKey::Order(auction_id, order_key.clone());
     env.storage().persistent().set(&key, order);
     ttl::extend_user(env, &key);
 }
 
 // Ledger time is never a deadline here: the entry only has to outlive the reveal window, so assume one-second ledgers.
-pub fn set_sealed(env: &Env, auction_id: u32, order_id: u32, sealed: &Bytes, until: u64) {
-    let key = DataKey::Sealed(auction_id, order_id);
+pub fn set_sealed(env: &Env, auction_id: u32, order: &OrderKey, sealed: &Bytes, until: u64) {
+    let key = DataKey::Sealed(auction_id, order.clone());
     let seconds = until.saturating_sub(env.ledger().timestamp());
     let ledgers = u32::try_from(seconds)
         .unwrap_or(u32::MAX)
@@ -179,16 +185,16 @@ pub fn set_sealed(env: &Env, auction_id: u32, order_id: u32, sealed: &Bytes, unt
     env.storage().temporary().extend_ttl(&key, ledgers, ledgers);
 }
 
-pub fn get_sealed(env: &Env, auction_id: u32, order_id: u32) -> Option<Bytes> {
+pub fn get_sealed(env: &Env, auction_id: u32, order: &OrderKey) -> Option<Bytes> {
     env.storage()
         .temporary()
-        .get(&DataKey::Sealed(auction_id, order_id))
+        .get(&DataKey::Sealed(auction_id, order.clone()))
 }
 
-pub fn remove_order(env: &Env, auction_id: u32, order_id: u32) {
+pub fn remove_order(env: &Env, auction_id: u32, order: &OrderKey) {
     env.storage()
         .persistent()
-        .remove(&DataKey::Order(auction_id, order_id));
+        .remove(&DataKey::Order(auction_id, order.clone()));
 }
 
 pub fn get_result(env: &Env, auction_id: u32) -> Option<ClearingResult> {

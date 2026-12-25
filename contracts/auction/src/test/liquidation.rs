@@ -91,13 +91,13 @@ fn a_default_with_a_shortfall_pays_every_holder_the_same_share() {
     let (defaulter, unpaid_bid) = fixture.bid(id, 2 * K, 400);
     let orders = [small_offer, large_offer, paid_bid, unpaid_bid];
     fixture.in_reveal_phase();
-    for order in orders {
+    for order in &orders {
         fixture.reveal(id, order, 400);
     }
     fixture.after_reveal();
     fixture.client.clear(&id);
-    for order in orders {
-        fixture.client.settle(&id, &order);
+    for order in &orders {
+        fixture.client.settle(&id, order);
     }
     let locker = &fixture.locker;
     let debt = locker.obligation(&id, &payer).debt;
@@ -166,13 +166,13 @@ fn a_sale_starts_only_on_an_unsafe_loan_with_a_working_price_under_the_cap() {
     let offer = fixture.offer(id, 3 * K, 400).1;
     let bids = [2 * K, K].map(|amount| fixture.bid(id, amount, 400));
     fixture.in_reveal_phase();
-    for order in [offer, bids[0].1, bids[1].1] {
+    for order in [&offer, &bids[0].1, &bids[1].1] {
         fixture.reveal(id, order, 400);
     }
     fixture.after_reveal();
     fixture.client.clear(&id);
-    for order in [offer, bids[0].1, bids[1].1] {
-        fixture.client.settle(&id, &order);
+    for order in [&offer, &bids[0].1, &bids[1].1] {
+        fixture.client.settle(&id, order);
     }
     fixture.oracle.set_price(&85_000_000_000_000);
     let locker = &fixture.locker;

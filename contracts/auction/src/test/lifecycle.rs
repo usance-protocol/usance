@@ -3,7 +3,7 @@ use soroban_sdk::Address;
 use usance_locker::Error as LockerError;
 
 use super::setup::{Fixture, HOUR, MATURITY, START, UNIT, WINDOW_END};
-use crate::{AuctionStatus, Error, Phase, Side};
+use crate::{AuctionStatus, Error, OrderKey, Phase, Side};
 
 const K: i128 = 1_000 * UNIT;
 const BOND: i128 = 5 * UNIT;
@@ -41,10 +41,10 @@ fn a_loan_runs_from_sealed_bids_to_redemption_at_par() {
     fixture.in_reveal_phase();
     assert_eq!(fixture.client.phase(&id), Phase::Reveal);
     for ((_, order), (_, tick)) in offers.iter().zip(OFFERS) {
-        fixture.reveal(id, *order, tick);
+        fixture.reveal(id, order, tick);
     }
     for ((_, order), (_, tick)) in bids.iter().zip(BIDS) {
-        fixture.reveal(id, *order, tick);
+        fixture.reveal(id, order, tick);
     }
     assert_eq!(
         fixture.client.revealed_total(&id, &Side::Offer),
@@ -68,7 +68,7 @@ fn a_loan_runs_from_sealed_bids_to_redemption_at_par() {
     let params = fixture.locker.series(&id).params;
     assert_eq!((params.maturity, params.window_end), (MATURITY, WINDOW_END));
 
-    let settle = |orders: &[(Address, u32); 3]| {
+    let settle = |orders: &[(Address, OrderKey); 3]| {
         orders
             .clone()
             .map(|(_, order)| fixture.client.settle(&id, &order))
@@ -175,7 +175,7 @@ fn the_result_does_not_depend_on_who_reveals_first() {
         }
         fixture.in_reveal_phase();
         for (order, tick) in orders {
-            fixture.reveal(id, order, tick);
+            fixture.reveal(id, &order, tick);
         }
         fixture.after_reveal();
         fixture.client.clear(&id);
@@ -194,8 +194,8 @@ fn a_failed_or_cancelled_auction_returns_every_token_to_its_owner() {
         let (silent_lender, silent_offer) = fixture.offer(id, K, 100);
         let (silent_borrower, silent_bid) = fixture.bid(id, K, 900);
         fixture.in_reveal_phase();
-        fixture.reveal(id, offer, 300);
-        fixture.reveal(id, bid, 300);
+        fixture.reveal(id, &offer, 300);
+        fixture.reveal(id, &bid, 300);
 
         if cancelled {
             fixture.client.cancel_auction(&id, &fixture.guardian);

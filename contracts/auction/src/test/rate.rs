@@ -34,10 +34,10 @@ fn the_feed_counts_what_the_auction_cleared_and_nothing_else() {
     assert_eq!(refused(cleared), FeedError::NotCleared);
 
     fixture.in_reveal_phase();
-    fixture.reveal(cleared, cheap, 300);
-    fixture.reveal(cleared, offer, 350);
-    fixture.reveal(cleared, bid, 450);
-    fixture.reveal(failed, lone, 350);
+    fixture.reveal(cleared, &cheap, 300);
+    fixture.reveal(cleared, &offer, 350);
+    fixture.reveal(cleared, &bid, 450);
+    fixture.reveal(failed, &lone, 350);
     fixture.after_reveal();
     assert_eq!(refused(cleared), FeedError::NotCleared);
     fixture.client.clear(&cleared);

@@ -1,4 +1,4 @@
-use soroban_sdk::{contractevent, Address, Bytes};
+use soroban_sdk::{contractevent, Address, Bytes, BytesN};
 
 use crate::types::{AuctionConfig, Schedule, Side, Terms};
 
@@ -17,7 +17,7 @@ pub struct Committed {
     pub auction_id: u32,
     #[topic]
     pub owner: Address,
-    pub order_id: u32,
+    pub commitment: BytesN<32>,
     pub side: Side,
     pub amount: i128,
     pub collateral: i128,
@@ -32,7 +32,7 @@ pub struct CommitCancelled {
     pub auction_id: u32,
     #[topic]
     pub owner: Address,
-    pub order_id: u32,
+    pub commitment: BytesN<32>,
 }
 
 #[contractevent]
@@ -42,7 +42,7 @@ pub struct Revealed {
     pub auction_id: u32,
     #[topic]
     pub owner: Address,
-    pub order_id: u32,
+    pub commitment: BytesN<32>,
     pub side: Side,
     pub rate_tick: u32,
     pub amount: i128,
@@ -55,7 +55,7 @@ pub struct Voided {
     pub auction_id: u32,
     #[topic]
     pub owner: Address,
-    pub order_id: u32,
+    pub commitment: BytesN<32>,
 }
 
 #[contractevent]
@@ -82,7 +82,7 @@ pub struct Refunded {
     pub auction_id: u32,
     #[topic]
     pub owner: Address,
-    pub order_id: u32,
+    pub commitment: BytesN<32>,
     pub bond_forfeited: i128,
 }
 
@@ -116,7 +116,7 @@ pub struct Settled {
     pub auction_id: u32,
     #[topic]
     pub owner: Address,
-    pub order_id: u32,
+    pub commitment: BytesN<32>,
     pub side: Side,
     pub fill: i128,
     pub obligation: i128,

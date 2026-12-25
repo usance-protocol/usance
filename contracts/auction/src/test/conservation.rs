@@ -117,7 +117,7 @@ proptest! {
         }
         for (_, order, tick, action) in &placed {
             if matches!(action, Action::Reveal) {
-                fixture.reveal(id, *order, *tick);
+                fixture.reveal(id, order, *tick);
             }
         }
         fixture.oracle.set_failing(&false);

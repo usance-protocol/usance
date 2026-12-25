@@ -152,7 +152,7 @@ fn nothing_opens_on_a_paused_market_a_broken_price_a_paused_auction_or_an_ended_
     fixture.set_time(START + HOUR);
     let (_, offer) = fixture.offer(id, 1_000 * UNIT, 400);
     fixture.in_reveal_phase();
-    fixture.reveal(id, offer, 400);
+    fixture.reveal(id, &offer, 400);
     fixture.after_reveal();
     assert_eq!(fixture.client.clear(&id), AuctionStatus::Failed);
     assert_eq!(fixture.client.refund(&id, &offer), 0);
