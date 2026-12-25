@@ -1,5 +1,13 @@
 import type { contract } from "@stellar/stellar-sdk";
-import { auction, claimToken, locker, oracleGuard, rateFeed, timelock } from "@usance/sdk";
+import {
+  auction,
+  claimToken,
+  lendVault,
+  locker,
+  oracleGuard,
+  rateFeed,
+  timelock,
+} from "@usance/sdk";
 
 import type { Complete, Decoded, Source } from "../domain/events.js";
 
@@ -87,6 +95,13 @@ export function decoder(network: Network): Decoder {
       }
       case "timelock": {
         const client = new timelock.Client(options);
+        return (topics, value) => {
+          const event = client.parseEvent(topics, value);
+          return event && isComplete(client.spec, event) ? { source, event } : undefined;
+        };
+      }
+      case "lendVault": {
+        const client = new lendVault.Client(options);
         return (topics, value) => {
           const event = client.parseEvent(topics, value);
           return event && isComplete(client.spec, event) ? { source, event } : undefined;

@@ -30,6 +30,7 @@ export interface OrderRow {
   obligation: bigint | null;
   fee: bigint | null;
   bondForfeited: bigint | null;
+  sealed: string | null;
 }
 
 export interface SeriesRow {
@@ -126,4 +127,42 @@ export interface SlotRow {
   scheduleId: number;
   slot: number;
   auctionId: number;
+}
+
+export interface VaultAccountRow {
+  lender: string;
+  bTokens: bigint;
+  blndPaid: bigint;
+}
+
+export type QueuedStatus = "Queued" | "Cancelled" | "Committed";
+
+export interface VaultQueuedRow {
+  queuedEvent: string;
+  lender: string;
+  scheduleId: number;
+  slot: number;
+  amount: bigint;
+  status: QueuedStatus;
+  auctionId: number | null;
+  orderId: number | null;
+}
+
+export type PositionStatus = "Open" | "Collected";
+
+export interface VaultPositionRow {
+  auctionId: number;
+  orderId: number;
+  lender: string;
+  amount: bigint;
+  bond: bigint;
+  status: PositionStatus;
+  cash: bigint | null;
+  claims: bigint | null;
+}
+
+export interface VaultClaimRow {
+  lender: string;
+  seriesId: number;
+  claims: bigint;
 }

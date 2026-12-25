@@ -23,6 +23,7 @@ const contracts: Contracts = {
   rateFeed: fixture.rateFeed,
   oracleGuard: silent(),
   timelock: silent(),
+  lendVault: silent(),
 };
 const FIRST = Math.min(...rawEvents.map((event) => event.ledger));
 const LAST = Math.max(...rawEvents.map((event) => event.ledger));

@@ -45,6 +45,7 @@ export interface OrdersTable {
   obligation: string | null;
   fee: string | null;
   bond_forfeited: string | null;
+  sealed: string | null;
 }
 
 export interface SeriesTable {
@@ -141,6 +142,40 @@ export interface CalendarSlotsTable {
   auction_id: string;
 }
 
+export interface VaultAccountsTable {
+  lender: string;
+  b_tokens: string;
+  blnd_paid: string;
+}
+
+export interface VaultQueuedTable {
+  queued_event: string;
+  lender: string;
+  schedule_id: string;
+  slot: string;
+  amount: string;
+  status: string;
+  auction_id: string | null;
+  order_id: string | null;
+}
+
+export interface VaultPositionsTable {
+  auction_id: string;
+  order_id: string;
+  lender: string;
+  amount: string;
+  bond: string;
+  status: string;
+  cash: string | null;
+  claims: string | null;
+}
+
+export interface VaultClaimsTable {
+  lender: string;
+  series_id: string;
+  claims: string;
+}
+
 export interface Database {
   events: EventsTable;
   meta: MetaTable;
@@ -158,6 +193,10 @@ export interface Database {
   market_terms: MarketTermsTable;
   calendars: CalendarsTable;
   calendar_slots: CalendarSlotsTable;
+  vault_accounts: VaultAccountsTable;
+  vault_queued: VaultQueuedTable;
+  vault_positions: VaultPositionsTable;
+  vault_claims: VaultClaimsTable;
 }
 
 export const PROJECTION_TABLES = [
@@ -174,4 +213,8 @@ export const PROJECTION_TABLES = [
   "market_terms",
   "calendars",
   "calendar_slots",
+  "vault_accounts",
+  "vault_queued",
+  "vault_positions",
+  "vault_claims",
 ] as const;

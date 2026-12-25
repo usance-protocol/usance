@@ -29,6 +29,11 @@ import {
   series,
   status,
   termParam,
+  queuedQuery,
+  vaultClaim,
+  vaultClaimsQuery,
+  vaultLender,
+  vaultQueued,
 } from "../domain/schemas.js";
 import type { Reads } from "../ports/reads.js";
 
@@ -156,6 +161,30 @@ export async function buildApp(reads: Reads, options: HttpOptions): Promise<Fast
   );
 
   api.get("/v1/status", { schema: { response: { 200: status } } }, async () => reads.status());
+
+  api.get(
+    "/v1/vault/queued",
+    {
+      schema: { querystring: queuedQuery, response: { 200: page(vaultQueued) } },
+    },
+    async (request) => reads.vaultQueued(request.query)
+  );
+
+  api.get(
+    "/v1/vault/claims",
+    {
+      schema: { querystring: vaultClaimsQuery, response: { 200: page(vaultClaim) } },
+    },
+    async (request) => reads.vaultClaims(request.query)
+  );
+
+  api.get(
+    "/v1/vault/lenders/:address",
+    {
+      schema: { params: addressParam, response: { 200: vaultLender } },
+    },
+    async (request) => reads.vaultLender(request.params.address)
+  );
 
   api.get("/health", { schema: { hide: true } }, async (_request, reply) => {
     const ok = await reads.alive().catch((error: unknown) => {

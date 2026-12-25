@@ -22,6 +22,12 @@ import type {
   SeriesRow,
   Side,
   SlotRow,
+  VaultAccountRow,
+  VaultClaimRow,
+  VaultPositionRow,
+  VaultQueuedRow,
+  QueuedStatus,
+  PositionStatus,
 } from "../../domain/rows.js";
 import type { Archive, ArchivedEvent, Deployment, Folder, Window } from "../../ports/archive.js";
 import type { Projection } from "../../ports/projection.js";
@@ -58,6 +64,8 @@ const ORDER_STATUSES: readonly OrderStatus[] = [
 ];
 const OBLIGATION_STATUSES: readonly ObligationStatus[] = ["Open", "Repaid", "Liquidated"];
 const SIDES: readonly Side[] = ["Offer", "Bid"];
+const QUEUED_STATUSES: readonly QueuedStatus[] = ["Queued", "Cancelled", "Committed"];
+const POSITION_STATUSES: readonly PositionStatus[] = ["Open", "Collected"];
 
 function oneOf<T extends string>(values: readonly T[], value: string): T {
   const found = values.find((candidate) => candidate === value);
@@ -128,6 +136,7 @@ class PostgresProjection implements Projection {
         obligation: maybeBig(row.obligation),
         fee: maybeBig(row.fee),
         bondForfeited: maybeBig(row.bond_forfeited),
+        sealed: row.sealed,
       }
     );
   }
@@ -147,6 +156,7 @@ class PostgresProjection implements Projection {
       obligation: maybeText(row.obligation),
       fee: maybeText(row.fee),
       bond_forfeited: maybeText(row.bondForfeited),
+      sealed: row.sealed,
     };
     await this.tx
       .insertInto("orders")
@@ -456,6 +466,131 @@ class PostgresProjection implements Projection {
         slot: text(row.slot),
         auction_id: text(row.auctionId),
       })
+      .execute();
+  }
+
+  async vaultAccount(lender: string): Promise<VaultAccountRow | undefined> {
+    const row = await this.tx
+      .selectFrom("vault_accounts")
+      .selectAll()
+      .where("lender", "=", lender)
+      .executeTakeFirst();
+    return row && { lender: row.lender, bTokens: big(row.b_tokens), blndPaid: big(row.blnd_paid) };
+  }
+
+  async putVaultAccount(row: VaultAccountRow) {
+    const values = {
+      lender: row.lender,
+      b_tokens: text(row.bTokens),
+      blnd_paid: text(row.blndPaid),
+    };
+    await this.tx
+      .insertInto("vault_accounts")
+      .values(values)
+      .onConflict((oc) => oc.column("lender").doUpdateSet(values))
+      .execute();
+  }
+
+  async queuedOpen(
+    lender: string,
+    scheduleId: number,
+    slot: number
+  ): Promise<VaultQueuedRow | undefined> {
+    const row = await this.tx
+      .selectFrom("vault_queued")
+      .selectAll()
+      .where("lender", "=", lender)
+      .where("schedule_id", "=", text(scheduleId))
+      .where("slot", "=", text(slot))
+      .where("status", "=", "Queued")
+      .executeTakeFirst();
+    return (
+      row && {
+        queuedEvent: row.queued_event,
+        lender: row.lender,
+        scheduleId: num(row.schedule_id),
+        slot: num(row.slot),
+        amount: big(row.amount),
+        status: oneOf(QUEUED_STATUSES, row.status),
+        auctionId: maybeNum(row.auction_id),
+        orderId: maybeNum(row.order_id),
+      }
+    );
+  }
+
+  async putQueued(row: VaultQueuedRow) {
+    const values = {
+      queued_event: row.queuedEvent,
+      lender: row.lender,
+      schedule_id: text(row.scheduleId),
+      slot: text(row.slot),
+      amount: text(row.amount),
+      status: row.status,
+      auction_id: maybeText(row.auctionId),
+      order_id: maybeText(row.orderId),
+    };
+    await this.tx
+      .insertInto("vault_queued")
+      .values(values)
+      .onConflict((oc) => oc.column("queued_event").doUpdateSet(values))
+      .execute();
+  }
+
+  async vaultPosition(auctionId: number, orderId: number): Promise<VaultPositionRow | undefined> {
+    const row = await this.tx
+      .selectFrom("vault_positions")
+      .selectAll()
+      .where("auction_id", "=", text(auctionId))
+      .where("order_id", "=", text(orderId))
+      .executeTakeFirst();
+    return (
+      row && {
+        auctionId: num(row.auction_id),
+        orderId: num(row.order_id),
+        lender: row.lender,
+        amount: big(row.amount),
+        bond: big(row.bond),
+        status: oneOf(POSITION_STATUSES, row.status),
+        cash: maybeBig(row.cash),
+        claims: maybeBig(row.claims),
+      }
+    );
+  }
+
+  async putVaultPosition(row: VaultPositionRow) {
+    const values = {
+      auction_id: text(row.auctionId),
+      order_id: text(row.orderId),
+      lender: row.lender,
+      amount: text(row.amount),
+      bond: text(row.bond),
+      status: row.status,
+      cash: maybeText(row.cash),
+      claims: maybeText(row.claims),
+    };
+    await this.tx
+      .insertInto("vault_positions")
+      .values(values)
+      .onConflict((oc) => oc.columns(["auction_id", "order_id"]).doUpdateSet(values))
+      .execute();
+  }
+
+  async vaultClaim(lender: string, seriesId: number): Promise<VaultClaimRow | undefined> {
+    const row = await this.tx
+      .selectFrom("vault_claims")
+      .selectAll()
+      .where("lender", "=", lender)
+      .where("series_id", "=", text(seriesId))
+      .executeTakeFirst();
+    return row && { lender: row.lender, seriesId: num(row.series_id), claims: big(row.claims) };
+  }
+
+  async putVaultClaim(row: VaultClaimRow) {
+    const values = { lender: row.lender, series_id: text(row.seriesId), claims: text(row.claims) };
+    await this.tx
+      .insertInto("vault_claims")
+      .values(values)
+      .onConflict((oc) => oc.columns(["lender", "series_id"]).doUpdateSet(values))
       .execute();
   }
 

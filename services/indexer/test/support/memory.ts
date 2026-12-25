@@ -13,6 +13,10 @@ import type {
   ReserveRow,
   SaleRow,
   SeriesRow,
+  VaultAccountRow,
+  VaultClaimRow,
+  VaultPositionRow,
+  VaultQueuedRow,
 } from "../../src/domain/rows.js";
 import type { Projection } from "../../src/ports/projection.js";
 
@@ -30,6 +34,41 @@ export class MemoryProjection implements Projection {
   readonly marketTermsRows = new Map<string, MarketTermsRow>();
   readonly calendars = new Map<number, CalendarRow>();
   readonly slots = new Map<string, SlotRow>();
+  readonly vaultAccounts = new Map<string, VaultAccountRow>();
+  readonly queued = new Map<string, VaultQueuedRow>();
+  readonly vaultPositions = new Map<string, VaultPositionRow>();
+  readonly vaultClaims = new Map<string, VaultClaimRow>();
+
+  async vaultAccount(lender: string) {
+    return this.vaultAccounts.get(lender);
+  }
+  async putVaultAccount(row: VaultAccountRow) {
+    this.vaultAccounts.set(row.lender, row);
+  }
+  async queuedOpen(lender: string, scheduleId: number, slot: number) {
+    return [...this.queued.values()].find(
+      (row) =>
+        row.lender === lender &&
+        row.scheduleId === scheduleId &&
+        row.slot === slot &&
+        row.status === "Queued"
+    );
+  }
+  async putQueued(row: VaultQueuedRow) {
+    this.queued.set(row.queuedEvent, row);
+  }
+  async vaultPosition(auctionId: number, orderId: number) {
+    return this.vaultPositions.get(`${auctionId}/${orderId}`);
+  }
+  async putVaultPosition(row: VaultPositionRow) {
+    this.vaultPositions.set(`${row.auctionId}/${row.orderId}`, row);
+  }
+  async vaultClaim(lender: string, seriesId: number) {
+    return this.vaultClaims.get(`${lender}/${seriesId}`);
+  }
+  async putVaultClaim(row: VaultClaimRow) {
+    this.vaultClaims.set(`${row.lender}/${row.seriesId}`, row);
+  }
 
   async marketTerms(purchase: string, collateral: string, termDays: number) {
     return this.marketTermsRows.get(`${purchase}/${collateral}/${termDays}`);

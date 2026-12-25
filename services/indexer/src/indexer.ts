@@ -12,6 +12,7 @@ export interface Contracts {
   rateFeed: string;
   oracleGuard: string;
   timelock: string;
+  lendVault: string;
 }
 
 export class IndexerStop extends Error {
@@ -71,6 +72,7 @@ export class Indexer {
       [this.contracts.rateFeed, "rateFeed"],
       [this.contracts.oracleGuard, "oracleGuard"],
       [this.contracts.timelock, "timelock"],
+      [this.contracts.lendVault, "lendVault"],
     ]);
     for (const token of await this.archive.claimTokens()) {
       watched.set(token, "claim");

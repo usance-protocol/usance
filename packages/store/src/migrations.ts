@@ -205,12 +205,72 @@ const reads: Migration = {
   },
 };
 
+const vault: Migration = {
+  async up(db: Kysely<unknown>) {
+    await db.schema.alterTable("orders").addColumn("sealed", "text").execute();
+    await db.schema
+      .createTable("vault_accounts")
+      .addColumn("lender", "text", (c) => c.primaryKey())
+      .addColumn("b_tokens", sql.raw(AMOUNT), (c) => c.notNull())
+      .addColumn("blnd_paid", sql.raw(AMOUNT), (c) => c.notNull())
+      .execute();
+    await db.schema
+      .createTable("vault_queued")
+      .addColumn("queued_event", "text", (c) => c.primaryKey())
+      .addColumn("lender", "text", (c) => c.notNull())
+      .addColumn("schedule_id", "bigint", (c) => c.notNull())
+      .addColumn("slot", "bigint", (c) => c.notNull())
+      .addColumn("amount", sql.raw(AMOUNT), (c) => c.notNull())
+      .addColumn("status", "text", (c) => c.notNull())
+      .addColumn("auction_id", "bigint")
+      .addColumn("order_id", "bigint")
+      .execute();
+    await db.schema
+      .createIndex("vault_queued_open")
+      .on("vault_queued")
+      .columns(["lender", "schedule_id", "slot"])
+      .unique()
+      .where(sql.ref("status"), "=", "Queued")
+      .execute();
+    await db.schema
+      .createIndex("vault_queued_slot")
+      .on("vault_queued")
+      .columns(["status", "schedule_id", "slot"])
+      .execute();
+    await db.schema
+      .createTable("vault_positions")
+      .addColumn("auction_id", "bigint", (c) => c.notNull())
+      .addColumn("order_id", "bigint", (c) => c.notNull())
+      .addColumn("lender", "text", (c) => c.notNull())
+      .addColumn("amount", sql.raw(AMOUNT), (c) => c.notNull())
+      .addColumn("bond", sql.raw(AMOUNT), (c) => c.notNull())
+      .addColumn("status", "text", (c) => c.notNull())
+      .addColumn("cash", sql.raw(AMOUNT))
+      .addColumn("claims", sql.raw(AMOUNT))
+      .addPrimaryKeyConstraint("vault_positions_pk", ["auction_id", "order_id"])
+      .execute();
+    await db.schema
+      .createTable("vault_claims")
+      .addColumn("lender", "text", (c) => c.notNull())
+      .addColumn("series_id", "bigint", (c) => c.notNull())
+      .addColumn("claims", sql.raw(AMOUNT), (c) => c.notNull())
+      .addPrimaryKeyConstraint("vault_claims_pk", ["lender", "series_id"])
+      .execute();
+    await db.schema
+      .createIndex("vault_claims_series")
+      .on("vault_claims")
+      .columns(["series_id", "lender"])
+      .execute();
+  },
+};
+
 export const migrations: MigrationProvider = {
   async getMigrations() {
     return {
       "2026-12-21-initial": initial,
       "2026-12-22-calendar": calendar,
       "2026-12-22-reads": reads,
+      "2026-12-25-vault": vault,
     };
   },
 };
