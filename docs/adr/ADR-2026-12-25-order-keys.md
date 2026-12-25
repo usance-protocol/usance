@@ -1,8 +1,9 @@
 # ADR: Address orders by owner and commitment, not by a counter
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-25
-- Decided by: pending
+- Decided by: Signor1, 2026-12-25
+- Supersedes: the order-id parts of ADR-2026-12-18-auction-contract (interface and `Order` storage key), ADR-2026-12-19-settlement-claim-locker (`settle`), ADR-2026-12-22-keeper (orders read by `next_order_id`), ADR-2026-12-24-lend-vault (`collect`) and ADR-2026-12-24-timelock-reveal (the sealed-blob key)
 
 ## In plain words
 
