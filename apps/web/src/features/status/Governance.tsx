@@ -5,23 +5,23 @@ const TX_BASE = "https://stellar.expert/explorer/testnet/tx/";
 const STEPS = [
   {
     what: "Proposal queued: set the auction's locker",
-    hash: "828a17add3809225e4880de41b70aa98b3d1fde00f2d71a73e85a1572a29c1c2",
+    hash: "5afc8a396df67e0c0365dabe0a9974f2ce51cd1a28242d497a5141a0d0dcebae",
   },
   {
     what: "Guardian cancels a queued role grant",
-    hash: "8f344567fa3cdfb34112685ea40f567bc0fd5cbe252f5cbb60edd8ee54102db9",
+    hash: "4160f7dce6f7de14751b7ad73ac08f8abcc406a8df372b3c4ed47361e4c556b2",
   },
   {
     what: "Locker set, after the delay",
-    hash: "b2a654b652a16cb3adbf0b22857c7cfef1ab1d7af44a828e6b8a1f63af24614e",
+    hash: "ae4c1d4742aa552c5e07a5e351ac9a544deeb2c6f8b2a955045fa313211186b2",
   },
   {
     what: "Price sources set, after the delay",
-    hash: "aa656c17d680b77ed8c4096fb5506ac84eecf929404320c799008e586bb4753e",
+    hash: "e888a23087bbc04e78bcf1650db8d701271094dbf7a5a2cda50df45848f740d9",
   },
   {
     what: "Guardian pauses at once",
-    hash: "6ddb98136aca93aab96151a885a506685239722b0338c6b4aeaafa6e94dd952b",
+    hash: "4963bc876a33896c6b074b53680e9320e998687380225ef672a3928f58125239",
   },
 ] as const;
 

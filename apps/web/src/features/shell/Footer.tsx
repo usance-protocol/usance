@@ -70,7 +70,21 @@ export function Footer() {
         <p>
           Usance runs on Stellar Testnet. It is not audited, and nothing on Testnet uses real funds.
         </p>
-        <p>Open source under Apache 2.0</p>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          <Link
+            href="/terms"
+            className="inline-flex min-h-11 items-center transition-colors hover:text-stone"
+          >
+            Terms of Use (draft)
+          </Link>
+          <Link
+            href="/privacy"
+            className="inline-flex min-h-11 items-center transition-colors hover:text-stone"
+          >
+            Privacy Notice (draft)
+          </Link>
+          <p>Open source under Apache 2.0</p>
+        </div>
       </Container>
       <div
         aria-hidden="true"

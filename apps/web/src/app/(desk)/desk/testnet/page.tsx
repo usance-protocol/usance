@@ -10,8 +10,8 @@ export const metadata: Metadata = { title: "Testnet guide" };
 const ASSETS = [
   {
     code: "USDC",
-    what: "Testnet USDC, issued by Circle",
-    issuer: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+    what: "Testnet USDC, from Blend's test issuer",
+    issuer: "GATALTGTWIOT6BUDBCZM3Q4OQ4BO2COLOAZ7IYSKPLC2PMSOPPGF5V56",
   },
   {
     code: "CETES",
@@ -128,12 +128,13 @@ export default function TestnetGuide() {
         </Step>
         <Step n={4} title="Get test USDC and test CETES">
           <p className="text-ink-2">
-            <strong className="text-ink">USDC:</strong> Circle&apos;s public faucet sends 10 test
-            USDC per day. Pick Stellar Testnet and paste your address.{" "}
-            <Out href="https://faucet.circle.com">Open Circle&apos;s faucet</Out>
+            <strong className="text-ink">USDC:</strong> Usance on Testnet lends the same test USDC
+            as Blend&apos;s Testnet pool. Connect your wallet on Blend&apos;s Testnet site and use
+            its faucet banner: it adds the asset to your wallet and sends 1,000 test USDC.{" "}
+            <Out href="https://testnet.blend.capital">Open Blend&apos;s Testnet faucet</Out>
           </p>
           <p className="text-ink-2">
-            <strong className="text-ink">More USDC, or CETES:</strong> swap some of your test XLM on
+            <strong className="text-ink">CETES:</strong> swap some of your test XLM on
             Stellar&apos;s Testnet exchange, from a wallet that supports swaps or from Stellar Lab.{" "}
             <Out href="https://lab.stellar.org">Open Stellar Lab</Out>
           </p>
