@@ -76,7 +76,8 @@ export const Error = {
   17 : { message: "BlendMismatch" },
   18 : { message: "LockerNotSet" },
   19 : { message: "NothingOwed" },
-  20 : { message: "InvalidRecipient" }
+  20 : { message: "InvalidRecipient" },
+  21 : { message: "CommitmentTaken" }
 } as const
 
 /**
@@ -123,7 +124,7 @@ export interface CollectedEvent {
   data: {
     lender: string;
     auction_id?: number;
-    order_id?: number;
+    commitment?: Uint8Array;
     cash?: bigint;
     b_tokens?: bigint;
     claims?: bigint;
@@ -191,7 +192,7 @@ export interface OfferCommittedEvent {
     schedule_id?: number;
     slot?: number;
     auction_id?: number;
-    order_id?: number;
+    commitment?: Uint8Array;
     amount?: bigint;
     bond?: bigint;
     b_tokens?: bigint;

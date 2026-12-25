@@ -95,7 +95,8 @@ export const Error = {
   33 : { message: "SlotNotDue" },
   34 : { message: "SlotMissed" },
   35 : { message: "InvalidCalendar" },
-  36 : { message: "SealedTooLong" }
+  36 : { message: "SealedTooLong" },
+  37 : { message: "DuplicateOrder" }
 } as const
 
 /**
@@ -106,7 +107,7 @@ export interface VoidedEvent {
   data: {
     auction_id: number;
     owner: string;
-    order_id?: number;
+    commitment?: Uint8Array;
   };
 }
 
@@ -118,7 +119,7 @@ export interface SettledEvent {
   data: {
     auction_id: number;
     owner: string;
-    order_id?: number;
+    commitment?: Uint8Array;
     side?: Side;
     fill?: bigint;
     obligation?: bigint;
@@ -134,7 +135,7 @@ export interface RefundedEvent {
   data: {
     auction_id: number;
     owner: string;
-    order_id?: number;
+    commitment?: Uint8Array;
     bond_forfeited?: bigint;
   };
 }
@@ -147,7 +148,7 @@ export interface RevealedEvent {
   data: {
     auction_id: number;
     owner: string;
-    order_id?: number;
+    commitment?: Uint8Array;
     side?: Side;
     rate_tick?: number;
     amount?: bigint;
@@ -162,7 +163,7 @@ export interface CommittedEvent {
   data: {
     auction_id: number;
     owner: string;
-    order_id?: number;
+    commitment?: Uint8Array;
     side?: Side;
     amount?: bigint;
     collateral?: bigint;
@@ -281,7 +282,7 @@ export interface CommitCancelledEvent {
   data: {
     auction_id: number;
     owner: string;
-    order_id?: number;
+    commitment?: Uint8Array;
   };
 }
 
@@ -524,10 +525,17 @@ export interface Order {
 export interface Auction {
   collateral_decimals: number;
   config: AuctionConfig;
-  next_order_id: number;
   origin: Origin;
   purchase_decimals: number;
   status: AuctionStatus;
+}
+
+/**
+ * Struct: OrderKey
+ */
+export interface OrderKey {
+  commitment: Uint8Array;
+  owner: string;
 }
 
 /**
