@@ -38,8 +38,7 @@ const RPC_URL = "https://soroban-testnet.stellar.org";
 const HORIZON = "https://horizon-testnet.stellar.org";
 const KEYS = process.env.USANCE_KEYS ?? join(homedir(), ".config/usance/testnet");
 const STATE = join(KEYS, "e2e", "state.json");
-const DATABASE =
-  process.env.USANCE_E2E_DATABASE_URL ?? "postgres://localhost:5432/usance_testnet_e2e";
+
 const USDC = new Asset("USDC", "GATALTGTWIOT6BUDBCZM3Q4OQ4BO2COLOAZ7IYSKPLC2PMSOPPGF5V56");
 const BLEND_FAUCET = "https://ewqw4hx7oa.execute-api.us-east-1.amazonaws.com/getAssets";
 const COLLATERAL_ISSUER = Keypair.fromSecret(
@@ -106,6 +105,9 @@ const RATE_FEED = contractOf("RATE_FEED");
 const ORACLE_GUARD = contractOf("ORACLE_GUARD");
 const TIMELOCK = contractOf("TIMELOCK");
 const LEND_VAULT = contractOf("LEND_VAULT");
+const DATABASE =
+  process.env.USANCE_E2E_DATABASE_URL ??
+  `postgres://localhost:5432/usance_testnet_e2e_${AUCTION.slice(0, 10).toLowerCase()}`;
 const API_PORT = 8_093;
 const KEEPER_HEALTH_PORT = 8_092;
 const API_LOG = join(KEYS, "e2e", "api.log");
@@ -149,15 +151,37 @@ const as = (state: State, role: Role) => ({
   claims: (token: string) => new claimToken.Client(options(state, role, token)),
 });
 
-async function step(
-  state: State,
+interface Sendable<T> {
+  result: T;
+  signAndSend(): Promise<{
+    result: T;
+    sendTransactionResponse?: { hash: string };
+    getTransactionResponse?: { status: string };
+  }>;
+}
+
+const ATTEMPTS = 3;
+
+async function land<T>(
   name: string,
-  run: () => Promise<{ signAndSend(): Promise<{ sendTransactionResponse?: { hash: string } }> }>
-) {
+  run: () => Promise<Sendable<T>>,
+  onSimulated: (result: T) => void = () => undefined
+): Promise<{ hash: string; result: T }> {
+  for (let attempt = 1; ; attempt += 1) {
+    const tx = await run();
+    onSimulated(tx.result);
+    const sent = await tx.signAndSend();
+    const hash = sent.sendTransactionResponse?.hash;
+    if (hash === undefined) throw new Error(`${name} was not sent`);
+    if (sent.getTransactionResponse?.status === "SUCCESS") return { hash, result: sent.result };
+    if (attempt === ATTEMPTS) throw new Error(`${name} failed on chain ${ATTEMPTS} times: ${hash}`);
+    log(`${name} failed on chain (${hash}); simulating it again`);
+  }
+}
+
+async function step<T>(state: State, name: string, run: () => Promise<Sendable<T>>) {
   if (state.steps[name] !== undefined) return;
-  const sent = await (await run()).signAndSend();
-  const hash = sent.sendTransactionResponse?.hash;
-  if (hash === undefined) throw new Error(`${name} was not sent`);
+  const { hash } = await land(name, run);
   state.steps[name] = hash;
   save(state);
   log(`${name}: ${hash}`);
@@ -607,27 +631,32 @@ async function commitAll(state: State) {
         continue;
       }
     }
-    const tx =
-      order.side === "Offer"
-        ? await clients.auction.commit_offer({
-            auction_id: auctionId(state, order.auction),
-            lender: owner,
-            amount: BigInt(order.amount),
-            commitment: sealed(state, order),
-            sealed: order.sealed === true ? await sealedRate(state, order) : null,
-          })
-        : await clients.auction.commit_bid({
-            auction_id: auctionId(state, order.auction),
-            borrower: owner,
-            amount: BigInt(order.amount),
-            collateral: BigInt(order.collateral),
-            commitment: sealed(state, order),
-            sealed: null,
-          });
-    order.id = ok(tx.result);
-    save(state);
-    const sent = await tx.signAndSend();
-    state.steps[`commit ${name}`] = sent.sendTransactionResponse?.hash ?? "unknown";
+    const landed = await land(
+      `commit ${name}`,
+      async () =>
+        order.side === "Offer"
+          ? clients.auction.commit_offer({
+              auction_id: auctionId(state, order.auction),
+              lender: owner,
+              amount: BigInt(order.amount),
+              commitment: sealed(state, order),
+              sealed: order.sealed === true ? await sealedRate(state, order) : null,
+            })
+          : clients.auction.commit_bid({
+              auction_id: auctionId(state, order.auction),
+              borrower: owner,
+              amount: BigInt(order.amount),
+              collateral: BigInt(order.collateral),
+              commitment: sealed(state, order),
+              sealed: null,
+            }),
+      (simulated) => {
+        order.id = ok(simulated);
+        save(state);
+      }
+    );
+    order.id = ok(landed.result);
+    state.steps[`commit ${name}`] = landed.hash;
     save(state);
     log(`commit ${name} as order ${order.id}: ${state.steps[`commit ${name}`]}`);
   }
