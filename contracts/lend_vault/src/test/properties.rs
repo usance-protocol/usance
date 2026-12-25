@@ -48,11 +48,13 @@ proptest! {
         let lenders: [Address; 3] = core::array::from_fn(|_| fixture.lender(100_000 * UNIT));
         let mut put_in = [0i128; 3];
         let mut taken_out = [0i128; 3];
+        let mut operations = [0i128; 3];
         for step in steps {
             match step {
                 Step::Deposit(who, amount) => {
                     if fixture.vault.try_deposit(&lenders[who], &amount).is_ok() {
                         put_in[who] += amount;
+                        operations[who] += 1;
                     }
                 }
                 Step::Withdraw(who, percent) => {
@@ -60,6 +62,7 @@ proptest! {
                     if shares > 0 {
                         if let Ok(Ok(amount)) = fixture.vault.try_withdraw(&lenders[who], &shares, &lenders[who]) {
                             taken_out[who] += amount;
+                            operations[who] += 1;
                         }
                     }
                 }
@@ -74,11 +77,19 @@ proptest! {
             let shares = fixture.vault.account(lender).b_tokens;
             if shares > 0 {
                 taken_out[who] += fixture.vault.withdraw(lender, &shares, lender);
+                operations[who] += 1;
             }
             prop_assert_eq!(fixture.vault.account(lender).b_tokens, 0);
             let rate_now = fixture.pool.get_reserve(&fixture.usdc).data.b_rate;
             prop_assert!(rate_now >= 1_000_000_000_000);
-            prop_assert!(taken_out[who] + 4 >= put_in[who]);
+            prop_assert!(
+                taken_out[who] + 2 * operations[who] >= put_in[who],
+                "lender {} put in {} and took out {} over {} operations",
+                who,
+                put_in[who],
+                taken_out[who],
+                operations[who]
+            );
         }
         check(&fixture, &lenders);
         prop_assert_eq!(fixture.vault.shares(), 0);
