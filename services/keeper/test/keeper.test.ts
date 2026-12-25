@@ -4,15 +4,50 @@ import { Keypair, StrKey } from "@stellar/stellar-sdk";
 import { commitment, openSeal, roundOpensAt, sealRate, type Beacon } from "@usance/sdk";
 import { describe, expect, it } from "vitest";
 
-import type { AuctionView, OrderView, SaleView, SeriesView } from "../src/domain/market.js";
+import type {
+  AuctionView,
+  OrderRef,
+  OrderView,
+  SaleView,
+  SeriesView,
+} from "../src/domain/market.js";
 import { key, type Job } from "../src/domain/plan.js";
 import { Keeper, type Duties, type Limits } from "../src/keeper.js";
 import type { SealOpener, VaultHistory } from "../src/ports/vault.js";
 import type { CalendarView } from "../src/domain/calendar.js";
 import type { Holdings, Roles } from "../src/domain/rent.js";
-import type { ChainReader, Ledger } from "../src/ports/chain.js";
+import type { ChainReader, Committed, CommittedPage, Ledger } from "../src/ports/chain.js";
 import type { Rent, RentReport } from "../src/ports/rent.js";
 import type { Outcome, Submitter } from "../src/ports/submitter.js";
+
+const numbers = new Map<string, number>();
+
+function commitmentOf(id: number): string {
+  return id.toString(16).padStart(64, "0");
+}
+
+function numberOf(commitment: string): number {
+  const id = numbers.get(commitment);
+  if (id === undefined) {
+    throw new Error(`no test order has commitment ${commitment}`);
+  }
+  return id;
+}
+
+function label(job: Job): string {
+  switch (job.kind) {
+    case "settle":
+    case "refund":
+    case "reveal":
+      return `${job.kind}:${job.auctionId}:${numberOf(job.order.commitment)}`;
+    case "collect":
+      return `${job.kind}:${job.auctionId}:${numberOf(job.commitment)}`;
+    default:
+      return key(job);
+  }
+}
+
+type TestOrder = Omit<OrderView, "commitment"> & { id: number; commitment?: string };
 
 class Chain implements ChainReader {
   ledger: Ledger = { sequence: 100, closeTime: 5_000n };
@@ -39,9 +74,33 @@ class Chain implements ChainReader {
     return this.auctions[id] ?? null;
   }
 
-  async order(auctionId: number, orderId: number): Promise<OrderView | null> {
-    this.reads.push(`order:${auctionId}:${orderId}`);
-    return this.orders.get(`${auctionId}:${orderId}`) ?? null;
+  events: Committed[] = [];
+  historyFrom = 0n;
+  coveredUntil: bigint | null = null;
+
+  async committed(cursor: string | null): Promise<CommittedPage> {
+    const from = cursor === null ? 0 : Number(cursor);
+    return {
+      orders: this.events.slice(from),
+      cursor: String(this.events.length),
+      coveredUntil: this.coveredUntil ?? this.ledger.closeTime,
+      historyFrom: this.historyFrom,
+    };
+  }
+
+  async order(auctionId: number, order: OrderRef): Promise<OrderView | null> {
+    this.reads.push(`order:${auctionId}:${numberOf(order.commitment)}`);
+    return this.orders.get(`${auctionId}:${order.owner}:${order.commitment}`) ?? null;
+  }
+
+  orderOf(job: { auctionId: number; order: OrderRef }): OrderView | undefined {
+    return this.orders.get(`${job.auctionId}:${job.order.owner}:${job.order.commitment}`);
+  }
+
+  commitOnly(auctionId: number, id: number, owner: string): void {
+    const commitment = commitmentOf(id);
+    numbers.set(commitment, id);
+    this.events.push({ auctionId, owner, commitment });
   }
 
   async series(id: number): Promise<SeriesView | null> {
@@ -73,11 +132,15 @@ class Chain implements ChainReader {
     return this.supplies.get(token) ?? 0n;
   }
 
-  setOrder(
-    auctionId: number,
-    order: Omit<OrderView, "commitment"> & { commitment?: string }
-  ): void {
-    this.orders.set(`${auctionId}:${order.id}`, { commitment: "", ...order });
+  setOrder(auctionId: number, order: TestOrder): void {
+    const { id, ...view } = order;
+    const commitment = order.commitment ?? commitmentOf(id);
+    numbers.set(commitment, id);
+    const name = `${auctionId}:${order.owner}:${commitment}`;
+    if (!this.orders.has(name)) {
+      this.events.push({ auctionId, owner: order.owner, commitment });
+    }
+    this.orders.set(name, { ...view, commitment });
   }
 
   sealedOrders = new Map<string, Uint8Array>();
@@ -85,13 +148,14 @@ class Chain implements ChainReader {
   queuedOffers = new Set<string>();
   claims = new Map<string, bigint>();
 
-  async sealed(auctionId: number, orderId: number): Promise<Uint8Array | null> {
-    this.reads.push(`sealed:${auctionId}:${orderId}`);
-    return this.sealedOrders.get(`${auctionId}:${orderId}`) ?? null;
+  async sealed(auctionId: number, order: OrderRef): Promise<Uint8Array | null> {
+    const id = numberOf(order.commitment);
+    this.reads.push(`sealed:${auctionId}:${id}`);
+    return this.sealedOrders.get(`${auctionId}:${id}`) ?? null;
   }
 
-  async vaultPosition(auctionId: number, orderId: number): Promise<string | null> {
-    return this.positions.get(`${auctionId}:${orderId}`) ?? null;
+  async vaultPosition(auctionId: number, commitment: string): Promise<string | null> {
+    return this.positions.get(`${auctionId}:${numberOf(commitment)}`) ?? null;
   }
 
   async vaultQueued(lender: string, scheduleId: number, slot: number): Promise<boolean> {
@@ -112,7 +176,7 @@ class Contracts implements Submitter {
   }
 
   async attempt(job: Job): Promise<Outcome> {
-    this.tried.push(key(job));
+    this.tried.push(label(job));
     return this.#answers(job);
   }
 }
@@ -129,7 +193,6 @@ function auction(id: number, changes: Partial<AuctionView> = {}): AuctionView {
     commitStart: 0n,
     commitEnd: 500n,
     revealEnd: 1_000n,
-    nextOrderId: 0,
     matched: 0n,
     purchase: "CUSD",
     collateral: "CCOL",
@@ -141,7 +204,7 @@ function auction(id: number, changes: Partial<AuctionView> = {}): AuctionView {
 describe("Keeper", () => {
   it("settles and refunds, stops reading final orders, and forgets a finished auction", async () => {
     const chain = new Chain();
-    chain.auctions = [auction(0, { nextOrderId: 3 })];
+    chain.auctions = [auction(0)];
     chain.setOrder(0, { id: 0, side: "Offer", status: "Revealed", owner: "GA" });
     chain.setOrder(0, { id: 1, side: "Offer", status: "Committed", owner: "GB" });
     chain.setOrder(0, { id: 2, side: "Offer", status: "Revealed", owner: "GC" });
@@ -150,13 +213,14 @@ describe("Keeper", () => {
       if (job.kind !== "settle" && job.kind !== "refund") {
         return landed;
       }
-      if (job.orderId === 2 && paused) {
+      if (numberOf(job.order.commitment) === 2 && paused) {
         return { kind: "refused", reason: "Paused" };
       }
-      const order = chain.orders.get(`${job.auctionId}:${job.orderId}`);
+      const order = chain.orderOf(job);
       if (order !== undefined) {
         chain.setOrder(job.auctionId, {
           ...order,
+          id: numberOf(order.commitment),
           status: job.kind === "settle" ? "Settled" : "Refunded",
         });
       }
@@ -188,15 +252,17 @@ describe("Keeper", () => {
 
   it("treats a withdrawn order as gone and still settles, refunds and forgets the auction", async () => {
     const chain = new Chain();
-    chain.auctions = [auction(0, { nextOrderId: 3 })];
+    chain.auctions = [auction(0)];
     chain.setOrder(0, { id: 0, side: "Offer", status: "Revealed", owner: "GA" });
+    chain.commitOnly(0, 1, "GB");
     chain.setOrder(0, { id: 2, side: "Offer", status: "Committed", owner: "GC" });
     const contracts = new Contracts((job) => {
       if (job.kind === "settle" || job.kind === "refund") {
-        const order = chain.orders.get(`${job.auctionId}:${job.orderId}`);
+        const order = chain.orderOf(job);
         if (order !== undefined) {
           chain.setOrder(job.auctionId, {
             ...order,
+            id: numberOf(order.commitment),
             status: job.kind === "settle" ? "Settled" : "Refunded",
           });
         }
@@ -206,7 +272,32 @@ describe("Keeper", () => {
     const keeper = new Keeper(chain, contracts, limits, clock);
     await keeper.cycle();
     expect(contracts.tried).toEqual(["settle:0:0", "refund:0:2"]);
+    expect(chain.reads).toContain("order:0:1");
     expect((await keeper.cycle()).tracked).toBe(0);
+  });
+
+  it("keeps an auction until the commit scan has covered its whole commit window", async () => {
+    const chain = new Chain();
+    chain.auctions = [auction(0, { status: "Failed" })];
+    chain.coveredUntil = 499n;
+    const keeper = new Keeper(chain, new Contracts(() => landed), limits, clock);
+    expect((await keeper.cycle()).tracked).toBe(1);
+    chain.coveredUntil = 500n;
+    expect((await keeper.cycle()).tracked).toBe(0);
+  });
+
+  it("reports an auction whose commits began before the RPC's history and never forgets it", async () => {
+    const chain = new Chain();
+    chain.historyFrom = 100n;
+    chain.auctions = [auction(0, { commitStart: 50n })];
+    const keeper = new Keeper(chain, new Contracts(() => landed), limits, clock);
+    for (let cycle = 0; cycle < 3; cycle += 1) {
+      const report = await keeper.cycle();
+      expect(report.tracked).toBe(1);
+      expect(report.problems).toContain(
+        "auction 0: its commit window began before the RPC's oldest ledger, so orders committed then cannot be found"
+      );
+    }
   });
 
   it("stops asking to record once the rate feed says the auction is recorded", async () => {
@@ -273,7 +364,7 @@ describe("Keeper", () => {
 
   it("checks every open loan each cycle and reports a refused price", async () => {
     const chain = new Chain();
-    chain.auctions = [auction(0, { matched: 5n, nextOrderId: 1 })];
+    chain.auctions = [auction(0, { matched: 5n })];
     chain.setOrder(0, { id: 0, side: "Bid", status: "Settled", owner: "GBORROWER" });
     chain.allSeries.set(0, {
       id: 0,
@@ -301,7 +392,7 @@ describe("Keeper", () => {
 
   it("watches a borrower again while another of their bids can still open a loan", async () => {
     const chain = new Chain();
-    chain.auctions = [auction(0, { matched: 5n, nextOrderId: 2 })];
+    chain.auctions = [auction(0, { matched: 5n })];
     chain.setOrder(0, { id: 0, side: "Bid", status: "Settled", owner: "GBORROWER" });
     chain.setOrder(0, { id: 1, side: "Bid", status: "Revealed", owner: "GBORROWER" });
     chain.allSeries.set(0, {
@@ -620,7 +711,6 @@ describe("Keeper duties for sealed rates and the lend vault", () => {
     chain.auctions = [
       auction(0, {
         status: "Open",
-        nextOrderId: 4,
         commitStart: COMMIT_END - 72_000n,
         commitEnd: COMMIT_END,
         revealEnd: COMMIT_END + 14_400n,
@@ -636,12 +726,13 @@ describe("Keeper duties for sealed rates and the lend vault", () => {
       owner: honest,
       commitment: seal(honest, 412, { auctionId: 0 }),
     });
+    const mismatchedCommitment = seal(mismatched, 413, { auctionId: 0 });
     chain.setOrder(0, {
       id: 1,
       side: "Offer",
       status: "Committed",
       owner: mismatched,
-      commitment: seal(mismatched, 413, { auctionId: 0 }),
+      commitment: mismatchedCommitment,
     });
     chain.setOrder(0, { id: 2, side: "Offer", status: "Committed", owner: "GPLAIN" });
     chain.setOrder(0, {
@@ -671,7 +762,9 @@ describe("Keeper duties for sealed rates and the lend vault", () => {
     seals.failing = false;
     report = await keeper.cycle();
     expect(contracts.tried).toEqual([`reveal:0:0`]);
-    expect(report.problems).toContain("order 0:1: its sealed rate does not match its commitment");
+    expect(report.problems).toContain(
+      `order 0:${mismatched}:${mismatchedCommitment}: its sealed rate does not match its commitment`
+    );
     const opened = seals.opened;
     await keeper.cycle();
     expect(seals.opened).toBe(opened);
@@ -732,13 +825,13 @@ describe("Keeper duties for sealed rates and the lend vault", () => {
 
   it("collects vault orders instead of settling them and keeps the auction until every position is booked", async () => {
     const chain = new Chain();
-    chain.auctions = [auction(0, { nextOrderId: 2 })];
+    chain.auctions = [auction(0)];
     chain.setOrder(0, { id: 0, side: "Offer", status: "Revealed", owner: VAULT });
     chain.setOrder(0, { id: 1, side: "Offer", status: "Revealed", owner: "GDIRECT" });
     chain.positions.set("0:0", "GLENDER");
     const contracts = new Contracts((job) => {
       if (job.kind === "collect") {
-        chain.positions.delete(`${job.auctionId}:${job.orderId}`);
+        chain.positions.delete(`${job.auctionId}:${numberOf(job.commitment)}`);
         chain.setOrder(0, { id: 0, side: "Offer", status: "Settled", owner: VAULT });
       }
       if (job.kind === "settle") {
@@ -764,7 +857,7 @@ describe("Keeper duties for sealed rates and the lend vault", () => {
     const history = new History();
     history.holding = ["GL1", "GL2"];
     chain.claims.set("GL1:0", 5n);
-    chain.auctions = [auction(0, { matched: 10n, nextOrderId: 0 })];
+    chain.auctions = [auction(0, { matched: 10n })];
     chain.allSeries.set(0, {
       id: 0,
       claimToken: "CCLAIM",

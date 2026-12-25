@@ -8,6 +8,7 @@ import {
   inRevealWindow,
   isDone,
   isFinal,
+  orderName,
   tracked,
   type OrderView,
   type Tracked,
@@ -15,7 +16,7 @@ import {
 import { isFinished, type TrackedCalendar } from "./domain/calendar.js";
 import { key, plan, type Job } from "./domain/plan.js";
 import type { Holdings } from "./domain/rent.js";
-import type { ChainReader, Ledger } from "./ports/chain.js";
+import type { ChainReader, Committed, Ledger } from "./ports/chain.js";
 import type { Rent, RentReport } from "./ports/rent.js";
 import type { Outcome, Submitter } from "./ports/submitter.js";
 import type { OpenedSeal, SealOpener, VaultHistory } from "./ports/vault.js";
@@ -90,6 +91,9 @@ export class Keeper {
   readonly #calendarRefused = new Map<number, string>();
   #nextAuction = 0;
   #nextCalendar = 0;
+  #eventsCursor: string | null = null;
+  #historyFrom: bigint | null = null;
+  #coveredUntil = 0n;
   readonly #duties: Duties | null;
   readonly #seals = new Map<string, SealState>();
   readonly #vaultSeries = new Map<number, bigint>();
@@ -117,7 +121,9 @@ export class Keeper {
   async cycle(): Promise<Report> {
     const started = this.#now();
     const ledger = await this.#chain.latest();
+    const committed = await this.#scanCommits();
     await this.#discover();
+    this.#attach(committed);
     for (const entry of this.#market.values()) {
       await this.#refresh(entry, ledger.closeTime);
     }
@@ -217,6 +223,31 @@ export class Keeper {
     };
   }
 
+  async #scanCommits(): Promise<Committed[]> {
+    const page = await this.#chain.committed(this.#eventsCursor);
+    this.#eventsCursor = page.cursor;
+    this.#historyFrom ??= page.historyFrom;
+    this.#coveredUntil = page.coveredUntil;
+    return page.orders;
+  }
+
+  #attach(committed: Committed[]): void {
+    for (const order of committed) {
+      const entry = this.#market.get(order.auctionId);
+      if (entry === undefined) {
+        continue;
+      }
+      const ref = { owner: order.owner, commitment: order.commitment };
+      entry.known.set(orderName(ref), ref);
+    }
+    for (const entry of this.#market.values()) {
+      entry.ordersComplete =
+        this.#historyFrom !== null &&
+        entry.auction.commitStart >= this.#historyFrom &&
+        this.#coveredUntil >= entry.auction.commitEnd;
+    }
+  }
+
   async #discover(): Promise<void> {
     for (;;) {
       const auction = await this.#chain.auction(this.#nextAuction);
@@ -286,17 +317,18 @@ export class Keeper {
 
   async #readOrders(entry: Tracked): Promise<void> {
     const id = entry.auction.id;
-    for (let orderId = 0; orderId < entry.auction.nextOrderId; orderId += 1) {
-      if (entry.withdrawn.has(orderId)) {
+    for (const [name, ref] of entry.known) {
+      if (entry.withdrawn.has(name)) {
         continue;
       }
-      const known = entry.orders.get(orderId);
+      const known = entry.orders.get(name);
       if (known === undefined || !isFinal(known.status)) {
-        const order = await this.#chain.order(id, orderId);
+        const order = await this.#chain.order(id, ref);
         if (order === null) {
-          entry.withdrawn.add(orderId);
+          entry.orders.delete(name);
+          entry.withdrawn.add(name);
         } else {
-          entry.orders.set(orderId, order);
+          entry.orders.set(name, order);
         }
       }
     }
@@ -308,14 +340,14 @@ export class Keeper {
       return;
     }
     for (const order of entry.orders.values()) {
-      if (order.owner !== vault || entry.vaultClosed.has(order.id)) {
+      if (order.owner !== vault || entry.vaultClosed.has(order.commitment)) {
         continue;
       }
-      if ((await this.#chain.vaultPosition(entry.auction.id, order.id)) === null) {
-        entry.vaultOpen.delete(order.id);
-        entry.vaultClosed.add(order.id);
+      if ((await this.#chain.vaultPosition(entry.auction.id, order.commitment)) === null) {
+        entry.vaultOpen.delete(order.commitment);
+        entry.vaultClosed.add(order.commitment);
       } else {
-        entry.vaultOpen.add(order.id);
+        entry.vaultOpen.add(order.commitment);
       }
     }
   }
@@ -428,10 +460,11 @@ export class Keeper {
     now: bigint
   ): Promise<Job | null> {
     const auctionId = entry.auction.id;
-    const name = `${auctionId}:${order.id}`;
+    const ref = { owner: order.owner, commitment: order.commitment };
+    const name = `${auctionId}:${orderName(ref)}`;
     let state = this.#seals.get(name);
     if (state === undefined) {
-      const sealed = await this.#chain.sealed(auctionId, order.id);
+      const sealed = await this.#chain.sealed(auctionId, ref);
       if (sealed === null) {
         this.#seals.set(name, "skip");
         return null;
@@ -484,7 +517,7 @@ export class Keeper {
     return {
       kind: "reveal",
       auctionId,
-      orderId: order.id,
+      order: ref,
       rateTick: state.rateTick,
       salt: Buffer.from(state.salt).toString("hex"),
     };
@@ -559,6 +592,13 @@ export class Keeper {
     }
     if (balance < this.#limits.minBalance) {
       problems.push(`operator balance ${balance} stroops is below ${this.#limits.minBalance}`);
+    }
+    for (const entry of this.#market.values()) {
+      if (this.#historyFrom !== null && entry.auction.commitStart < this.#historyFrom) {
+        problems.push(
+          `auction ${entry.auction.id}: its commit window began before the RPC's oldest ledger, so orders committed then cannot be found`
+        );
+      }
     }
     problems.push(...this.#rentProblems);
     problems.push(...this.#dutyProblems);

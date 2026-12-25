@@ -2,12 +2,14 @@ import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 
 import {
+  Address,
   Asset,
   contract,
   Keypair,
   Operation,
   rpc,
   TransactionBuilder,
+  xdr,
   type Transaction,
 } from "@stellar/stellar-sdk";
 import {
@@ -55,6 +57,10 @@ const network = new RpcNetwork(connection, 500);
 
 const log = (message: string) =>
   console.log(`[${new Date().toISOString().slice(11, 19)}] ${message}`);
+
+function name(order: { owner: string; commitment: Uint8Array }): string {
+  return `${order.owner}:${Buffer.from(order.commitment).toString("hex")}`;
+}
 
 function check(condition: boolean, message: string): void {
   if (!condition) {
@@ -472,7 +478,7 @@ async function main(): Promise<void> {
   const sealed: {
     lender: Keypair;
     auctionId: number;
-    orderId: number;
+    order: auction.OrderKey;
     tick: number;
     salt: Uint8Array;
   }[] = [];
@@ -493,7 +499,7 @@ async function main(): Promise<void> {
         index === 2 && auctionId === failing
           ? Buffer.from(await sealRate({ rateTick: tick, salt, commitEnd }))
           : null;
-      const orderId = ok(
+      const order = ok(
         await send(
           `lender ${index} committed to auction ${auctionId}${ciphertext === null ? "" : " with a sealed rate"}`,
           client(contracts.auction, lender).commit_offer({
@@ -505,7 +511,7 @@ async function main(): Promise<void> {
           })
         )
       );
-      sealed.push({ lender, auctionId, orderId, tick, salt });
+      sealed.push({ lender, auctionId, order, tick, salt });
     }
   }
   await send(
@@ -571,10 +577,10 @@ async function main(): Promise<void> {
   for (const order of sealed.filter((item) => item.auctionId === failing).slice(0, 2)) {
     ok(
       await send(
-        `revealed order ${order.orderId}`,
+        `revealed ${order.lender.publicKey()}'s order in auction ${order.auctionId}`,
         client(contracts.auction, order.lender).reveal({
           auction_id: order.auctionId,
-          order_id: order.orderId,
+          key: order.order,
           rate_tick: order.tick,
           salt: Buffer.from(order.salt),
         })
@@ -623,9 +629,9 @@ async function main(): Promise<void> {
   );
   check(sealedOrder !== undefined, "lender 2 sealed a rate in auction 0");
   const expected = [
-    `reveal:${failing}:${sealedOrder?.orderId}`,
+    `reveal:${failing}:${sealedOrder === undefined ? "" : name(sealedOrder.order)}`,
     `clear:${failing}`,
-    ...sealed.map((order) => `refund:${order.auctionId}:${order.orderId}`),
+    ...sealed.map((order) => `refund:${order.auctionId}:${name(order.order)}`),
   ];
   for (const name of expected) {
     check(landed.get(name) === 1, `${name} landed once, not ${landed.get(name) ?? 0} times`);
@@ -660,9 +666,9 @@ async function main(): Promise<void> {
   );
   for (const order of sealed) {
     const status = ok(
-      (await reader.order({ auction_id: order.auctionId, order_id: order.orderId })).result
+      (await reader.order({ auction_id: order.auctionId, key: order.order })).result
     ).status.tag;
-    check(status === "Refunded", `order ${order.auctionId}/${order.orderId} is ${status}`);
+    check(status === "Refunded", `order ${order.auctionId}/${name(order.order)} is ${status}`);
   }
   for (const lender of lenders) {
     const now = await balance(purchase, lender.publicKey());
@@ -676,10 +682,26 @@ async function main(): Promise<void> {
   );
 
   const orderKeys = sealed.map((order) =>
-    recordKey({
-      owner: contracts.auction,
-      parts: [{ symbol: "Order" }, { u32: order.auctionId }, { u32: order.orderId }],
-    })
+    xdr.LedgerKey.contractData(
+      new xdr.LedgerKeyContractData({
+        contract: Address.fromString(contracts.auction).toScAddress(),
+        key: xdr.ScVal.scvVec([
+          xdr.ScVal.scvSymbol("Order"),
+          xdr.ScVal.scvU32(order.auctionId),
+          xdr.ScVal.scvMap([
+            new xdr.ScMapEntry({
+              key: xdr.ScVal.scvSymbol("commitment"),
+              val: xdr.ScVal.scvBytes(Buffer.from(order.order.commitment)),
+            }),
+            new xdr.ScMapEntry({
+              key: xdr.ScVal.scvSymbol("owner"),
+              val: Address.fromString(order.order.owner).toScVal(),
+            }),
+          ]),
+        ]),
+        durability: xdr.ContractDataDurability.persistent,
+      })
+    )
   );
   const lives = async (keys: ReturnType<typeof recordKey>[]) => {
     const latest = (await server.getLatestLedger()).sequence;

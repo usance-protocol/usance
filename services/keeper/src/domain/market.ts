@@ -11,19 +11,24 @@ export interface AuctionView {
   commitStart: bigint;
   commitEnd: bigint;
   revealEnd: bigint;
-  nextOrderId: number;
   matched: bigint;
   purchase: string;
   collateral: string;
   termDays: number;
 }
 
-export interface OrderView {
-  id: number;
-  side: Side;
-  status: OrderStatus;
+export interface OrderRef {
   owner: string;
   commitment: string;
+}
+
+export interface OrderView extends OrderRef {
+  side: Side;
+  status: OrderStatus;
+}
+
+export function orderName(order: OrderRef): string {
+  return `${order.owner}:${order.commitment}`;
 }
 
 export interface SeriesView {
@@ -41,21 +46,25 @@ export interface SaleView {
 
 export interface Tracked {
   auction: AuctionView;
-  orders: Map<number, OrderView>;
-  withdrawn: Set<number>;
+  known: Map<string, OrderRef>;
+  ordersComplete: boolean;
+  orders: Map<string, OrderView>;
+  withdrawn: Set<string>;
   series: SeriesView | null;
   obligations: Set<string>;
   sales: Map<number, SaleView>;
   closedSales: Set<number>;
   closedBorrowers: Set<string>;
   recorded: boolean;
-  vaultOpen: Set<number>;
-  vaultClosed: Set<number>;
+  vaultOpen: Set<string>;
+  vaultClosed: Set<string>;
 }
 
 export function tracked(auction: AuctionView): Tracked {
   return {
     auction,
+    known: new Map(),
+    ordersComplete: false,
     orders: new Map(),
     withdrawn: new Set(),
     series: null,
@@ -101,8 +110,13 @@ export function isDone(entry: Tracked): boolean {
   if (auction.status === "Open") {
     return false;
   }
-  if (entry.orders.size + entry.withdrawn.size < auction.nextOrderId) {
+  if (!entry.ordersComplete) {
     return false;
+  }
+  for (const name of entry.known.keys()) {
+    if (!entry.orders.has(name) && !entry.withdrawn.has(name)) {
+      return false;
+    }
   }
   for (const order of entry.orders.values()) {
     if (!isFinal(order.status)) {

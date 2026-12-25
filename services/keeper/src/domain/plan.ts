@@ -1,5 +1,5 @@
 import { dueSlot, type TrackedCalendar } from "./calendar.js";
-import { hasSeries, type Tracked } from "./market.js";
+import { hasSeries, orderName, type OrderRef, type Tracked } from "./market.js";
 
 export type Job =
   | { kind: "startLiquidation"; seriesId: number; borrower: string }
@@ -8,11 +8,11 @@ export type Job =
   | { kind: "openScheduled"; scheduleId: number; slot: number }
   | { kind: "clear"; auctionId: number }
   | { kind: "record"; auctionId: number }
-  | { kind: "settle"; auctionId: number; orderId: number }
-  | { kind: "refund"; auctionId: number; orderId: number }
-  | { kind: "reveal"; auctionId: number; orderId: number; rateTick: number; salt: string }
+  | { kind: "settle"; auctionId: number; order: OrderRef }
+  | { kind: "refund"; auctionId: number; order: OrderRef }
+  | { kind: "reveal"; auctionId: number; order: OrderRef; rateTick: number; salt: string }
   | { kind: "commitQueued"; lender: string; scheduleId: number; slot: number }
-  | { kind: "collect"; auctionId: number; orderId: number }
+  | { kind: "collect"; auctionId: number; commitment: string }
   | { kind: "redeemMatured"; lender: string; seriesId: number };
 
 const ORDER: Record<Job["kind"], number> = {
@@ -49,8 +49,9 @@ export function key(job: Job): string {
     case "settle":
     case "refund":
     case "reveal":
+      return `${job.kind}:${job.auctionId}:${orderName(job.order)}`;
     case "collect":
-      return `${job.kind}:${job.auctionId}:${job.orderId}`;
+      return `${job.kind}:${job.auctionId}:${job.commitment}`;
     case "commitQueued":
       return `${job.kind}:${job.scheduleId}:${job.slot}:${job.lender}`;
     case "redeemMatured":
@@ -86,21 +87,21 @@ function forAuction(entry: Tracked, now: bigint, vault: string | null): Job[] {
   }
   const jobs: Job[] = [];
   for (const order of entry.orders.values()) {
-    const orderId = order.id;
+    const ref = { owner: order.owner, commitment: order.commitment };
     if (vault !== null && order.owner === vault) {
-      if (entry.vaultOpen.has(orderId)) {
-        jobs.push({ kind: "collect", auctionId, orderId });
+      if (entry.vaultOpen.has(order.commitment)) {
+        jobs.push({ kind: "collect", auctionId, commitment: order.commitment });
       }
       continue;
     }
     if (auction.status !== "Cleared") {
       if (order.status !== "Refunded") {
-        jobs.push({ kind: "refund", auctionId, orderId });
+        jobs.push({ kind: "refund", auctionId, order: ref });
       }
     } else if (order.status === "Revealed") {
-      jobs.push({ kind: "settle", auctionId, orderId });
+      jobs.push({ kind: "settle", auctionId, order: ref });
     } else if (order.status === "Committed" || order.status === "Voided") {
-      jobs.push({ kind: "refund", auctionId, orderId });
+      jobs.push({ kind: "refund", auctionId, order: ref });
     }
   }
   if (!hasSeries(auction)) {

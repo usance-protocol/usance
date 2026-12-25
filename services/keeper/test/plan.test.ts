@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   isDone,
+  orderName,
   tracked,
   type AuctionView,
+  type OrderRef,
   type OrderView,
   type Tracked,
 } from "../src/domain/market.js";
@@ -20,7 +22,6 @@ function auction(changes: Partial<AuctionView> = {}): AuctionView {
     commitStart: 0n,
     commitEnd: 500n,
     revealEnd: REVEAL_END,
-    nextOrderId: 0,
     matched: 0n,
     purchase: "CUSD",
     collateral: "CCOL",
@@ -29,14 +30,21 @@ function auction(changes: Partial<AuctionView> = {}): AuctionView {
   };
 }
 
+function ref(id: number): OrderRef {
+  return { owner: `G${id}`, commitment: id.toString(16).padStart(64, "0") };
+}
+
 function order(id: number, changes: Partial<OrderView> = {}): OrderView {
-  return { id, side: "Offer", status: "Revealed", owner: `G${id}`, commitment: "", ...changes };
+  return { ...ref(id), side: "Offer", status: "Revealed", ...changes };
 }
 
 function market(view: AuctionView, orders: OrderView[] = []): Tracked {
-  const entry = tracked({ ...view, nextOrderId: Math.max(view.nextOrderId, orders.length) });
+  const entry = tracked(view);
+  entry.ordersComplete = true;
   for (const item of orders) {
-    entry.orders.set(item.id, item);
+    const name = orderName(item);
+    entry.known.set(name, { owner: item.owner, commitment: item.commitment });
+    entry.orders.set(name, item);
   }
   return entry;
 }
@@ -57,9 +65,9 @@ describe("plan", () => {
       order(4, { status: "Refunded" }),
     ]);
     expect(plan([entry], [], REVEAL_END)).toEqual([
-      { kind: "settle", auctionId: 0, orderId: 0 },
-      { kind: "refund", auctionId: 0, orderId: 1 },
-      { kind: "refund", auctionId: 0, orderId: 2 },
+      { kind: "settle", auctionId: 0, order: ref(0) },
+      { kind: "refund", auctionId: 0, order: ref(1) },
+      { kind: "refund", auctionId: 0, order: ref(2) },
     ]);
   });
 
@@ -71,8 +79,8 @@ describe("plan", () => {
         order(2, { status: "Refunded" }),
       ]);
       expect(plan([entry], [], REVEAL_END)).toEqual([
-        { kind: "refund", auctionId: 0, orderId: 0 },
-        { kind: "refund", auctionId: 0, orderId: 1 },
+        { kind: "refund", auctionId: 0, order: ref(0) },
+        { kind: "refund", auctionId: 0, order: ref(1) },
       ]);
     }
   });
@@ -96,12 +104,17 @@ describe("plan", () => {
     ]);
   });
 
-  it("orders ids as numbers, so order 10 comes after order 2", () => {
-    const orders = [10, 2, 1].map((id) => order(id, { status: "Revealed" }));
-    const entry = market(auction({ status: "Cleared", nextOrderId: 11 }), orders);
-    expect(
-      plan([entry], [], REVEAL_END).map((job) => ("orderId" in job ? job.orderId : -1))
-    ).toEqual([1, 2, 10]);
+  it("plans the same jobs in the same order whatever order the orders were read in", () => {
+    const ids = [10, 2, 1];
+    const forward = market(
+      auction({ status: "Cleared" }),
+      ids.map((id) => order(id))
+    );
+    const backward = market(
+      auction({ status: "Cleared" }),
+      [...ids].reverse().map((id) => order(id))
+    );
+    expect(plan([forward], [], REVEAL_END)).toEqual(plan([backward], [], REVEAL_END));
   });
 });
 
@@ -119,8 +132,12 @@ describe("isDone", () => {
     expect(isDone(finished())).toBe(true);
 
     const unread = finished();
-    unread.auction = { ...unread.auction, nextOrderId: 3 };
+    unread.known.set(orderName(ref(2)), ref(2));
     expect(isDone(unread)).toBe(false);
+
+    const unscanned = finished();
+    unscanned.ordersComplete = false;
+    expect(isDone(unscanned)).toBe(false);
 
     const unrecorded = finished();
     unrecorded.recorded = false;
