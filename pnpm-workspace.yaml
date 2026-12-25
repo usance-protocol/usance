@@ -13,3 +13,8 @@ minimumReleaseAgeExclude:
 
 overrides:
   "@stellar/stellar-sdk@17.5.0>axios": 1.22.0
+
+packageExtensions:
+  drand-client@1.2.5:
+    dependencies:
+      "@noble/hashes": 1.8.2

@@ -1,15 +1,17 @@
 import { Address, hash } from "@stellar/stellar-sdk";
 
-const DOMAIN_TAG = new TextEncoder().encode("usance.commit.v1");
+const DOMAIN_TAG = new TextEncoder().encode("usance.commit.v2");
 const SALT_LENGTH = 32;
 const U32_MAX = 0xffff_ffff;
 
 export type Side = "Offer" | "Bid";
 
+export type AuctionKey = { auctionId: number } | { scheduleId: number; slot: number };
+
 export interface Seal {
   networkPassphrase: string;
   auction: string;
-  auctionId: number;
+  key: AuctionKey;
   owner: string;
   side: Side;
   rateTick: number;
@@ -23,6 +25,13 @@ function u32(name: string, value: number): Uint8Array {
   const bytes = new Uint8Array(4);
   new DataView(bytes.buffer).setUint32(0, value, false);
   return bytes;
+}
+
+function keyBytes(key: AuctionKey): Uint8Array {
+  if ("auctionId" in key) {
+    return concat([Uint8Array.of(0), u32("auctionId", key.auctionId)]);
+  }
+  return concat([Uint8Array.of(1), u32("scheduleId", key.scheduleId), u32("slot", key.slot)]);
 }
 
 function addressXdr(address: string): Uint8Array {
@@ -48,7 +57,7 @@ export function commitment(seal: Seal): Uint8Array {
       DOMAIN_TAG,
       hash(seal.networkPassphrase),
       addressXdr(seal.auction),
-      u32("auctionId", seal.auctionId),
+      keyBytes(seal.key),
       addressXdr(seal.owner),
       Uint8Array.of(seal.side === "Offer" ? 0 : 1),
       u32("rateTick", seal.rateTick),
