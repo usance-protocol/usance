@@ -68,7 +68,6 @@ interface Order {
   collateral: string;
   tick: number;
   salt: string;
-  id?: number;
   sealed?: boolean;
 }
 
@@ -83,7 +82,7 @@ interface State {
   sale?: number;
   keeperPid?: number;
   apiPid?: number;
-  vaultOrder?: number;
+  vaultCommitted?: boolean;
   steps: Record<string, string>;
 }
 
@@ -607,10 +606,27 @@ function auctionId(state: State, name: "A" | "B" | "C"): number {
   return state.auctions[name];
 }
 
-function orderId(state: State, name: string): number {
-  const id = state.orders[name]?.id;
-  if (id === undefined) throw new Error(`order ${name} has no id`);
-  return id;
+function vaultCommitment(state: State, order: Order): Buffer {
+  const key = state.keys?.A;
+  if (key === undefined) throw new Error("no auctions yet");
+  return Buffer.from(
+    commitment({
+      networkPassphrase: PASSPHRASE,
+      auction: AUCTION,
+      key,
+      owner: LEND_VAULT,
+      side: order.side,
+      rateTick: order.tick,
+      salt: Buffer.from(order.salt, "hex"),
+    })
+  );
+}
+
+function orderKey(state: State, name: string): auction.OrderKey {
+  const order = state.orders[name];
+  if (order === undefined) throw new Error(`no order ${name}`);
+  if (name === "saved") return { owner: LEND_VAULT, commitment: vaultCommitment(state, order) };
+  return { owner: keypair(state, order.owner).publicKey(), commitment: sealed(state, order) };
 }
 
 async function commitAll(state: State) {
@@ -618,52 +634,47 @@ async function commitAll(state: State) {
     if (name === "saved" || state.steps[`commit ${name}`] !== undefined) continue;
     const owner = keypair(state, order.owner).publicKey();
     const clients = as(state, order.owner);
-    if (order.id !== undefined) {
-      const onChain = (
-        await clients.auction.order({
-          auction_id: auctionId(state, order.auction),
-          order_id: order.id,
-        })
-      ).result;
-      if (onChain.isOk() && onChain.unwrap().owner === owner) {
-        state.steps[`commit ${name}`] = "found on chain after a restart";
-        save(state);
-        continue;
-      }
+    const onChain = (
+      await clients.auction.order({
+        auction_id: auctionId(state, order.auction),
+        key: orderKey(state, name),
+      })
+    ).result;
+    if (onChain.isOk()) {
+      state.steps[`commit ${name}`] = "found on chain after a restart";
+      save(state);
+      continue;
     }
-    const landed = await land(
-      `commit ${name}`,
-      async () =>
-        order.side === "Offer"
-          ? clients.auction.commit_offer({
-              auction_id: auctionId(state, order.auction),
-              lender: owner,
-              amount: BigInt(order.amount),
-              commitment: sealed(state, order),
-              sealed: order.sealed === true ? await sealedRate(state, order) : null,
-            })
-          : clients.auction.commit_bid({
-              auction_id: auctionId(state, order.auction),
-              borrower: owner,
-              amount: BigInt(order.amount),
-              collateral: BigInt(order.collateral),
-              commitment: sealed(state, order),
-              sealed: null,
-            }),
-      (simulated) => {
-        order.id = ok(simulated);
-        save(state);
-      }
+    const landed = await land(`commit ${name}`, async () =>
+      order.side === "Offer"
+        ? clients.auction.commit_offer({
+            auction_id: auctionId(state, order.auction),
+            lender: owner,
+            amount: BigInt(order.amount),
+            commitment: sealed(state, order),
+            sealed: order.sealed === true ? await sealedRate(state, order) : null,
+          })
+        : clients.auction.commit_bid({
+            auction_id: auctionId(state, order.auction),
+            borrower: owner,
+            amount: BigInt(order.amount),
+            collateral: BigInt(order.collateral),
+            commitment: sealed(state, order),
+            sealed: null,
+          })
     );
-    order.id = ok(landed.result);
+    const key = ok(landed.result);
+    if (Buffer.from(key.commitment).compare(orderKey(state, name).commitment) !== 0) {
+      throw new Error(`commit ${name} landed under a different key`);
+    }
     state.steps[`commit ${name}`] = landed.hash;
     save(state);
-    log(`commit ${name} as order ${order.id}: ${state.steps[`commit ${name}`]}`);
+    log(`commit ${name}: ${landed.hash}`);
   }
   await step(state, "cancel withdrawn", () =>
     as(state, "lender3").auction.cancel_commit({
       auction_id: auctionId(state, "A"),
-      order_id: orderId(state, "withdrawn"),
+      key: orderKey(state, "withdrawn"),
     })
   );
 }
@@ -674,7 +685,7 @@ async function revealAll(state: State) {
     await step(state, `reveal ${name}`, () =>
       as(state, order.owner).auction.reveal({
         auction_id: auctionId(state, order.auction),
-        order_id: orderId(state, name),
+        key: orderKey(state, name),
         rate_tick: order.tick,
         salt: Buffer.from(order.salt, "hex"),
       })
@@ -710,17 +721,7 @@ async function vaultQueues(state: State) {
   }
   const saved = state.orders.saved;
   if (saved === undefined) throw new Error("no saved order");
-  const commitment_ = Buffer.from(
-    commitment({
-      networkPassphrase: PASSPHRASE,
-      auction: AUCTION,
-      key,
-      owner: LEND_VAULT,
-      side: "Offer",
-      rateTick: saved.tick,
-      salt: Buffer.from(saved.salt, "hex"),
-    })
-  );
+  const commitment_ = vaultCommitment(state, saved);
   await step(state, "saver queues", async () =>
     vault.queue_offer({
       lender: saver,
@@ -738,24 +739,18 @@ async function keeperCommitsQueued(state: State) {
   if (schedule === undefined) throw new Error("no schedule");
   const reader = as(state, "holder");
   await waitFor("the keeper to commit the saver's queued offer", schedule.commitEnd, async () => {
-    const auction = ok(
-      (await reader.auction.auction({ auction_id: auctionId(state, "A") })).result
-    );
-    for (let id = 0; id < auction.next_order_id; id += 1) {
-      const read = (await reader.auction.order({ auction_id: auctionId(state, "A"), order_id: id }))
-        .result;
-      if (read.isOk() && read.unwrap().owner === LEND_VAULT) {
-        state.vaultOrder = id;
-        save(state);
-        return true;
-      }
-    }
-    return false;
+    const read = (
+      await reader.auction.order({
+        auction_id: auctionId(state, "A"),
+        key: orderKey(state, "saved"),
+      })
+    ).result;
+    if (!read.isOk()) return false;
+    state.vaultCommitted = true;
+    save(state);
+    return true;
   });
-  const saved = state.orders.saved;
-  if (saved !== undefined && state.vaultOrder !== undefined) saved.id = state.vaultOrder;
-  save(state);
-  log(`the keeper committed the saver's queued offer as order ${state.vaultOrder} in auction A`);
+  log("the keeper committed the saver's queued offer in auction A");
 }
 
 function startApi(state: State) {
@@ -789,7 +784,7 @@ async function keeperSettles(state: State) {
     const read = (
       await reader.auction.order({
         auction_id: auctionId(state, order.auction),
-        order_id: orderId(state, name),
+        key: orderKey(state, name),
       })
     ).result;
     return read.isOk() ? read.unwrap().status.tag : "missing";
@@ -820,7 +815,7 @@ async function keeperSettles(state: State) {
         (
           await vaultAs(state, "holder").position({
             auction_id: auctionId(state, "A"),
-            order_id: orderId(state, "saved"),
+            commitment: orderKey(state, "saved").commitment,
           })
         ).result === undefined;
       return (
@@ -1001,19 +996,23 @@ async function verify(state: State) {
         const live = ok((await chain.auction.auction({ auction_id: id })).result);
         const row = await stored.auction(id);
         same(`auction ${name} status`, row?.status, live.status.tag);
-        same(`auction ${name} orders`, row?.nextOrderId, live.next_order_id);
         same(`auction ${name} config`, row?.config, live.config);
-        compared += 3;
-        for (let orderIdNumber = 0; orderIdNumber < live.next_order_id; orderIdNumber += 1) {
-          const order = await stored.order(id, orderIdNumber);
-          const read = (await chain.auction.order({ auction_id: id, order_id: orderIdNumber }))
-            .result;
+        compared += 2;
+        for (const [orderName, entry] of Object.entries(state.orders)) {
+          if (entry.auction !== name) continue;
+          const key = orderKey(state, orderName);
+          const order = await stored.order(
+            id,
+            key.owner,
+            Buffer.from(key.commitment).toString("hex")
+          );
+          const read = (await chain.auction.order({ auction_id: id, key })).result;
           if (!read.isOk()) {
-            same(`order ${name}/${orderIdNumber} cancelled`, order?.status, "Cancelled");
+            same(`order ${orderName} cancelled`, order?.status, "Cancelled");
           } else {
             const value = read.unwrap();
             same(
-              `order ${name}/${orderIdNumber}`,
+              `order ${orderName}`,
               [order?.status, order?.amount, order?.bond, order?.rateTick ?? 0],
               [value.status.tag, value.amount, value.bond, value.rate_tick]
             );
@@ -1117,11 +1116,14 @@ async function verify(state: State) {
         }
         compared += 3;
       }
-      if (state.vaultOrder !== undefined) {
-        const row = await stored.vaultPosition(auctionId(state, "A"), state.vaultOrder);
-        const live = (
-          await vault.position({ auction_id: auctionId(state, "A"), order_id: state.vaultOrder })
-        ).result;
+      if (state.vaultCommitted === true) {
+        const commitment = orderKey(state, "saved").commitment;
+        const row = await stored.vaultPosition(
+          auctionId(state, "A"),
+          Buffer.from(commitment).toString("hex")
+        );
+        const live = (await vault.position({ auction_id: auctionId(state, "A"), commitment }))
+          .result;
         same("vault position A", row?.status === "Open" ? row.lender : null, live?.lender ?? null);
         compared += 1;
       }
