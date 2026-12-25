@@ -2,6 +2,7 @@ import type { auction, locker, rateFeed } from "@usance/sdk";
 import { describe, expect, it } from "vitest";
 
 import { contracts, native, returned, state } from "./support/fixture.js";
+import { addressOf } from "./support/vault.js";
 import { foldedInMemory as folded } from "./support/folded.js";
 
 function entries(prefix: string) {
@@ -24,7 +25,6 @@ describe("folding the contracts' own lifecycle", async () => {
       const chain = returned<auction.Auction>("auction", "auction", hex);
       const row = store.auctions.get(id);
       expect(row?.status).toBe(chain.status.tag);
-      expect(row?.nextOrderId).toBe(chain.next_order_id);
       expect(row?.config).toEqual(chain.config);
       check(key);
     }
@@ -42,8 +42,9 @@ describe("folding the contracts' own lifecycle", async () => {
 
   it("rebuilds every order and what it filled", () => {
     for (const [key, hex] of entries("order")) {
-      const [, auctionId, orderId] = key.split(".");
-      const row = store.orders.get(`${auctionId}/${orderId}`);
+      const [, auctionId, owner, commitment] = key.split(".");
+      const row = store.orders.get(`${auctionId}/${addressOf(owner ?? "")}/${commitment}`);
+      expect(row).toBeDefined();
       if (hex === "missing") {
         expect(row?.status).toBe("Cancelled");
       } else {
@@ -61,8 +62,9 @@ describe("folding the contracts' own lifecycle", async () => {
       check(key);
     }
     for (const [key, hex] of entries("filled")) {
-      const [, auctionId, orderId] = key.split(".");
-      const row = store.orders.get(`${auctionId}/${orderId}`);
+      const [, auctionId, owner, commitment] = key.split(".");
+      const row = store.orders.get(`${auctionId}/${addressOf(owner ?? "")}/${commitment}`);
+      expect(row).toBeDefined();
       if (hex === "missing") {
         const cleared = store.auctions.get(Number(auctionId))?.status === "Cleared";
         expect(row?.status === "Cancelled" || !cleared).toBe(true);

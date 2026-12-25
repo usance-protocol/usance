@@ -68,7 +68,7 @@ async function foldVault(store: Projection, event: ChainEvent, decoded: EventOf<
         amount,
         status: "Queued",
         auctionId: null,
-        orderId: null,
+        commitment: null,
       });
       return;
     }
@@ -96,18 +96,18 @@ async function foldVault(store: Projection, event: ChainEvent, decoded: EventOf<
         ...row,
         status: "Committed",
         auctionId: data.auction_id,
-        orderId: data.order_id,
+        commitment: hex(data.commitment),
       });
       await moveBTokens(store, event, data.lender, -data.b_tokens);
-      if (await store.vaultPosition(data.auction_id, data.order_id)) {
+      if (await store.vaultPosition(data.auction_id, hex(data.commitment))) {
         throw new FoldError(
           event.id,
-          `position ${data.auction_id}/${data.order_id} already exists`
+          `position ${data.auction_id}/${hex(data.commitment)} already exists`
         );
       }
       await store.putVaultPosition({
         auctionId: data.auction_id,
-        orderId: data.order_id,
+        commitment: hex(data.commitment),
         lender: data.lender,
         amount: data.amount,
         bond: data.bond,
@@ -121,13 +121,13 @@ async function foldVault(store: Projection, event: ChainEvent, decoded: EventOf<
       const data = decoded.data;
       const row = present(
         event,
-        await store.vaultPosition(data.auction_id, data.order_id),
-        `position ${data.auction_id}/${data.order_id}`
+        await store.vaultPosition(data.auction_id, hex(data.commitment)),
+        `position ${data.auction_id}/${hex(data.commitment)}`
       );
       if (row.status !== "Open" || row.lender !== data.lender) {
         throw new FoldError(
           event.id,
-          `position ${data.auction_id}/${data.order_id} is not open for ${data.lender}`
+          `position ${data.auction_id}/${hex(data.commitment)} is not open for ${data.lender}`
         );
       }
       await store.putVaultPosition({
@@ -228,8 +228,21 @@ async function takeReserve(
   await store.putReserve({ ...row, amount: minus(event, row.amount, amount, "the reserve") });
 }
 
-async function order(store: Projection, event: ChainEvent, auctionId: number, orderId: number) {
-  return present(event, await store.order(auctionId, orderId), `order ${auctionId}/${orderId}`);
+function hex(bytes: Uint8Array): string {
+  return Buffer.from(bytes).toString("hex");
+}
+
+async function order(
+  store: Projection,
+  event: ChainEvent,
+  data: { auction_id: number; owner: string; commitment: Uint8Array }
+) {
+  const commitment = hex(data.commitment);
+  return present(
+    event,
+    await store.order(data.auction_id, data.owner, commitment),
+    `order ${data.auction_id}/${data.owner}/${commitment}`
+  );
 }
 
 async function series(store: Projection, event: ChainEvent, seriesId: number) {
@@ -247,7 +260,6 @@ async function foldAuction(store: Projection, event: ChainEvent, decoded: EventO
         auctionId: auction_id,
         config,
         status: "Open",
-        nextOrderId: 0,
         rateTick: null,
         matched: null,
         createdLedger: event.ledger,
@@ -256,19 +268,19 @@ async function foldAuction(store: Projection, event: ChainEvent, decoded: EventO
     }
     case "Committed": {
       const data = decoded.data;
-      const row = present(
-        event,
-        await store.auction(data.auction_id),
-        `auction ${data.auction_id}`
-      );
-      if (data.order_id !== row.nextOrderId) {
-        throw new FoldError(event.id, `order ${data.order_id} arrived out of sequence`);
+      present(event, await store.auction(data.auction_id), `auction ${data.auction_id}`);
+      const commitment = hex(data.commitment);
+      const existing = await store.order(data.auction_id, data.owner, commitment);
+      if (existing !== undefined && existing.status !== "Cancelled") {
+        throw new FoldError(
+          event.id,
+          `order ${data.auction_id}/${data.owner}/${commitment} is already committed`
+        );
       }
-      await store.putAuction({ ...row, nextOrderId: data.order_id + 1 });
       await store.putOrder({
         auctionId: data.auction_id,
-        orderId: data.order_id,
         owner: data.owner,
+        commitment,
         side: data.side.tag,
         amount: data.amount,
         collateral: data.collateral,
@@ -284,17 +296,17 @@ async function foldAuction(store: Projection, event: ChainEvent, decoded: EventO
       return;
     }
     case "CommitCancelled": {
-      const row = await order(store, event, decoded.data.auction_id, decoded.data.order_id);
+      const row = await order(store, event, decoded.data);
       await store.putOrder({ ...row, status: "Cancelled" });
       return;
     }
     case "Revealed": {
-      const row = await order(store, event, decoded.data.auction_id, decoded.data.order_id);
+      const row = await order(store, event, decoded.data);
       await store.putOrder({ ...row, status: "Revealed", rateTick: decoded.data.rate_tick });
       return;
     }
     case "Voided": {
-      const row = await order(store, event, decoded.data.auction_id, decoded.data.order_id);
+      const row = await order(store, event, decoded.data);
       await store.putOrder({ ...row, status: "Voided" });
       return;
     }
@@ -317,7 +329,7 @@ async function foldAuction(store: Projection, event: ChainEvent, decoded: EventO
     }
     case "Settled": {
       const data = decoded.data;
-      const row = await order(store, event, data.auction_id, data.order_id);
+      const row = await order(store, event, data);
       const settled: OrderRow = {
         ...row,
         status: "Settled",
@@ -342,7 +354,7 @@ async function foldAuction(store: Projection, event: ChainEvent, decoded: EventO
     }
     case "Refunded": {
       const data = decoded.data;
-      const row = await order(store, event, data.auction_id, data.order_id);
+      const row = await order(store, event, data);
       await store.putOrder({ ...row, status: "Refunded", bondForfeited: data.bond_forfeited });
       if (data.bond_forfeited > 0n) {
         const market = present(event, await store.auction(data.auction_id), "the auction");

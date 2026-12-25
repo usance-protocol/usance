@@ -41,7 +41,7 @@ function expectMatchesViews(
   account: (lender: string) => { bTokens: bigint } | undefined,
   claims: (lender: string, series: number) => bigint,
   queued: (lender: string, schedule: number, slot: number) => bigint | undefined,
-  position: (auction: number, order: number) => string | undefined,
+  position: (auction: number, commitment: string) => string | undefined,
   paid: bigint
 ) {
   for (const key of lenders) {
@@ -61,9 +61,9 @@ function expectMatchesViews(
       expect(queued(addressOf(key ?? ""), Number(schedule), Number(slot))).toBe(chain?.amount);
     }
     if (kind === "position") {
-      const [auctionId, orderId] = rest;
+      const [auctionId, commitment] = rest;
       const chain = view<{ lender: string } | undefined>(name);
-      expect(position(Number(auctionId), Number(orderId))).toBe(chain?.lender);
+      expect(position(Number(auctionId), commitment ?? "")).toBe(chain?.lender);
     }
   }
   expect(paid).toBe(view<bigint>("emissions.paid"));
@@ -91,8 +91,8 @@ describe("folding the vault's own events", () => {
             row.slot === slot &&
             row.status === "Queued"
         )?.amount,
-      (auction, order) => {
-        const row = store.vaultPositions.get(`${auction}/${order}`);
+      (auction, commitment) => {
+        const row = store.vaultPositions.get(`${auction}/${commitment}`);
         return row?.status === "Open" ? row.lender : undefined;
       },
       [...store.vaultAccounts.values()].reduce((sum, row) => sum + row.blndPaid, 0n)
@@ -136,7 +136,7 @@ describe("the indexer on a real Postgres, for the vault", () => {
       "select lender, schedule_id, slot, amount from vault_queued where status = 'Queued'"
     );
     const positions = await rows(
-      "select auction_id, order_id, lender from vault_positions where status = 'Open'"
+      "select auction_id, commitment, lender from vault_positions where status = 'Open'"
     );
     expectMatchesViews(
       (lender) => {
@@ -157,10 +157,9 @@ describe("the indexer on a real Postgres, for the vault", () => {
         );
         return row && BigInt(row.amount ?? "0");
       },
-      (auction, order) =>
-        positions.find(
-          (row) => Number(row.auction_id) === auction && Number(row.order_id) === order
-        )?.lender,
+      (auction, commitment) =>
+        positions.find((row) => Number(row.auction_id) === auction && row.commitment === commitment)
+          ?.lender,
       accounts.reduce((sum, row) => sum + BigInt(row.blnd_paid ?? "0"), 0n)
     );
   });

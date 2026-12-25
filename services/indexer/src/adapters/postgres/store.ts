@@ -89,7 +89,6 @@ class PostgresProjection implements Projection {
         auctionId: num(row.auction_id),
         config: auctionConfig.parse(row.config),
         status: oneOf(AUCTION_STATUSES, row.status),
-        nextOrderId: num(row.next_order_id),
         rateTick: maybeNum(row.rate_tick),
         matched: maybeBig(row.matched),
         createdLedger: num(row.created_ledger),
@@ -102,7 +101,6 @@ class PostgresProjection implements Projection {
       auction_id: text(row.auctionId),
       config: JSON.stringify(auctionConfig.encode(row.config)),
       status: row.status,
-      next_order_id: text(row.nextOrderId),
       rate_tick: maybeText(row.rateTick),
       matched: maybeText(row.matched),
       created_ledger: text(row.createdLedger),
@@ -114,18 +112,19 @@ class PostgresProjection implements Projection {
       .execute();
   }
 
-  async order(auctionId: number, orderId: number): Promise<OrderRow | undefined> {
+  async order(auctionId: number, owner: string, commitment: string): Promise<OrderRow | undefined> {
     const row = await this.tx
       .selectFrom("orders")
       .selectAll()
       .where("auction_id", "=", text(auctionId))
-      .where("order_id", "=", text(orderId))
+      .where("owner", "=", owner)
+      .where("commitment", "=", commitment)
       .executeTakeFirst();
     return (
       row && {
         auctionId: num(row.auction_id),
-        orderId: num(row.order_id),
         owner: row.owner,
+        commitment: row.commitment,
         side: oneOf(SIDES, row.side),
         amount: big(row.amount),
         collateral: big(row.collateral),
@@ -144,8 +143,8 @@ class PostgresProjection implements Projection {
   async putOrder(row: OrderRow) {
     const values = {
       auction_id: text(row.auctionId),
-      order_id: text(row.orderId),
       owner: row.owner,
+      commitment: row.commitment,
       side: row.side,
       amount: text(row.amount),
       collateral: text(row.collateral),
@@ -161,7 +160,7 @@ class PostgresProjection implements Projection {
     await this.tx
       .insertInto("orders")
       .values(values)
-      .onConflict((oc) => oc.columns(["auction_id", "order_id"]).doUpdateSet(values))
+      .onConflict((oc) => oc.columns(["auction_id", "owner", "commitment"]).doUpdateSet(values))
       .execute();
   }
 
@@ -513,7 +512,7 @@ class PostgresProjection implements Projection {
         amount: big(row.amount),
         status: oneOf(QUEUED_STATUSES, row.status),
         auctionId: maybeNum(row.auction_id),
-        orderId: maybeNum(row.order_id),
+        commitment: row.commitment,
       }
     );
   }
@@ -527,7 +526,7 @@ class PostgresProjection implements Projection {
       amount: text(row.amount),
       status: row.status,
       auction_id: maybeText(row.auctionId),
-      order_id: maybeText(row.orderId),
+      commitment: row.commitment,
     };
     await this.tx
       .insertInto("vault_queued")
@@ -536,17 +535,20 @@ class PostgresProjection implements Projection {
       .execute();
   }
 
-  async vaultPosition(auctionId: number, orderId: number): Promise<VaultPositionRow | undefined> {
+  async vaultPosition(
+    auctionId: number,
+    commitment: string
+  ): Promise<VaultPositionRow | undefined> {
     const row = await this.tx
       .selectFrom("vault_positions")
       .selectAll()
       .where("auction_id", "=", text(auctionId))
-      .where("order_id", "=", text(orderId))
+      .where("commitment", "=", commitment)
       .executeTakeFirst();
     return (
       row && {
         auctionId: num(row.auction_id),
-        orderId: num(row.order_id),
+        commitment: row.commitment,
         lender: row.lender,
         amount: big(row.amount),
         bond: big(row.bond),
@@ -560,7 +562,7 @@ class PostgresProjection implements Projection {
   async putVaultPosition(row: VaultPositionRow) {
     const values = {
       auction_id: text(row.auctionId),
-      order_id: text(row.orderId),
+      commitment: row.commitment,
       lender: row.lender,
       amount: text(row.amount),
       bond: text(row.bond),
@@ -571,7 +573,7 @@ class PostgresProjection implements Projection {
     await this.tx
       .insertInto("vault_positions")
       .values(values)
-      .onConflict((oc) => oc.columns(["auction_id", "order_id"]).doUpdateSet(values))
+      .onConflict((oc) => oc.columns(["auction_id", "commitment"]).doUpdateSet(values))
       .execute();
   }
 

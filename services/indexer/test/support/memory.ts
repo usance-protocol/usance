@@ -57,11 +57,11 @@ export class MemoryProjection implements Projection {
   async putQueued(row: VaultQueuedRow) {
     this.queued.set(row.queuedEvent, row);
   }
-  async vaultPosition(auctionId: number, orderId: number) {
-    return this.vaultPositions.get(`${auctionId}/${orderId}`);
+  async vaultPosition(auctionId: number, commitment: string) {
+    return this.vaultPositions.get(`${auctionId}/${commitment}`);
   }
   async putVaultPosition(row: VaultPositionRow) {
-    this.vaultPositions.set(`${row.auctionId}/${row.orderId}`, row);
+    this.vaultPositions.set(`${row.auctionId}/${row.commitment}`, row);
   }
   async vaultClaim(lender: string, seriesId: number) {
     return this.vaultClaims.get(`${lender}/${seriesId}`);
@@ -95,11 +95,11 @@ export class MemoryProjection implements Projection {
   async putAuction(row: AuctionRow) {
     this.auctions.set(row.auctionId, row);
   }
-  async order(auctionId: number, orderId: number) {
-    return this.orders.get(`${auctionId}/${orderId}`);
+  async order(auctionId: number, owner: string, commitment: string) {
+    return this.orders.get(`${auctionId}/${owner}/${commitment}`);
   }
   async putOrder(row: OrderRow) {
-    this.orders.set(`${row.auctionId}/${row.orderId}`, row);
+    this.orders.set(`${row.auctionId}/${row.owner}/${row.commitment}`, row);
   }
   async series(seriesId: number) {
     return this.seriesRows.get(seriesId);

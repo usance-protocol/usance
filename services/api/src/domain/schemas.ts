@@ -78,14 +78,13 @@ export const auctionSummary = z.object({
   revealEnd: integer,
   rateTick: z.number().nullable(),
   matched: integer.nullable(),
-  nextOrderId: z.number(),
   createdLedger: z.number(),
 });
 
 export const order = z.object({
   auctionId: z.number(),
-  orderId: z.number(),
   owner: z.string(),
+  commitment: z.string(),
   side: z.enum(["Offer", "Bid"]),
   amount: integer,
   collateral: integer,
@@ -200,7 +199,7 @@ export const vaultLender = z.object({
   blndPaid: integer,
   queued: z.array(vaultQueued),
   positions: z.array(
-    z.object({ auctionId: z.number(), orderId: z.number(), amount: integer, bond: integer })
+    z.object({ auctionId: z.number(), commitment: z.string(), amount: integer, bond: integer })
   ),
   claims: z.array(z.object({ seriesId: z.number(), claims: integer })),
 });
