@@ -1,13 +1,15 @@
 "use client";
 
-import { ArrowLeft, Droplet, LayoutGrid, Wallet } from "lucide-react";
+import { ArrowLeft, Compass, Droplet, LayoutGrid, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { Lockup } from "@/components/ui/Lockup";
 import { ThemeToggle } from "@/features/shell";
 import { ConnectDialog } from "./ConnectDialog";
+import { useDeskTour } from "./useDeskTour";
 import { useDialog } from "./useDialog";
+import { Button } from "@/components/ui/Button";
 
 const icon = {
   strokeLinecap: "square" as const,
@@ -23,6 +25,7 @@ const PAGES = [
 export function DeskShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const connect = useDialog();
+  const tour = useDeskTour();
   return (
     <div className="grid grid-cols-1 min-h-dvh lg:grid-cols-[15rem_minmax(0,1fr)]">
       <aside className="flex flex-col border-b border-rule bg-raised lg:sticky lg:top-0 lg:h-dvh lg:border-r lg:border-b-0">
@@ -67,13 +70,12 @@ export function DeskShell({ children }: { children: ReactNode }) {
           <span className="hidden items-center gap-2 text-small text-ink-2 lg:inline-flex">
             <span className="size-2 bg-gain" /> Stellar Testnet
           </span>
-          <button
-            type="button"
-            onClick={connect.open}
-            className="ml-auto inline-flex h-10 items-center gap-2 bg-cobalt px-4 text-[0.875rem] font-semibold text-white hover:bg-[#1f46e0]"
-          >
+          <Button tone="outline" size="md" onClick={tour.replay} className="ml-auto px-4">
+            <Compass className="size-4" {...icon} /> Take a tour
+          </Button>
+          <Button size="md" data-tour="connect" onClick={connect.open} className="px-4">
             <Wallet className="size-4" {...icon} /> Connect wallet
-          </button>
+          </Button>
         </header>
         <main id="main" className="flex-1 px-5 py-8 lg:px-8 lg:py-10">
           {children}
