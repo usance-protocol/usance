@@ -1,9 +1,17 @@
+import { cacheLife } from "next/cache";
 import { serverEnv } from "@/config/env";
-import { sampleMarket } from "./sample";
-import type { MarketSnapshot } from "./types";
+import { readMarket } from "./chain";
+import type { MarketResult } from "./types";
 
-export async function getMarket(): Promise<MarketSnapshot> {
-  const env = serverEnv();
-  if (env.USANCE_DATA === "sample") return sampleMarket();
-  throw new Error("live market data is not wired yet; set USANCE_DATA=sample");
+export async function getMarket(): Promise<MarketResult> {
+  "use cache";
+  cacheLife("minutes");
+  try {
+    const market = await readMarket(serverEnv().USANCE_RPC_URL, Math.floor(Date.now() / 1000));
+    return { ok: true, market };
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    console.error("the market could not be read from Stellar Testnet", error);
+    return { ok: false, reason };
+  }
 }

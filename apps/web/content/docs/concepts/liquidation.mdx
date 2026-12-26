@@ -1,0 +1,32 @@
+---
+title: Liquidation
+description: How an undercollateralized or unpaid loan is closed, and who receives the proceeds.
+---
+
+When a loan can be liquidated, any account can start a sale of its collateral. The sale is a descending-price auction, following MakerDAO's Liquidations 2.0.
+
+## How the sale works
+
+The sale aims to raise the debt plus a penalty of 5% of the debt on Testnet.
+
+1. It starts at the guarded oracle price multiplied by a buffer above one.
+2. The price then falls in steps: `p(t) = p₀ × cut^floor(t / step)`.
+3. Any account can buy some or all of the collateral at the current price, as long as what remains to be raised does not fall below a small minimum.
+
+A sale that runs too long, or whose price falls too far below where it started, must be restarted at a fresh price.
+
+The sale does not depend on the oracle being exactly right. It keeps going until a buyer accepts a price, so the market sets what the collateral is worth.
+
+## Where the money goes
+
+Proceeds are paid in this order:
+
+1. the debt, credited to the auction's lenders,
+2. the share of the penalty owed to whoever started the sale,
+3. the protocol reserve.
+
+Collateral left over once the target is met goes back to the borrower.
+
+## Limits
+
+The total amount under sale in one auction is capped. The guardian can pause new sales, restarts or purchases in stages through a circuit breaker.

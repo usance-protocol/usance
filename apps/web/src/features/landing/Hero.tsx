@@ -1,11 +1,13 @@
+import Link from "next/link";
 import { BrandIcon } from "@/components/ui/BrandIcon";
 import { Container } from "@/components/ui/Container";
-import { CutLink } from "@/components/ui/CutLink";
+import { ButtonLink } from "@/components/ui/Button";
 import { VideoLink } from "@/components/ui/VideoDialog";
+import { Countdown, type NextAuction } from "@/features/market";
 import { SplitHeading } from "@/features/motion";
 import { MarkScene } from "./MarkScene";
 
-export function Hero() {
+export function Hero({ next }: { next: NextAuction | null }) {
   return (
     <section aria-labelledby="hero-heading" className="relative overflow-hidden bg-ground">
       <Container className="grid grid-cols-1 gap-14 pt-[clamp(3rem,9vh,6.5rem)] pb-[clamp(3rem,8vh,5.5rem)] lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-center lg:gap-[clamp(3rem,6vw,7rem)]">
@@ -29,10 +31,12 @@ export function Hero() {
             Borrow or lend USDC on Stellar at one rate, fixed until the loan ends.
           </p>
           <div className="flex flex-wrap items-center gap-3">
-            <CutLink href="/desk">Launch app</CutLink>
-            <CutLink href="/how-it-works" tone="outline" arrow={false}>
+            <ButtonLink href="/desk" arrow>
+              Launch app
+            </ButtonLink>
+            <ButtonLink href="/how-it-works" tone="outline">
               How it works
-            </CutLink>
+            </ButtonLink>
           </div>
           <VideoLink videoId="qqXx-rpBMJA" title="How Usance works">
             See how it works
@@ -43,19 +47,23 @@ export function Hero() {
               Built on Stellar
             </li>
             <li className="flex items-center gap-2">
-              <BrandIcon brand="github" className="size-3.5" />
-              <a
-                href="https://github.com/usance-protocol/usance"
-                target="_blank"
-                rel="noreferrer"
-                className="hover:text-ink"
-              >
-                Open-source contracts
-              </a>
+              <span className="size-1.5 bg-ink-3" />
+              <Link href="/live" className="hover:text-ink">
+                Contracts on Stellar Testnet
+              </Link>
             </li>
             <li className="flex items-center gap-2">
               <span className="size-1.5 bg-cobalt" />
-              Testnet
+              {next === null ? (
+                "Live on Stellar Testnet"
+              ) : (
+                <span>
+                  Next {next.termDays}-day auction on Testnet in{" "}
+                  <span className="font-semibold text-ink">
+                    <Countdown opensAt={next.opensAt} />
+                  </span>
+                </span>
+              )}
             </li>
           </ul>
         </div>

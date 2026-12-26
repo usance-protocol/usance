@@ -13,28 +13,30 @@ import { z } from "zod";
 
 import {
   account,
-  addressParam,
   auctionDetail,
-  auctionsQuery,
   auctionSummary,
   calendar,
-  idParam,
   market,
   page,
-  pageQuery,
   problem,
   rate,
   sale,
-  salesQuery,
   series,
   status,
-  termParam,
-  queuedQuery,
   vaultClaim,
-  vaultClaimsQuery,
   vaultLender,
   vaultQueued,
-} from "../domain/schemas.js";
+} from "@usance/api-schema";
+import {
+  addressParam,
+  auctionsQuery,
+  idParam,
+  pageQuery,
+  salesQuery,
+  termParam,
+  queuedQuery,
+  vaultClaimsQuery,
+} from "@usance/api-schema/requests";
 import type { Reads } from "../ports/reads.js";
 
 export interface HttpOptions {

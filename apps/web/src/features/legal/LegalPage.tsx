@@ -25,12 +25,15 @@ export function LegalPage({ document }: { document: LegalDocument }) {
           </section>
         ))}
       </div>
-      <nav aria-label="Legal" className="flex gap-6 text-small">
+      <nav aria-label="Legal" className="flex flex-wrap gap-x-6 gap-y-2 text-small">
         <Link className="text-link underline-offset-4 hover:underline" href="/terms">
           Terms of Use
         </Link>
         <Link className="text-link underline-offset-4 hover:underline" href="/privacy">
           Privacy Notice
+        </Link>
+        <Link className="text-link underline-offset-4 hover:underline" href="/legal/risks">
+          Risk Statement
         </Link>
       </nav>
     </Container>

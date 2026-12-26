@@ -1,0 +1,44 @@
+---
+title: Clearing
+description: How the auction finds one rate for everyone and decides how much of each order trades.
+---
+
+Once the reveal window has closed, any account can clear the auction. Clearing finds the single rate at which the most lending and borrowing can be matched.
+
+## Supply and demand
+
+For any rate, the contract adds up:
+
+- **demand**: every revealed bid willing to pay that rate or more,
+- **supply**: every revealed offer willing to lend at that rate or less.
+
+As the rate rises, demand can only fall and supply can only grow. The matched volume is the largest amount on which both sides agree:
+
+```
+V* = max over r of min(D(r), S(r))
+```
+
+## The clearing rate
+
+Two rates mark the edge of the match: the highest offer rate needed to supply the matched volume, and the lowest bid rate needed to absorb it. The clearing rate is the midpoint of the two, rounded down:
+
+```
+r* = floor((offer rate + bid rate) / 2)
+```
+
+Taking the midpoint splits the difference between the two sides, and the result is the same whoever calls the function.
+
+If nothing can be matched, or the matched volume is below the market's minimum funding, the auction fails and every order is refunded with its bond.
+
+## Who trades and how much
+
+Every matched order trades at the clearing rate, whatever rate it named.
+
+- Orders better than the edge on their side are filled in full.
+- Orders exactly at the edge, on the side with more volume than can be matched, share what is left in proportion to their size.
+
+This is the allocation rule of US Treasury auctions and of Term Finance.
+
+## Built to stay cheap
+
+Revealed amounts are kept per rate tick, one basis point wide, in a Fenwick tree of 8,192 ticks. Revealing and clearing therefore cost the same whether an auction has ten orders or ten thousand.

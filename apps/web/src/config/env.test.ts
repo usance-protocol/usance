@@ -4,21 +4,17 @@ import { serverEnv } from "./env";
 afterEach(() => vi.unstubAllEnvs());
 
 describe("serverEnv", () => {
-  it("accepts sample data without API or RPC addresses", () => {
-    vi.stubEnv("USANCE_DATA", "sample");
+  it("reads Stellar's public Testnet RPC when none is set", () => {
     vi.stubEnv("USANCE_SITE_URL", "https://usance.example");
-    expect(serverEnv().USANCE_DATA).toBe("sample");
-  });
-
-  it("refuses live data without the API and RPC addresses", () => {
-    vi.stubEnv("USANCE_DATA", "live");
-    vi.stubEnv("USANCE_SITE_URL", "https://usance.example");
-    expect(() => serverEnv()).toThrow(/USANCE_API_URL/);
+    vi.stubEnv("USANCE_RPC_URL", undefined);
+    expect(serverEnv().USANCE_RPC_URL).toBe("https://soroban-testnet.stellar.org");
   });
 
   it("refuses an address that is not http or https", () => {
-    vi.stubEnv("USANCE_DATA", "sample");
     vi.stubEnv("USANCE_SITE_URL", "javascript:alert(1)");
     expect(() => serverEnv()).toThrow(/USANCE_SITE_URL/);
+    vi.stubEnv("USANCE_SITE_URL", "https://usance.example");
+    vi.stubEnv("USANCE_RPC_URL", "file:///etc/passwd");
+    expect(() => serverEnv()).toThrow(/USANCE_RPC_URL/);
   });
 });

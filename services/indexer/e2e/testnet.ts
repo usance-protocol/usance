@@ -254,6 +254,16 @@ async function guardPrice(state: State): Promise<bigint> {
   return ok(tx.result).value;
 }
 
+function startLedger(latest: number): number {
+  const asked = process.env.USANCE_E2E_START_LEDGER;
+  if (asked === undefined) return latest;
+  const ledger = Number(asked);
+  if (!Number.isSafeInteger(ledger) || ledger < 1 || ledger > latest) {
+    throw new Error(`USANCE_E2E_START_LEDGER must be a ledger between 1 and ${latest}`);
+  }
+  return ledger;
+}
+
 async function setup(): Promise<State> {
   const existing = load();
   if (existing !== undefined) return existing;
@@ -263,7 +273,7 @@ async function setup(): Promise<State> {
       Role,
       string
     >,
-    startLedger: latest.sequence,
+    startLedger: startLedger(latest.sequence),
     orders: {},
     steps: {},
   };

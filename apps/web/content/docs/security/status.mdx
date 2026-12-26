@@ -1,0 +1,15 @@
+---
+title: Audit status
+description: What has and has not been reviewed, stated plainly.
+---
+
+Usance runs on Stellar Testnet only. **Its contracts have not been independently audited.**
+
+What has been done:
+
+- Each contract has unit, property and security tests, including tests that try to break it: forged and replayed commitments, orders that try to block an auction, rounding that might favour a caller, unauthorised calls to every restricted function.
+- Every bug fix starts with a test that fails for the reason found, then passes once fixed.
+- Internal security reviews are recorded as decision records in the repository, with each finding, its test and its fix.
+- The repository includes an end-to-end run that takes a whole market on Testnet from deposit to redemption, with the keeper and indexer beside it.
+
+None of this replaces an independent audit.

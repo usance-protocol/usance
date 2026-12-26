@@ -1,0 +1,16 @@
+---
+title: Post-quantum accounts
+description: How Usance prepares for quantum computers, both for users and for its own keys.
+---
+
+Quantum computers could one day break the signatures most blockchain accounts use today. Usance prepares in two ways.
+
+## For users
+
+Some Stellar wallets protect accounts with ML-DSA, a signature scheme designed to resist quantum computers. Usance does not build its own wallet. Instead, a test signs real transactions with an ML-DSA account and takes it through a whole loan: bid, offer, reveal, settle, repay and redeem. Any wallet using such an account can lend and borrow on Usance.
+
+## For the protocol's own keys
+
+The accounts that propose and cancel changes need **two** signatures for every action: one with ML-DSA-65 and one with Ed25519. This follows the Stellar Development Foundation's advice to require both. If either scheme is ever broken, the other still protects the account.
+
+The account and verifier addresses are listed in the [repository README](https://github.com/usance-protocol/usance#on-testnet).

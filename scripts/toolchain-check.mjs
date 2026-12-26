@@ -7,12 +7,22 @@ const ADVISORIES = "https://api.github.com/advisories";
 const today = new Date().toISOString().slice(0, 10);
 const problems = [];
 
+const RETRIES = [2_000, 5_000, 15_000];
+
 async function json(url, headers = {}) {
-  const response = await fetch(url, { headers });
-  if (!response.ok) {
-    throw new Error(`${url} answered ${response.status}`);
+  for (const pause of [...RETRIES, null]) {
+    const response = await fetch(url, { headers });
+    if (response.ok) {
+      return response.json();
+    }
+    const passing = response.status === 429 || response.status >= 500;
+    if (!passing || pause === null) {
+      throw new Error(`${url} answered ${response.status}`);
+    }
+    console.warn(`${url} answered ${response.status}; trying again in ${pause / 1000} s`);
+    await new Promise((resolve) => setTimeout(resolve, pause));
   }
-  return response.json();
+  throw new Error(`${url} could not be read`);
 }
 
 const pinned = JSON.parse(readFileSync("package.json", "utf8")).packageManager ?? "";

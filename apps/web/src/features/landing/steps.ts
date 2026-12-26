@@ -7,7 +7,7 @@ export const STEPS = [
   {
     n: "02",
     title: "Reveal",
-    body: "When bidding closes, everyone opens their bid. The contract checks that each one matches its fingerprint. A bid that is never opened loses its deposit.",
+    body: "When bidding closes, each bid is opened and checked against its fingerprint. A bid can carry its rate locked to a public timer, so anyone can open it on time and its owner never has to come back. A bid never opened loses its deposit.",
   },
   {
     n: "03",

@@ -10,16 +10,3 @@ export function borrowerFee(principal: bigint, feeBps: number, termDays: number)
 export function collateralRequired(repay: bigint, marginBps: number): bigint {
   return ceilDiv(repay * BigInt(marginBps), BPS);
 }
-
-export function weightedMedian(rates: number[], weights: number[]): number {
-  const pairs = rates
-    .map((rate, index) => ({ rate, weight: weights[index] ?? 0 }))
-    .sort((a, b) => a.rate - b.rate);
-  const half = pairs.reduce((sum, pair) => sum + pair.weight, 0) / 2;
-  let running = 0;
-  for (const pair of pairs) {
-    running += pair.weight;
-    if (running >= half) return pair.rate;
-  }
-  return pairs.at(-1)?.rate ?? 0;
-}

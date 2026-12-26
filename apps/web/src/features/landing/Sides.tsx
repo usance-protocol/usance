@@ -2,18 +2,26 @@
 
 import { Check } from "lucide-react";
 import Image from "next/image";
-import { CETES, percent, USDC, type TenorRate } from "@/features/market";
+import {
+  AssetMark,
+  latestRate,
+  percent,
+  USDC,
+  type ListedMarket,
+  type TenorRate,
+} from "@/features/market";
 import { usdc } from "./repay";
 import { useLoanQuote, type Side } from "./useLoanQuote";
+import { ButtonLink } from "@/components/ui/Button";
 
 const COPY: Record<Side, { title: string; body: string; points: string[] }> = {
   borrow: {
     title: "Know your cost on day zero.",
-    body: "Put up government bonds as security, say the most you will pay, and receive USDC at the auction rate. What you repay is fixed the moment the auction ends.",
+    body: "Put up tokenized government bonds or funds as security, say the most you will pay, and receive USDC at the auction rate. What you repay is fixed the moment the auction ends.",
     points: [
       "One rate for every borrower matched, never above your limit",
       "No rate changes and no early calls while your security covers the loan",
-      "Repay on the last day and your bonds come back",
+      "Repay by the last day and your collateral comes back",
     ],
   },
   lend: {
@@ -21,7 +29,7 @@ const COPY: Record<Side, { title: string; body: string; points: string[] }> = {
     body: "Lend USDC at the least you will take. If you are matched you get a receipt token that pays back your loan plus interest on the last day.",
     points: [
       "One rate for every lender matched, never below your limit",
-      "Every loan is backed by bonds worth more than it",
+      "Cash waiting in the lend vault earns Blend's rate until your order is placed",
       "Your receipt is a standard token you can hold or move",
     ],
   },
@@ -45,8 +53,8 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
   );
 }
 
-export function Sides({ tenors }: { tenors: TenorRate[] }) {
-  const quote = useLoanQuote(tenors);
+export function Sides({ tenors, markets }: { tenors: TenorRate[]; markets: ListedMarket[] }) {
+  const quote = useLoanQuote(tenors, markets);
   const copy = COPY[quote.side];
   const borrow = quote.side === "borrow";
   return (
@@ -122,6 +130,30 @@ export function Sides({ tenors }: { tenors: TenorRate[] }) {
             </span>
           </label>
 
+          {borrow && quote.codes.length > 0 ? (
+            <div className="flex flex-col gap-2.5">
+              <span className="text-small text-ink-2">Against</span>
+              <div role="radiogroup" aria-label="Collateral" className="flex flex-wrap gap-1.5">
+                {quote.codes.map((item) => {
+                  const on = item === quote.code;
+                  return (
+                    <button
+                      key={item}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() => quote.setCode(item)}
+                      className={`flex min-h-11 items-center gap-2 border py-1.5 pr-3 pl-1.5 text-small font-semibold transition-colors ${on ? "border-ink bg-ink text-ground" : "border-rule hover:border-ink/40"}`}
+                    >
+                      <AssetMark code={item} size={28} />
+                      {item}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+
           <div className="flex flex-col gap-2.5">
             <span className="text-small text-ink-2">For</span>
             <div role="radiogroup" aria-label="Loan length" className="grid grid-cols-3 gap-1.5">
@@ -138,7 +170,10 @@ export function Sides({ tenors }: { tenors: TenorRate[] }) {
                   >
                     <span className="text-small font-semibold">{tenor.termDays} days</span>
                     <span className={`tabular text-small ${on ? "opacity-75" : "text-ink-2"}`}>
-                      {percent(tenor.rateBp)}
+                      {(() => {
+                        const rate = latestRate(tenor);
+                        return rate === null ? "None yet" : percent(rate);
+                      })()}
                     </span>
                   </button>
                 );
@@ -147,24 +182,23 @@ export function Sides({ tenors }: { tenors: TenorRate[] }) {
           </div>
 
           <div className="flex flex-col divide-y divide-rule border-y border-rule">
-            <Row label="Fixed rate" value={percent(quote.rateBp)} />
+            <Row
+              label={quote.isExample ? "Example rate" : "Latest auction rate"}
+              value={percent(quote.rateBp)}
+            />
             {borrow ? (
               <>
                 <Row
-                  label="Fee, 0.30 % a year, taken at the start"
+                  label={`Fee, ${(quote.feeBps / 100).toFixed(2)} % a year, taken at the start`}
                   value={`${usdc(quote.fee)} USDC`}
                 />
                 <Row label="You receive" value={`${usdc(quote.received)} USDC`} />
                 <div className="flex items-baseline justify-between gap-4 py-3">
-                  <span className="text-small text-ink-2">Security to post, in CETES value</span>
+                  <span className="text-small text-ink-2">
+                    Security to post, in {quote.code ?? "collateral"} value
+                  </span>
                   <span className="flex items-center gap-2 font-semibold">
-                    <Image
-                      src={CETES.logo}
-                      alt=""
-                      width={18}
-                      height={18}
-                      className="size-[18px] border border-rule object-cover"
-                    />
+                    {quote.code === null ? null : <AssetMark code={quote.code} size={18} />}
                     <span className="tabular">{usdc(quote.collateral)} USDC</span>
                   </span>
                 </div>
@@ -197,12 +231,9 @@ export function Sides({ tenors }: { tenors: TenorRate[] }) {
             </div>
           </div>
 
-          <a
-            href="/desk"
-            className="flex h-13 items-center justify-center bg-cobalt text-[0.9375rem] font-semibold text-white transition-colors hover:bg-[#1f46e0]"
-          >
+          <ButtonLink href="/desk" arrow full>
             {borrow ? "Bid to borrow on the Desk" : "Bid to lend on the Desk"}
-          </a>
+          </ButtonLink>
           <p className="-mt-3 text-center text-[0.75rem] text-ink-3">
             Example at the latest auction rate. Your rate is set by the next auction.
           </p>

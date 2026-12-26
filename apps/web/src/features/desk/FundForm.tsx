@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { fundWithFriendbot, type FundState } from "./friendbot";
+import { Button } from "@/components/ui/Button";
 
 const initial: FundState = { status: "idle" };
 
@@ -22,13 +23,9 @@ export function FundForm() {
           placeholder="G…"
           className="mono-87 h-12 min-w-0 flex-1 border border-rule-strong/60 bg-raised px-4 font-mono text-[13px] outline-none focus:border-cobalt"
         />
-        <button
-          type="submit"
-          disabled={pending}
-          className="h-12 bg-cobalt px-5 text-[0.9375rem] font-semibold text-white disabled:opacity-60"
-        >
+        <Button type="submit" size="md" disabled={pending} className="sm:h-12">
           {pending ? "Funding…" : "Get 10,000 test XLM"}
-        </button>
+        </Button>
       </div>
       <p role="status" aria-live="polite" className="min-h-5 text-small">
         {state.status === "funded" ? (

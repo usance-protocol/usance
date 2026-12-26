@@ -4,39 +4,50 @@ import { Container } from "@/components/ui/Container";
 import { Section } from "@/components/ui/Section";
 import { serverEnv } from "@/config/env";
 import {
-  Anatomy,
-  Assets,
+  BuildersBand,
   Faq,
   FinalCta,
   Hero,
+  HOME_QUESTIONS,
   LoanFlow,
   LandingJsonLd,
   Markets,
   Safeguards,
   Sides,
-  TermRateChart,
   Ticker,
+  WhatIsUsance,
 } from "@/features/landing";
-import { getMarket } from "@/features/market";
-import { getStellarAssets } from "@/features/market/server";
+import { emptyTenors, MarketUnavailable } from "@/features/market";
+import { TESTNET } from "@/config/testnet";
+import { getStellarAssets, getMarket } from "@/features/market/server";
 import { avatarUri } from "@/features/landing/server";
 import { SplitHeading } from "@/features/motion";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 export default async function Home() {
-  const [market, stellar] = await Promise.all([getMarket(), getStellarAssets()]);
+  const [result, stellar] = await Promise.all([getMarket(), getStellarAssets()]);
+  const tenors = result.ok ? result.market.tenors : emptyTenors(TESTNET.terms);
   return (
     <>
       <LandingJsonLd site={serverEnv().USANCE_SITE_URL} />
-      <Hero />
+      <Hero next={result.ok ? result.market.next : null} />
       <Ticker stellar={stellar} />
+
+      <Section
+        id="what"
+        label="What is Usance?"
+        title="A repo market, run by contracts."
+        lead="Usance lends USDC against tokenized government bonds on Stellar. Instead of a rate that moves every minute, an auction sets one fixed rate for each loan, and the contracts carry it to the last day."
+      >
+        <WhatIsUsance />
+      </Section>
 
       <Section
         id="flow"
         layout="centered"
         label="How a loan comes together"
-        title="Many bids in. One rate out."
+        title="Bid. Match. Repay."
         lead="Lenders and borrowers bid in private. Usance opens every bid at once, sets one rate for everyone matched, starts the loans and settles them on the last day."
       >
         <LoanFlow
@@ -62,54 +73,28 @@ export default async function Home() {
         tone="raised"
         label="Markets"
         title="One rate per loan length, set in public."
-        lead="Loans run for 7, 30 or 90 days. Each length has its own auctions on a schedule, and the rate an auction finds holds for everyone matched until the loan ends."
+        lead="Loans run for 7, 28 or 91 days against four collaterals. The 7-day term is auctioned every day and the 28 and 91-day terms every week, and the rate an auction finds holds for everyone matched until the loan ends."
       >
-        <Markets market={market} />
+        {result.ok ? <Markets market={result.market} /> : <MarketUnavailable />}
       </Section>
-
-      <Section
-        id="assets"
-        label="Assets"
-        title="Government bonds in. USDC out."
-        lead="Today Usance runs one market on Testnet: CETES against USDC. Next it opens to tokenized government bonds and funds from issuers already on Stellar, each priced by independent feeds and identified by contract address, never by name."
-      >
-        <Assets />
-      </Section>
-
-      <section
-        id="anatomy"
-        aria-labelledby="anatomy-heading"
-        className="scroll-mt-24 bg-[#121319] text-stone"
-      >
-        <Container className="flex flex-col gap-8 pt-[clamp(6rem,12vw,10rem)]">
-          <p className="text-[0.9375rem] font-medium text-cobalt-soft">How a rate is set</p>
-          <SplitHeading
-            id="anatomy-heading"
-            className="display-2 max-w-[20ch]"
-            parts={[{ text: "Sealed while bidding is open. One rate when it closes." }]}
-          />
-        </Container>
-        <Container>
-          <Anatomy />
-        </Container>
-      </section>
 
       <Section
         id="sides"
         label="Borrowers and lenders"
         title="Both sides know the number on day zero."
+        lead="Borrowers know what they will repay; lenders know what they will earn. Lenders can also keep cash in the lend vault, earning Blend's rate until an order is placed, and seal a rate that anyone can reveal on time, so they never have to come back."
       >
-        <Sides tenors={market.tenors} />
+        <Sides tenors={tenors} markets={result.ok ? result.market.markets : []} />
       </Section>
 
       <Section
-        id="term-rate"
-        tone="raised"
-        label="The term rate"
-        title="A reference rate anyone can read."
-        lead="Every auction records its rate in public. Usance turns them into one benchmark per loan length, the middle rate weighted by size, the same method the New York Fed uses for the U.S. dollar benchmark SOFR. Any protocol or wallet can read it on chain."
+        id="builders"
+        tone="dark"
+        label="For builders"
+        title="A benchmark any contract can read."
+        lead="After every auction the rate feed records the result. For each loan length it publishes the volume-weighted median of recent auctions, the method behind SOFR, readable on chain by any app or contract."
       >
-        <TermRateChart tenors={market.tenors} />
+        <BuildersBand />
       </Section>
 
       <Section
@@ -149,6 +134,11 @@ export default async function Home() {
                   note: "A three-minute explainer",
                 },
                 {
+                  href: "/docs",
+                  label: "Documentation",
+                  note: "Every mechanism, from the whitepaper",
+                },
+                {
                   href: "/desk/testnet",
                   label: "Testnet guide",
                   note: "Free test funds, five minutes",
@@ -173,11 +163,11 @@ export default async function Home() {
               ))}
             </div>
           </div>
-          <Faq />
+          <Faq only={HOME_QUESTIONS} />
         </Container>
       </section>
 
-      <FinalCta tenor={market.tenors[market.tenors.length - 1] ?? market.tenors[0]} />
+      <FinalCta />
     </>
   );
 }

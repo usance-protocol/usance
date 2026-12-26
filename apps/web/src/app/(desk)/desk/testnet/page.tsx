@@ -155,8 +155,8 @@ export default function TestnetGuide() {
         <Step n={6} title="Reviewing Usance?">
           <p className="text-ink-2">
             Every contract address is on the{" "}
-            <Link href="/status" className="font-semibold text-link">
-              Contracts and status
+            <Link href="/live" className="font-semibold text-link">
+              What is live
             </Link>{" "}
             page, and the source is on{" "}
             <Out href="https://github.com/usance-protocol/usance">GitHub</Out>. The technical

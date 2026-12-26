@@ -1,0 +1,9 @@
+[Unit]
+Description=Run the Usance restore test every Sunday at 04:15 UTC
+
+[Timer]
+OnCalendar=Sun *-*-* 04:15:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

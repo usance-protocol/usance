@@ -1,0 +1,92 @@
+name: usance
+
+x-chain: &chain
+  USANCE_NETWORK_PASSPHRASE: "Test SDF Network ; September 2015"
+  USANCE_RPC_URL: https://soroban-testnet.stellar.org
+  USANCE_AUCTION: CD3GLZ3CVZRWWFF4GXASVITFDK3CTHARDCDQLWZN5STXJX43MZFSCX73
+  USANCE_LOCKER: CAUI3AJHARAWWUUMQUNDRACNPJSQMIP3GDE7YI2SFMQV6KX2JE7GINIW
+  USANCE_RATE_FEED: CA7ENY2S5RJGZKUN65NDWD5SOMQSQZ6NTLODTAIUA35AEZS67SIR2GRP
+  USANCE_ORACLE_GUARD: CD2JKSJNYIVGEIH7RXIXD5OD7U2HMVWD55ZB7UYJUGOWYN3EQUASYZL5
+  USANCE_TIMELOCK: CBXFO2ZI77HNB6UILC6JQBCCJONRJUVV7TBUO2L6QZFMXSEBWD5XXPR7
+  USANCE_LEND_VAULT: CBGYIUF3TVPFI47POLFTDZ6TDBAWKL74GVE7BST6VBV5SZZXRNBHYFG7
+
+services:
+  postgres:
+    image: postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: usance
+      POSTGRES_USER: usance_owner
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      INDEXER_DB_PASSWORD: ${INDEXER_DB_PASSWORD:?set in .env}
+      API_DB_PASSWORD: ${API_DB_PASSWORD:?set in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U usance_owner -d usance"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+      start_interval: 2s
+    mem_limit: 384m
+
+  indexer:
+    image: usance-indexer:${USANCE_TAG:?set in .env}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *chain
+      DATABASE_URL: postgres://usance_indexer:${INDEXER_DB_PASSWORD}@postgres:5432/usance
+      USANCE_START_LEDGER: ${USANCE_START_LEDGER:?set in .env}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1:8081/health"]
+      interval: 5m
+      timeout: 5s
+      start_period: 120s
+    mem_limit: 256m
+
+  api:
+    image: usance-api:${USANCE_TAG}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://usance_api:${API_DB_PASSWORD}@postgres:5432/usance
+      USANCE_API_HOST: 0.0.0.0
+      USANCE_API_PORT: "8083"
+      USANCE_API_ORIGINS: ${USANCE_API_ORIGINS:?set in .env}
+    ports:
+      - "127.0.0.1:8083:8083"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1:8083/health"]
+      interval: 5m
+      timeout: 5s
+      start_period: 30s
+    mem_limit: 192m
+
+  keeper:
+    image: usance-keeper:${USANCE_TAG}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_started
+    environment:
+      <<: *chain
+      USANCE_API_URL: http://api:8083
+      USANCE_KEEPER_SECRET_FILE: /run/keeper/secret
+    volumes:
+      - ./secrets/keeper:/run/keeper/secret:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1:8082/health"]
+      interval: 5m
+      timeout: 5s
+      start_period: 60s
+    mem_limit: 192m
+
+volumes:
+  pgdata:

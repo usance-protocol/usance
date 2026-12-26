@@ -1,15 +1,12 @@
 "use client";
 
 import Image from "next/image";
-import { COLLATERAL, LOAN_ASSETS, percent, type ListedAsset } from "@/features/market";
+import { AssetMark, percent } from "@/features/market";
 import { CountUp } from "./CountUp";
 import { usdc } from "./repay";
 import { outcome, PARTIES, RATE_BP, TERM_DAYS, type Party } from "./scenario";
 import { useAuctionScenario, type Spark, type Status } from "./useAuctionScenario";
 import { useBeams, type Beam } from "./useBeams";
-
-const assetFor = (code: string): ListedAsset | undefined =>
-  code === "USDC" ? LOAN_ASSETS[0] : COLLATERAL.find((asset) => asset.code === code);
 
 function detail(party: Party, status: Status): { text: string; tone: string } {
   const result = outcome(party);
@@ -19,7 +16,7 @@ function detail(party: Party, status: Status): { text: string; tone: string } {
       return { text: "Waiting to bid", tone: "text-ink-3" };
     case "sealed":
       return {
-        text: lender ? "Rate sealed ••••" : "Rate sealed •••• · bonds locked",
+        text: lender ? "Rate sealed ••••" : "Rate sealed •••• · collateral locked",
         tone: "text-ink-2",
       };
     case "revealed":
@@ -43,7 +40,7 @@ function detail(party: Party, status: Status): { text: string; tone: string } {
     case "done":
       return lender
         ? { text: `Paid ${usdc(result.owed)} USDC`, tone: "text-gain" }
-        : { text: `Repaid ${usdc(result.owed)} · bonds back`, tone: "text-gain" };
+        : { text: `Repaid ${usdc(result.owed)} · collateral back`, tone: "text-gain" };
   }
 }
 
@@ -76,7 +73,6 @@ function short(party: Party, status: Status): string {
 
 function Chip({ party, avatar, status }: { party: Party; avatar: string; status: Status }) {
   const flip = party.side === "right";
-  const asset = assetFor(party.code);
   const info = detail(party, status);
   const live = status !== "idle" && status !== "forfeit";
   const border =
@@ -102,15 +98,11 @@ function Chip({ party, avatar, status }: { party: Party; avatar: string; status:
           unoptimized
           className="size-9 border border-rule"
         />
-        {asset?.logo ? (
-          <Image
-            src={asset.logo}
-            alt=""
-            width={18}
-            height={18}
-            className={`absolute -bottom-1 size-[18px] object-cover ring-2 ring-raised ${flip ? "-left-1" : "-right-1"} ${asset.round ? "bg-raised" : ""}`}
-          />
-        ) : null}
+        <span
+          className={`absolute -bottom-1 bg-raised ring-2 ring-raised ${flip ? "-left-1" : "-right-1"}`}
+        >
+          <AssetMark code={party.code} size={18} />
+        </span>
       </span>
       <span className="flex flex-col items-center gap-0.5 leading-tight md:hidden">
         <span className="mono-87 font-mono text-[0.6875rem] font-medium">
@@ -243,7 +235,7 @@ export function LoanFlow({ avatars }: { avatars: Record<string, string> }) {
           <span className="absolute -top-7 left-0 text-[0.75rem] font-medium whitespace-nowrap text-ink-3">
             {left[0]?.role === "lend" ? "Lenders" : "Borrowers"}
             <span className="max-md:hidden">
-              {left[0]?.role === "lend" ? " · USDC" : " · bonds"}
+              {left[0]?.role === "lend" ? " · USDC" : " · collateral"}
             </span>
           </span>
           {left.map((party) => (
@@ -310,7 +302,7 @@ export function LoanFlow({ avatars }: { avatars: Record<string, string> }) {
           <span className="absolute right-0 text-[0.75rem] font-medium whitespace-nowrap text-ink-3 max-md:-bottom-7 md:-top-7">
             {right[0]?.role === "lend" ? "Lenders" : "Borrowers"}
             <span className="max-md:hidden">
-              {right[0]?.role === "lend" ? " · USDC" : " · bonds"}
+              {right[0]?.role === "lend" ? " · USDC" : " · collateral"}
             </span>
           </span>
           {right.map((party) => (

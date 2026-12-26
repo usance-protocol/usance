@@ -1,4 +1,5 @@
 export function Sparkline({ history }: { history: number[] }) {
+  if (history.length < 2) return null;
   const min = Math.min(...history);
   const max = Math.max(...history);
   const w = 120;

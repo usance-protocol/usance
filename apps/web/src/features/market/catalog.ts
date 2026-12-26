@@ -12,6 +12,7 @@ export interface ListedAsset {
   homeDomain?: string;
   issuerAccount?: string;
   controls: string;
+  standIn?: string;
 }
 
 export const STATUS_LABEL: Record<AssetStatus, string> = {
@@ -92,6 +93,21 @@ export const COLLATERAL: ListedAsset[] = [
     round: true,
     homeDomain: "ondo.finance",
     controls: "Issuer can freeze and claw back",
+    standIn: "tUSDY",
+  },
+  {
+    code: "USDM1",
+    issuerAccount: "GDM5QWWXCMDTQMZAKMYTCI52LA7FWBHAZMU5NJLMIFHDJISJRP2ZWPKC",
+    name: "USDM1",
+    issuer: "Republic of the Marshall Islands",
+    kind: "Sovereign bond",
+    plain:
+      "A US dollar sovereign bond issued on chain, backed one to one by short-dated US Treasuries.",
+    status: "review",
+    logo: "/tokens/usdm1.png",
+    homeDomain: "usdm1.com",
+    controls: "No freeze, clawback or approval set by the issuer",
+    standIn: "tUSDM1",
   },
   {
     code: "EURC",
@@ -138,7 +154,10 @@ export const COLLATERAL: ListedAsset[] = [
     kind: "Money market fund",
     plain: "Shares of a US government money market fund, recorded on Stellar.",
     status: "approval",
+    logo: "/tokens/benji-token.png",
+    round: true,
     homeDomain: "franklintempleton.com",
     controls: "Approval needed; issuer can freeze and claw back",
+    standIn: "tBENJI",
   },
 ];

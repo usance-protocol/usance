@@ -15,7 +15,7 @@ Usance is a DeFi protocol for fixed-rate USDC loans on Stellar. The site speaks 
 ## 3. Navigation
 
 - **Protocol:** How it works, Markets, Term rate, Security.
-- **Developers:** Contracts and status, GitHub.
+- **Developers:** Documentation, What is live, GitHub.
 - **Resources:** Testnet guide, Video guides, Questions.
 - Right side: GitHub, theme switch, **Launch app** (the Desk).
 - From 1024 px, each group opens one shared panel: links with notes, a feature card and a footer line. Below 1024 px a full-screen menu lists every link.
@@ -38,8 +38,12 @@ Usance is a DeFi protocol for fixed-rate USDC loans on Stellar. The site speaks 
 
 ## 5. Other pages
 
-- **How it works:** the auction step by step, the clearing simulator, the term, and the video guides.
-- **Contracts and status:** contract state read from Testnet.
+- **How it works:** a loan from first bid to last payment in seven chapters: the market and its calendar, the auction (Anatomy, the page's dark band), sealed bids, the clearing simulator and its rules, the term with a worked loan, collateral sales with live margins and pricing, and the term rate chart. Then the video guides, eight questions and the closing band.
+- **Security:** where it stands (Testnet, not yet audited, no upgrades, the change delay), what can never be paused, the timelock and guardian band, the attacks the tests try and the internal review's fixed findings, what is still open, quantum-resistant keys, five questions and the closing band.
+- **What is live** (`/live`, which replaced `/status`): the protocol's state read live from Testnet on each visit (latest ledger, whether auctions, the lend vault and collateral sales are open, the timelock delay, each collateral's oracle price, limit and sources), then every contract with its address, the services, what this site reads and what comes before the live network, each marked live, built but not running, or not yet. The counts come from the list, and a test keeps it in step with the Testnet config.
+- **Auctions** (`/auctions`, `/auctions/[id]`), **Rates** (`/rates`, `/rates/[termDays]`), **Liquidations** (`/liquidations`) and **Accounts** (`/accounts/[address]`, not indexed), under a Markets menu ([ADR-2026-12-26-web-reads-history-api](adr/ADR-2026-12-26-web-reads-history-api.md)). History comes from the API; the term rate, its rule and the sale breaker from the chain. Auctions lists the open ones with a countdown, then every past outcome; each auction has its timeline, terms, revealed totals, every order with its revealed rate, every transaction and its loan totals. Rates shows each length's published term rate (or the rule it still needs to meet) and every cleared rate, with a step chart and CSV and JSON per length. Liquidations shows whether sales are allowed, open sales with a price that steps down every second, ended sales with their outcome, and sales per loan. Open auctions refresh every 30 seconds and sales every 15, only while the tab is visible; each history section says the ledger it is current to. "Lend", "Borrow" and "Buy on the Desk" open a notice that the Desk order screens are being built.
+- **Brand kit:** the mark on its grid, the mark, lockup and wordmark as SVG in six colourways (generated from the same geometry as the site's logo and tested byte for byte against `brand/logo`), colour, type and usage rules.
+- **Risk Statement** at `/legal/risks`: a draft beside the Terms of Use and Privacy Notice.
 - **Desk:** markets and the Testnet guide. Wallet connection comes later.
 
 ## 6. Visual rules

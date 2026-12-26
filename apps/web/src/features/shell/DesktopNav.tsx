@@ -3,8 +3,9 @@
 import { ArrowRight, ArrowUpRight, ChevronDown } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import Link from "next/link";
-import { useId, useState } from "react";
-import { NAV, type NavGroup } from "./nav";
+import { usePathname } from "next/navigation";
+import { Suspense, useId, useState } from "react";
+import { INSTITUTIONS, NAV, type NavGroup } from "./nav";
 import { NavFeatureCard } from "./NavFeatureCard";
 import { NavGlyph } from "./NavGlyph";
 import { useHeight, useNavMenu } from "./useNavMenu";
@@ -159,6 +160,11 @@ export function DesktopNav() {
               </li>
             );
           })}
+          <li className="relative">
+            <Suspense fallback={<InstitutionsLink here={false} onEnter={close} />}>
+              <InstitutionsHere onEnter={close} />
+            </Suspense>
+          </li>
         </ul>
         <AnimatePresence>
           {group ? (
@@ -201,4 +207,26 @@ export function DesktopNav() {
       </nav>
     </MotionConfig>
   );
+}
+
+function InstitutionsLink({ here, onEnter }: { here: boolean; onEnter: () => void }) {
+  return (
+    <>
+      <Link
+        href={INSTITUTIONS.href}
+        aria-current={here ? "page" : undefined}
+        onPointerEnter={onEnter}
+        className={`flex h-10 items-center px-3 text-[0.9375rem] font-medium transition-colors ${here ? "text-link" : "text-ink hover:text-link"}`}
+      >
+        {INSTITUTIONS.label}
+      </Link>
+      {here ? (
+        <span aria-hidden="true" className="absolute inset-x-3 -bottom-[17px] h-0.5 bg-cobalt" />
+      ) : null}
+    </>
+  );
+}
+
+function InstitutionsHere({ onEnter }: { onEnter: () => void }) {
+  return <InstitutionsLink here={usePathname() === INSTITUTIONS.href} onEnter={onEnter} />;
 }

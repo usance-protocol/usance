@@ -1,0 +1,15 @@
+[Unit]
+Description=Usance nightly database backup to Cloudinary
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/usance-backup.env
+ExecStart=/usr/local/sbin/usance-backup
+Nice=10
+IOSchedulingClass=idle
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectHome=yes

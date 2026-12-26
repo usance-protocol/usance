@@ -30,7 +30,7 @@ import {
   type VaultClaim,
   type VaultLender,
   type VaultQueued,
-} from "../domain/schemas.js";
+} from "@usance/api-schema";
 import type { PageRequest, Reads } from "../ports/reads.js";
 
 const DEPLOYMENT = z.object({ network: z.string(), contracts: z.record(z.string(), z.string()) });

@@ -4,34 +4,46 @@ import { Plus } from "lucide-react";
 import { useId, useState } from "react";
 import { FAQ, type Topic } from "./questions";
 
-const TOPICS: (Topic | "All")[] = ["All", "Borrowing", "Lending", "Security", "Testnet"];
+const TOPICS: (Topic | "All")[] = [
+  "All",
+  "Borrowing",
+  "Lending",
+  "Auctions",
+  "Security",
+  "Institutions",
+  "Testnet",
+];
 
-export function Faq() {
+export function Faq({ only }: { only?: readonly string[] }) {
+  const items =
+    only === undefined ? FAQ : only.flatMap((name) => FAQ.filter((item) => item.q === name));
   const [topic, setTopic] = useState<Topic | "All">("All");
-  const [open, setOpen] = useState<string | null>(FAQ[0]?.q ?? null);
+  const [open, setOpen] = useState<string | null>(items[0]?.q ?? null);
   const base = useId();
-  const shown = topic === "All" ? FAQ : FAQ.filter((item) => item.topic === topic);
+  const shown = topic === "All" ? items : items.filter((item) => item.topic === topic);
   return (
     <div className="flex flex-col gap-6">
-      <div role="tablist" aria-label="Filter questions" className="flex flex-wrap gap-1.5">
-        {TOPICS.map((item) => {
-          const active = item === topic;
-          const count =
-            item === "All" ? FAQ.length : FAQ.filter((entry) => entry.topic === item).length;
-          return (
-            <button
-              key={item}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setTopic(item)}
-              className={`h-9 px-3.5 text-small font-medium transition-colors ${active ? "bg-ink text-ground" : "border border-rule text-ink-2 hover:border-ink/40 hover:text-ink"}`}
-            >
-              {item} <span className="tabular opacity-60">{count}</span>
-            </button>
-          );
-        })}
-      </div>
+      {only === undefined ? (
+        <div role="tablist" aria-label="Filter questions" className="flex flex-wrap gap-1.5">
+          {TOPICS.map((item) => {
+            const active = item === topic;
+            const count =
+              item === "All" ? FAQ.length : FAQ.filter((entry) => entry.topic === item).length;
+            return (
+              <button
+                key={item}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setTopic(item)}
+                className={`h-9 px-3.5 text-small font-medium transition-colors ${active ? "bg-ink text-ground" : "border border-rule text-ink-2 hover:border-ink/40 hover:text-ink"}`}
+              >
+                {item} <span className="tabular opacity-60">{count}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
       <ul className="flex flex-col gap-px border border-rule bg-rule">
         {shown.map((item, index) => {
           const isOpen = open === item.q;

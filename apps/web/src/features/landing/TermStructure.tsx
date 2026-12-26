@@ -3,14 +3,21 @@
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { useRef } from "react";
-import { Countdown, percent, type TenorRate } from "@/features/market";
+import {
+  Countdown,
+  latestRate,
+  percent,
+  type NextAuction,
+  type TenorRate,
+} from "@/features/market";
+import { EXAMPLE_RATE_BP } from "./example";
 
 gsap.registerPlugin(useGSAP);
 
 const ROWS = [47, 60.5, 74];
 const PHASES = ["Bids sealed", "Bids opened", "One rate set", "Loan starts"];
 const TILE_TOPS = [17, 24, 31];
-const PULSE_SECONDS: Record<number, number> = { 7: 7, 30: 11, 90: 16 };
+const PULSE_SECONDS: Record<number, number> = { 7: 7, 28: 11, 91: 16 };
 
 function spread(rateBp: number) {
   return {
@@ -44,7 +51,8 @@ function Tile({ side, bp, top }: { side: "bid" | "offer"; bp: number; top: numbe
   );
 }
 
-export function TermStructure({ tenors, everyHours }: { tenors: TenorRate[]; everyHours: number }) {
+export function TermStructure({ tenors, next }: { tenors: TenorRate[]; next: NextAuction | null }) {
+  const shown = (tenor: TenorRate) => latestRate(tenor) ?? EXAMPLE_RATE_BP;
   const root = useRef<HTMLDivElement>(null);
   const longest = Math.max(...tenors.map((tenor) => tenor.termDays));
   const reach = (termDays: number) => 12 + (termDays / longest) * 52;
@@ -223,7 +231,7 @@ export function TermStructure({ tenors, everyHours }: { tenors: TenorRate[]; eve
     <div
       ref={root}
       role="img"
-      aria-label={`Usance at work: bids are sealed, opened and cleared at one rate, then loans run to maturity. Current fixed rates: ${tenors.map((tenor) => `${tenor.termDays} days ${percent(tenor.rateBp)}`).join(", ")}.`}
+      aria-label={`Usance at work: bids are sealed, opened and cleared at one rate, then loans run to maturity. Rates shown, from the latest auction or an example where none has cleared: ${tenors.map((tenor) => `${tenor.termDays} days ${percent(shown(tenor))}`).join(", ")}.`}
       className="relative aspect-[1/1.08] w-full overflow-hidden bg-ink text-ground select-none"
     >
       <div
@@ -259,7 +267,7 @@ export function TermStructure({ tenors, everyHours }: { tenors: TenorRate[]; eve
       />
       <span aria-hidden="true" className="absolute top-[38%] left-[6%] h-px w-[88%] bg-ground/10" />
       {tenors.map((tenor, row) => {
-        const { bids, offers } = spread(tenor.rateBp);
+        const { bids, offers } = spread(shown(tenor));
         return (
           <div key={tenor.termDays} data-set={row} aria-hidden="true">
             {bids.map((bp, i) => (
@@ -272,7 +280,7 @@ export function TermStructure({ tenors, everyHours }: { tenors: TenorRate[]; eve
               data-chip={row}
               className="tabular absolute top-[23%] left-[44.5%] z-10 flex h-[6%] w-[11%] items-center justify-center bg-cobalt text-[clamp(0.625rem,1vw,0.875rem)] font-semibold text-white opacity-0"
             >
-              {percent(tenor.rateBp)}
+              {percent(shown(tenor))}
             </span>
             <span
               data-tag={row}
@@ -323,7 +331,7 @@ export function TermStructure({ tenors, everyHours }: { tenors: TenorRate[]; eve
               className="tabular absolute inset-y-0 flex items-center text-[clamp(1rem,1.7vw,1.5rem)] font-[480] tracking-[-0.02em] whitespace-nowrap [font-stretch:112%]"
               style={{ left: `calc(${length}% + 8%)` }}
             >
-              {percent(tenor.rateBp)}
+              {percent(shown(tenor))}
             </span>
           </div>
         );
@@ -349,7 +357,7 @@ export function TermStructure({ tenors, everyHours }: { tenors: TenorRate[]; eve
             Prices checked against independent sources
           </span>
           <span className="opacity-70">
-            Next auction <Countdown everyHours={everyHours} />
+            Next auction {next === null ? "none scheduled" : <Countdown opensAt={next.opensAt} />}
           </span>
         </div>
       </div>

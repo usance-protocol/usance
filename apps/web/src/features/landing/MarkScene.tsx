@@ -484,7 +484,7 @@ export function MarkScene() {
         data-on="false"
         className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-[calc(100%+12px)] bg-ink px-3 py-2 text-[0.8125rem] whitespace-nowrap text-ground opacity-0 transition-opacity duration-300 data-[on=true]:opacity-100"
       >
-        <span className="font-semibold">Day 90</span> · the loan ends here, at the rate it started
+        <span className="font-semibold">Day 91</span> · the loan ends here, at the rate it started
       </div>
       {!webgl || lost ? (
         <svg viewBox="0 0 48 48" className="absolute inset-[17%] text-ink">

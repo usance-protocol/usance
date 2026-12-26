@@ -31,25 +31,27 @@ Every description is one sentence under 160 characters, says what the page shows
 | Rate    | Tenor, the latest term rate, its date, a step chart of the last 12 records        |
 | Others  | The default image                                                                 |
 
+For now the auction and rate pages use the default image; their own images are an open item of [ADR-2026-12-26-web-reads-history-api](adr/ADR-2026-12-26-web-reads-history-api.md).
+
 Layout of every image: the page's theme ground (light or dark), lockup top left at 64 px margins, the figure or title in the lower half, and no Testnet tag on any image. Images are cached and revalidated when the indexer moves past a new event for that page.
 
 ## 3. Pages
 
-| Route                            | Title                           | Indexed | Structured data                                                                         |
-| -------------------------------- | ------------------------------- | ------- | --------------------------------------------------------------------------------------- |
-| `/`                              | default                         | yes     | `Organization`, `WebSite`, `FAQPage` for the questions on the page                      |
-| `/how-it-works`                  | `How the auction works`         | yes     | `BreadcrumbList`, `FAQPage`                                                             |
-| `/auctions`                      | `Auctions`                      | yes     | `BreadcrumbList`                                                                        |
-| `/auctions/[id]`                 | `<market> <tenor> auction <id>` | yes     | `BreadcrumbList`                                                                        |
-| `/rates` and `/rates/[termDays]` | `<tenor> term rate`             | yes     | `Dataset` (each record: tenor, rate, volume, time) with a CSV and a JSON `distribution` |
-| `/liquidations`                  | `Liquidations`                  | yes     | `BreadcrumbList`                                                                        |
-| `/status`                        | `Contracts and status`          | yes     | `BreadcrumbList`                                                                        |
-| `/live`                          | `What is live`                  | yes     | `BreadcrumbList`                                                                        |
-| `/security`                      | `Security`                      | yes     | `BreadcrumbList`                                                                        |
-| `/brand`                         | `Brand kit`                     | yes     | `BreadcrumbList`                                                                        |
-| `/legal/*`                       | `Terms`, `Privacy`, `Risks`     | yes     | none                                                                                    |
-| `/accounts/[address]`            | `Account <short address>`       | no      | none                                                                                    |
-| Wallet pages                     | `Portfolio`, `Position <id>`    | no      | none                                                                                    |
+| Route                                | Title                                              | Indexed | Structured data                                                                         |
+| ------------------------------------ | -------------------------------------------------- | ------- | --------------------------------------------------------------------------------------- |
+| `/`                                  | default                                            | yes     | `Organization`, `WebSite`, `FAQPage` for the questions on the page                      |
+| `/how-it-works`                      | `How the auction works`                            | yes     | `BreadcrumbList`, `FAQPage`                                                             |
+| `/institutions`                      | `Issuers and institutions`                         | yes     | `BreadcrumbList`, `FAQPage`                                                             |
+| `/auctions`                          | `Auctions`                                         | yes     | `BreadcrumbList`                                                                        |
+| `/auctions/[id]`                     | `<market> <tenor> auction <id>`                    | yes     | `BreadcrumbList`                                                                        |
+| `/rates` and `/rates/[termDays]`     | `<tenor> term rate`                                | yes     | `Dataset` (each record: tenor, rate, volume, time) with a CSV and a JSON `distribution` |
+| `/liquidations`                      | `Liquidations`                                     | yes     | `BreadcrumbList`                                                                        |
+| `/live`                              | `What is live`                                     | yes     | `BreadcrumbList`                                                                        |
+| `/security`                          | `Security`                                         | yes     | `BreadcrumbList`, `FAQPage`                                                             |
+| `/brand`                             | `Brand kit`                                        | yes     | `BreadcrumbList`                                                                        |
+| `/terms`, `/privacy`, `/legal/risks` | `Terms of Use`, `Privacy Notice`, `Risk Statement` | yes     | none                                                                                    |
+| `/accounts/[address]`                | `Account <short address>`                          | no      | none                                                                                    |
+| Wallet pages                         | `Portfolio`, `Position <id>`                       | no      | none                                                                                    |
 
 No rating, review, price or offer markup: there is nothing honest to put in it.
 

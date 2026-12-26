@@ -1,0 +1,38 @@
+---
+title: The auction
+description: How a Usance auction is timed, who can take part, and what each market defines.
+---
+
+Usance sets rates by auction. Lenders and borrowers each name a rate privately, the auction finds the one rate at which they meet, and every loan from that auction carries that rate until it ends.
+
+## What a market defines
+
+A market is a pairing of three things:
+
+- the **purchase token**, the cash that is lent (USDC),
+- the **collateral token**, the tokenized treasury instrument a borrower pledges,
+- the **term**, the number of days the loan runs.
+
+Each market also fixes the rules every auction in it uses, such as the rate cap, the reveal bond and the margins. The values on Testnet are listed in [the whitepaper's table of parameters](/whitepaper#2-notation-and-parameters).
+
+## The three windows
+
+Every auction stores three times, and each step is allowed only inside its window.
+
+| Window       | Length on Testnet | What happens                                                    |
+| ------------ | ----------------- | --------------------------------------------------------------- |
+| Commit       | 20 hours          | Lenders and borrowers submit sealed orders and lock their funds |
+| Reveal       | 4 hours           | Each order's rate is opened                                     |
+| After reveal |                   | Anyone can clear the auction, then settle each order            |
+
+The contract compares the ledger's clock with these stored times. It never treats the expiry of stored data as a deadline, because anyone can extend how long data lives on Stellar.
+
+## Calendars
+
+Auctions can be created one at a time or from a calendar. A calendar repeats the same window at a fixed interval for a fixed number of slots, and its last window must end within 183 days of its first.
+
+Shortly before a slot's commit window opens, any account can open it. The auction then takes the market's rules in force at that moment. On Testnet, the 7-day term is auctioned every day and the 28-day and 91-day terms every week.
+
+## Who can take part
+
+Anyone can lend. A borrower needs collateral the market accepts. Opening a calendar slot, clearing, settling and refunding are open to any account, so no operator has to act for an auction to finish.

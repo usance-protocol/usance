@@ -17,6 +17,7 @@ export function SplitHeading({
   immediate = false,
   stretch = false,
   lines = false,
+  wrap = false,
   id,
 }: {
   parts: Part[];
@@ -26,6 +27,7 @@ export function SplitHeading({
   immediate?: boolean;
   stretch?: boolean;
   lines?: boolean;
+  wrap?: boolean;
   id?: string;
 }) {
   const ref = useRef<HTMLHeadingElement>(null);
@@ -67,7 +69,11 @@ export function SplitHeading({
     const row = part.line ?? partIndex;
     const words: ReactNode[] = rows[row] ?? [];
     rows[row] = words;
-    part.text.split(" ").forEach((word, wordIndex) => {
+    const split = part.text.split(" ");
+    const next = parts[partIndex + 1];
+    const endsRow = lines ? next === undefined || (next.line ?? partIndex + 1) !== row : !next;
+    split.forEach((word, wordIndex) => {
+      const last = endsRow && wordIndex === split.length - 1;
       words.push(
         <span
           key={`${partIndex}-${wordIndex}`}
@@ -76,9 +82,9 @@ export function SplitHeading({
           <span data-word className={`inline-block ${part.muted ? mutedClassName : ""}`}>
             {word}
           </span>
-          {"\u00a0"}
         </span>
       );
+      if (!last) words.push(" ");
     });
   });
 
@@ -88,7 +94,10 @@ export function SplitHeading({
       <span aria-hidden="true">
         {lines
           ? rows.map((row, index) => (
-              <span key={index} className="block sm:whitespace-nowrap">
+              <span
+                key={index}
+                className={wrap ? "block text-balance" : "block sm:whitespace-nowrap"}
+              >
                 {row}
               </span>
             ))

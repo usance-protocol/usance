@@ -1,4 +1,27 @@
-import { FAQ } from "./questions";
+import { FAQ, HOME_QUESTIONS } from "./questions";
+
+function faqPage(only: readonly string[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: only.flatMap((name) =>
+      FAQ.filter((item) => item.q === name).map((item) => ({
+        "@type": "Question",
+        name: item.q,
+        acceptedAnswer: { "@type": "Answer", text: item.a },
+      }))
+    ),
+  };
+}
+
+function JsonLdScript({ data }: { data: object[] }) {
+  return (
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }}
+    />
+  );
+}
 
 export function LandingJsonLd({ site }: { site: string }) {
   const data = [
@@ -11,15 +34,7 @@ export function LandingJsonLd({ site }: { site: string }) {
       sameAs: ["https://github.com/usance-protocol/usance"],
     },
     { "@context": "https://schema.org", "@type": "WebSite", name: "Usance", url: site },
-    {
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      mainEntity: FAQ.map((item) => ({
-        "@type": "Question",
-        name: item.q,
-        acceptedAnswer: { "@type": "Answer", text: item.a },
-      })),
-    },
+    faqPage(HOME_QUESTIONS),
     {
       "@context": "https://schema.org",
       "@type": "VideoObject",
@@ -32,10 +47,33 @@ export function LandingJsonLd({ site }: { site: string }) {
       embedUrl: "https://www.youtube-nocookie.com/embed/qqXx-rpBMJA",
     },
   ];
-  return (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }}
-    />
-  );
+  return <JsonLdScript data={data} />;
+}
+
+export function PageJsonLd({
+  site,
+  path,
+  name,
+  questions,
+  extra = [],
+}: {
+  site: string;
+  path: string;
+  name: string;
+  questions?: readonly string[];
+  extra?: readonly object[];
+}) {
+  const data = [
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Usance", item: site },
+        { "@type": "ListItem", position: 2, name, item: new URL(path, site).toString() },
+      ],
+    },
+    ...(questions && questions.length > 0 ? [faqPage(questions)] : []),
+    ...extra,
+  ];
+  return <JsonLdScript data={data} />;
 }
