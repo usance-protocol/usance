@@ -180,7 +180,7 @@ const ITEMS: { phase: string; title: string; body: string; art: ReactNode; wide?
   {
     phase: "During the loan",
     title: "Every loan is backed by more than it is worth",
-    body: "Borrowers post bonds worth at least 120 % of what they will repay. If their value slips below 110 %, the bonds are sold to repay lenders, long before the loan is at risk.",
+    body: "Borrowers post collateral worth more than they will repay: 120 % for traded bonds. If its value slips below 110 %, it is sold to repay lenders, long before the loan is at risk.",
     art: <Cover />,
     wide: true,
   },
@@ -199,7 +199,7 @@ const ITEMS: { phase: string; title: string; body: string; art: ReactNode; wide?
   {
     phase: "If something goes wrong",
     title: "A fair sale, step by step",
-    body: "Security is sold at a price that starts high and steps down until a buyer steps in. Lenders are paid first, and any shortfall is shared equally.",
+    body: "Security is sold at a price that starts high and steps down until a buyer steps in. Lenders are paid first, and any shortfall is shared in proportion to what each is owed.",
     art: <FallingSale />,
   },
   {
@@ -222,7 +222,10 @@ const FACTS: { title: string; body: string }[] = [
     body: "Your wallet signs every action. Usance never holds your keys.",
   },
   { title: "Anyone can settle", body: "Results never depend on who runs the final step." },
-  { title: "Open source", body: "Every contract and service can be read and checked." },
+  {
+    title: "Checkable on chain",
+    body: "Every contract, address and transaction is public on Stellar.",
+  },
 ];
 
 function Card({ item }: { item: (typeof ITEMS)[number] }) {

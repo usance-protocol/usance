@@ -1,9 +1,9 @@
 import { MARKET_TERMS } from "@/features/market";
 import { borrowerFee } from "./quote";
-import { repayment } from "./repay";
+import { borrowerDebt, lenderFace } from "./repay";
 
 export const RATE_BP = 482;
-export const TERM_DAYS = 90;
+export const TERM_DAYS = 91;
 
 export interface Party {
   key: string;
@@ -75,7 +75,7 @@ const LISTED: Omit<Party, "side">[] = [
     key: "b2",
     role: "borrow",
     seed: "Lucia",
-    code: "USTRY",
+    code: "tUSDY",
     amount: BigInt(1500000),
     bp: 492,
     reveals: true,
@@ -84,7 +84,7 @@ const LISTED: Omit<Party, "side">[] = [
     key: "b3",
     role: "borrow",
     seed: "Arjun",
-    code: "GILTS",
+    code: "tBENJI",
     amount: BigInt(300000),
     bp: 488,
     reveals: false,
@@ -93,7 +93,7 @@ const LISTED: Omit<Party, "side">[] = [
     key: "b4",
     role: "borrow",
     seed: "Elena",
-    code: "TESOURO",
+    code: "tUSDM1",
     amount: BigInt(650000),
     bp: 485,
     reveals: true,
@@ -102,7 +102,7 @@ const LISTED: Omit<Party, "side">[] = [
     key: "b5",
     role: "borrow",
     seed: "Femi",
-    code: "USDY",
+    code: "CETES",
     amount: BigInt(1100000),
     bp: 483,
     reveals: true,
@@ -138,7 +138,10 @@ export function outcome(party: Party) {
   return {
     filled,
     back: party.amount - filled,
-    owed: repayment(filled, RATE_BP, TERM_DAYS),
+    owed:
+      party.role === "borrow"
+        ? borrowerDebt(filled, RATE_BP, TERM_DAYS)
+        : lenderFace(filled, RATE_BP, TERM_DAYS),
     received: filled - borrowerFee(filled, MARKET_TERMS.servicingFeeBps, TERM_DAYS),
   };
 }

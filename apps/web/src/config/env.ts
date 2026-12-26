@@ -2,15 +2,10 @@ import { z } from "zod";
 
 const url = z.url({ protocol: /^https?$/ });
 
-const schema = z.discriminatedUnion("USANCE_DATA", [
-  z.object({ USANCE_DATA: z.literal("sample"), USANCE_SITE_URL: url }),
-  z.object({
-    USANCE_DATA: z.literal("live"),
-    USANCE_SITE_URL: url,
-    USANCE_API_URL: url,
-    USANCE_RPC_URL: url,
-  }),
-]);
+const schema = z.object({
+  USANCE_SITE_URL: url,
+  USANCE_RPC_URL: url.default("https://soroban-testnet.stellar.org"),
+});
 
 export type ServerEnv = z.infer<typeof schema>;
 

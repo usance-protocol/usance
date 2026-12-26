@@ -20,11 +20,40 @@ export function networkName(passphrase: string): "testnet" | "public" | null {
   return NETWORKS.get(passphrase) ?? null;
 }
 
-export function approxDuration(seconds: number): string {
-  if (seconds < 90) return `${Math.round(seconds)} seconds`;
-  const minutes = seconds / 60;
-  if (minutes < 90) return `${Math.round(minutes)} minutes`;
-  const hours = minutes / 60;
-  if (hours < 36) return `${Math.round(hours)} hours`;
-  return `${Math.round(hours / 24)} days`;
+export function fixedPoint(value: bigint, decimals: number, places: number): string {
+  const scale = BigInt(10) ** BigInt(decimals);
+  const step = BigInt(10) ** BigInt(places);
+  const sign = value < BigInt(0) ? "-" : "";
+  const magnitude = value < BigInt(0) ? -value : value;
+  const whole = magnitude / scale;
+  const shown = (magnitude * step) / scale - whole * step;
+  const text = whole.toLocaleString("en-US");
+  return places === 0
+    ? `${sign}${text}`
+    : `${sign}${text}.${shown.toString().padStart(places, "0")}`;
+}
+
+const UTC = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: "UTC",
+});
+
+const UTC_DAY = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+export function utcTime(seconds: number): string {
+  return `${UTC.format(new Date(seconds * 1000))} UTC`;
+}
+
+export function utcDay(seconds: number): string {
+  return UTC_DAY.format(new Date(seconds * 1000));
 }

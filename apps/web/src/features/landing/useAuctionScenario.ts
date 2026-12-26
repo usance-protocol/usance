@@ -139,7 +139,7 @@ function script(): Event[] {
   const repay = term + 2500;
   events.push([
     repay,
-    (s) => ({ ...s, title: "Day 90", note: "Borrowers repay, bonds come back" }),
+    (s) => ({ ...s, title: `Day ${TERM_DAYS}`, note: "Borrowers repay, collateral comes back" }),
   ]);
   PARTIES.filter((p) => p.role === "borrow" && p.reveals).forEach((p, index) => {
     events.push([

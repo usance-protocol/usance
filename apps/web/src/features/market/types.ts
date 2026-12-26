@@ -1,24 +1,50 @@
+export interface RatePoint {
+  auctionId: number;
+  rateBp: number;
+  matched: bigint;
+}
+
 export interface TenorRate {
   termDays: number;
-  rateBp: number;
-  changeBp: number;
-  history: number[];
-  matched: number[];
+  rateBp: number | null;
+  history: RatePoint[];
+  next: NextAuction | null;
 }
 
 export interface ClearedAuction {
   id: number;
-  market: string;
+  collateral: string;
   termDays: number;
   rateBp: number;
-  matchedUsdc: number;
-  txHash: string;
+  matched: bigint;
+}
+
+export interface NextAuction {
+  termDays: number;
+  collateral: string;
+  opensAt: number;
+}
+
+export interface ListedMarket {
+  collateral: string;
+  code: string;
+  name: string;
+  standIn: boolean;
+  termDays: number;
+  initialMarginBps: number;
+  maintenanceMarginBps: number;
+  servicingFeeBps: number;
+  bondBps: number;
+  paused: boolean;
 }
 
 export interface MarketSnapshot {
-  source: "sample" | "live";
+  asOf: number;
   tenors: TenorRate[];
   recent: ClearedAuction[];
-  totals: { auctionsCleared: number; matchedUsdc: number; borrowersAndLenders: number };
-  nextAuction: { id: number; termDays: number; everyHours: number };
+  cleared: { count: number; matched: bigint };
+  next: NextAuction | null;
+  markets: ListedMarket[];
 }
+
+export type MarketResult = { ok: true; market: MarketSnapshot } | { ok: false; reason: string };

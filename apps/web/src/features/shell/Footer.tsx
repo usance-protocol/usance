@@ -3,7 +3,7 @@ import Link from "next/link";
 import { BrandIcon, type Brand } from "@/components/ui/BrandIcon";
 import { Container } from "@/components/ui/Container";
 import { Lockup } from "@/components/ui/Lockup";
-import { NAV } from "./nav";
+import { NAV_WITH_INSTITUTIONS } from "./nav";
 
 const SOCIAL: { brand: Brand; href: string; label: string }[] = [
   { brand: "github", href: "https://github.com/usance-protocol/usance", label: "GitHub" },
@@ -35,8 +35,8 @@ export function Footer() {
             ))}
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-10 sm:grid-cols-3">
-          {NAV.map((group) => (
+        <div className="grid grid-cols-2 gap-10 sm:grid-cols-4">
+          {NAV_WITH_INSTITUTIONS.map((group) => (
             <div key={group.label} className="flex flex-col gap-5">
               <p className="mono-87 font-mono text-label tracking-[0.1em] text-stone/45 uppercase">
                 {group.label}
@@ -82,6 +82,12 @@ export function Footer() {
             className="inline-flex min-h-11 items-center transition-colors hover:text-stone"
           >
             Privacy Notice (draft)
+          </Link>
+          <Link
+            href="/legal/risks"
+            className="inline-flex min-h-11 items-center transition-colors hover:text-stone"
+          >
+            Risk Statement (draft)
           </Link>
           <p>Open source under Apache 2.0</p>
         </div>

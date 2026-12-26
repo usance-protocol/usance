@@ -16,8 +16,8 @@ describe("the loan flow scenario", () => {
   });
 
   it("prices repayments and the fee the way the contract does", () => {
-    expect(outcome(party("b1")).owed).toBe(BigInt(910845));
-    expect(outcome(party("b1")).received).toBe(BigInt(899325));
-    expect(outcome(party("l1")).owed).toBe(BigInt(253012));
+    expect(outcome(party("b1")).owed).toBe(BigInt(910966));
+    expect(outcome(party("b1")).received).toBe(BigInt(899317));
+    expect(outcome(party("l1")).owed).toBe(BigInt(253045));
   });
 });

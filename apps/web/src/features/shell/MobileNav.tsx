@@ -4,9 +4,10 @@ import { ArrowRight, ArrowUpRight, Menu, X } from "lucide-react";
 import { MotionConfig, motion } from "motion/react";
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
-import { NAV } from "./nav";
+import { NAV_WITH_INSTITUTIONS as NAV } from "./nav";
 import { NavGlyph } from "./NavGlyph";
 import { ThemeToggle } from "./ThemeToggle";
+import { ButtonLink } from "@/components/ui/Button";
 
 const icon = { strokeLinecap: "square" as const, strokeLinejoin: "miter" as const };
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -119,14 +120,9 @@ export function MobileNav() {
                 ))}
               </nav>
               <motion.div {...rise(LAST)} className="mt-auto flex flex-col gap-5 pt-9">
-                <Link
-                  href="/desk"
-                  onClick={close}
-                  className="flex h-13 items-center justify-center gap-2 bg-cobalt font-semibold text-white"
-                >
+                <ButtonLink href="/desk" onClick={close} arrow full>
                   Launch app
-                  <ArrowRight className="size-4" {...icon} />
-                </Link>
+                </ButtonLink>
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <ThemeToggle />
                   <span className="flex items-center gap-2 text-small text-ink-2">

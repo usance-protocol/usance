@@ -276,7 +276,7 @@ export function Anatomy() {
               data-bridge-label
               className="mono-87 font-mono text-[11px] font-semibold whitespace-nowrap text-cobalt-soft opacity-0"
             >
-              {pct(CLEARING_BP)} · fixed 90 days
+              {pct(CLEARING_BP)} · fixed 91 days
             </span>
             <span
               data-bridge-line
@@ -287,7 +287,7 @@ export function Anatomy() {
             </span>
           </div>
           <div className="absolute inset-x-0 top-0 flex items-center justify-between border-b border-white/10 px-4 py-3 text-[0.8125rem]">
-            <span className="text-stone/55">Auction 41 · 90 days</span>
+            <span className="text-stone/55">Example auction · 91 days</span>
             <span className="relative h-5 w-56 overflow-hidden text-right">
               {STATUS.map((label) => (
                 <span key={label} data-status className="absolute inset-0 text-stone">

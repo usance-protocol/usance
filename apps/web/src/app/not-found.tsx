@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { Container } from "@/components/ui/Container";
 import { Mark } from "@/components/ui/Mark";
+import { ButtonLink } from "@/components/ui/Button";
 
 export default function NotFound() {
   return (
@@ -10,12 +10,9 @@ export default function NotFound() {
         <h1 className="stretch-118 text-display">
           Not found. <span className="text-ink-2">No term here.</span>
         </h1>
-        <Link
-          href="/status"
-          className="inline-flex h-11 items-center bg-accent px-5 text-small font-semibold text-on-accent"
-        >
-          Go to status
-        </Link>
+        <ButtonLink href="/live" size="md" arrow>
+          See what is live
+        </ButtonLink>
       </Container>
     </main>
   );

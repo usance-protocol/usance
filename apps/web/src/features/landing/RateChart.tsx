@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { percent, usdc, type TenorRate } from "@/features/market";
+import { percent, usdc, wholeUsdc, type TenorRate } from "@/features/market";
+import { ChartEmpty } from "./ChartEmpty";
 import { rateTicks } from "./ticks";
 
 const W = 760;
@@ -14,24 +15,27 @@ const LEFT = 4;
 const RIGHT = 58;
 
 export function RateChart({ tenor }: { tenor: TenorRate }) {
-  const count = tenor.history.length;
+  const rates = tenor.history.map((point) => point.rateBp);
+  const volumes = tenor.history.map((point) => wholeUsdc(point.matched));
+  const count = rates.length;
   const [hover, setHover] = useState(count - 1);
-  const ticks = rateTicks(tenor.history);
+  if (count === 0) return <ChartEmpty termDays={tenor.termDays} />;
+  const ticks = rateTicks(rates);
   const min = ticks[0] ?? 0;
   const max = ticks[ticks.length - 1] ?? 1;
-  const peak = Math.max(...tenor.matched);
+  const peak = Math.max(1, ...volumes);
   const step = (W - LEFT - RIGHT) / count;
   const x = (i: number) => LEFT + step * i + step / 2;
   const y = (bp: number) => RATE_BOTTOM - ((bp - min) / (max - min)) * (RATE_BOTTOM - TOP);
   const path =
-    tenor.history.reduce(
+    rates.reduce(
       (d, bp, i) =>
         i === 0 ? `M${LEFT} ${y(bp)} H${x(i)}` : `${d} H${x(i) - step / 2} V${y(bp)} H${x(i)}`,
       ""
     ) + ` H${W - RIGHT}`;
   const at = hover;
-  const rate = tenor.history[at] ?? 0;
-  const matched = tenor.matched[at] ?? 0;
+  const rate = rates[at] ?? 0;
+  const matched = volumes[at] ?? 0;
 
   return (
     <figure className="flex flex-col gap-5">
@@ -62,7 +66,7 @@ export function RateChart({ tenor }: { tenor: TenorRate }) {
         viewBox={`0 0 ${W} ${H}`}
         className="w-full touch-none select-none"
         role="img"
-        aria-label={`Rates of the last ${count} ${tenor.termDays}-day auctions, from ${percent(tenor.history[0] ?? 0)} to ${percent(tenor.history[count - 1] ?? 0)}`}
+        aria-label={`Rates of the last ${count} ${tenor.termDays}-day auctions, from ${percent(rates[0] ?? 0)} to ${percent(rates[count - 1] ?? 0)}`}
         onPointerMove={(event) => {
           const box = event.currentTarget.getBoundingClientRect();
           const local = ((event.clientX - box.left) / box.width) * W;
@@ -103,7 +107,7 @@ export function RateChart({ tenor }: { tenor: TenorRate }) {
           className="chart-draw stroke-ink"
           strokeWidth="2"
         />
-        {tenor.history.map((bp, i) => (
+        {rates.map((bp, i) => (
           <rect
             key={i}
             x={x(i) - 3.5}
@@ -121,7 +125,7 @@ export function RateChart({ tenor }: { tenor: TenorRate }) {
           className="stroke-rule-strong"
           strokeOpacity="0.5"
         />
-        {tenor.matched.map((amount, i) => {
+        {volumes.map((amount, i) => {
           const height = (amount / peak) * (BOTTOM - BAR_TOP);
           return (
             <rect

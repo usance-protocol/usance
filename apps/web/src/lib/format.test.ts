@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { approxDuration, explorerContractUrl, networkName, shortAddress } from "./format";
+import { explorerContractUrl, fixedPoint, networkName, shortAddress, utcTime } from "./format";
 
 describe("format", () => {
   it("shortens a contract ID in the middle and keeps short strings whole", () => {
@@ -21,10 +21,14 @@ describe("format", () => {
     );
   });
 
-  it("says a lag in the largest unit that reads naturally", () => {
-    expect(approxDuration(70)).toBe("70 seconds");
-    expect(approxDuration(600)).toBe("10 minutes");
-    expect(approxDuration(60415)).toBe("17 hours");
-    expect(approxDuration(5 * 86400)).toBe("5 days");
+  it("prints a fixed-point integer exactly, cutting extra digits and never rounding up", () => {
+    expect(fixedPoint(BigInt("10001181"), 7, 2)).toBe("1.00");
+    expect(fixedPoint(BigInt("123456789012"), 7, 2)).toBe("12,345.67");
+    expect(fixedPoint(BigInt("-15000000"), 7, 2)).toBe("-1.50");
+    expect(fixedPoint(BigInt("99999999"), 7, 0)).toBe("9");
+  });
+
+  it("states times in UTC whatever the server's own zone", () => {
+    expect(utcTime(1_798_293_600)).toBe("26 Dec 2026, 14:00 UTC");
   });
 });

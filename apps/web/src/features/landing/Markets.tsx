@@ -5,33 +5,31 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import {
-  CETES,
+  AssetMark,
+  borrowShare,
   Countdown,
-  MARKET_TERMS,
+  latestRate,
   percent,
-  usdc,
+  rateChange,
+  saleLine,
+  usdcUnits,
   USDC,
+  yearlyFee,
   type MarketSnapshot,
   type TenorRate,
 } from "@/features/market";
 import { RateChart } from "./RateChart";
-import { repayment, usdc as usd } from "./repay";
+import { borrowerDebt, usdc as usd } from "./repay";
+import { ButtonLink } from "@/components/ui/Button";
 
 const PRINCIPAL = BigInt(1000000);
 
-const EVERY_HOURS: Record<number, number> = { 7: 2, 30: 4, 90: 6 };
 const icon = { strokeLinecap: "square" as const, strokeLinejoin: "miter" as const };
 
-function Pair() {
+function Pair({ code }: { code: string }) {
   return (
     <span className="flex shrink-0 items-center" aria-hidden="true">
-      <Image
-        src={CETES.logo}
-        alt=""
-        width={40}
-        height={40}
-        className="size-10 border border-rule object-cover"
-      />
+      <AssetMark code={code} />
       <Image
         src={USDC.logo}
         alt=""
@@ -52,7 +50,8 @@ function TenorButton({
   active: boolean;
   onSelect: () => void;
 }) {
-  const up = tenor.changeBp >= 0;
+  const rate = latestRate(tenor);
+  const change = rateChange(tenor);
   return (
     <button
       type="button"
@@ -71,13 +70,19 @@ function TenorButton({
         <span className="sm:hidden"> days</span>
       </span>
       <span className="flex flex-col gap-1 whitespace-nowrap sm:flex-row sm:items-baseline sm:gap-2.5">
-        <span className="tabular text-[1.5rem] leading-none font-[480] tracking-[-0.02em] [font-stretch:112%]">
-          {percent(tenor.rateBp)}
+        <span
+          className={`tabular leading-none font-[480] tracking-[-0.02em] [font-stretch:112%] ${rate === null ? "text-[1.0625rem] sm:text-[1.5rem]" : "text-[1.5rem]"}`}
+        >
+          {rate === null ? "None yet" : percent(rate)}
         </span>
-        <span className={`tabular text-small font-medium ${up ? "text-gain" : "text-loss"}`}>
-          {up ? "+" : "−"}
-          {Math.abs(tenor.changeBp)} bp
-        </span>
+        {change === null ? null : (
+          <span
+            className={`tabular text-small font-medium ${change >= 0 ? "text-gain" : "text-loss"}`}
+          >
+            {change >= 0 ? "+" : "−"}
+            {Math.abs(change)} bp
+          </span>
+        )}
       </span>
     </button>
   );
@@ -85,65 +90,104 @@ function TenorButton({
 
 export function Markets({ market }: { market: MarketSnapshot }) {
   const [index, setIndex] = useState(market.tenors.length - 1);
+  const codes = [...new Set(market.markets.map((item) => item.code))];
+  const [code, setCode] = useState(codes[0] ?? "");
   const tenor = market.tenors[index];
+  const listed =
+    market.markets.find((item) => item.code === code && item.termDays === tenor?.termDays) ??
+    market.markets.find((item) => item.code === code);
+  if (tenor === undefined || listed === undefined) {
+    return (
+      <div className="border border-dashed border-rule-strong/60 p-6 text-ink-2">
+        No market is listed on this deployment yet.
+      </div>
+    );
+  }
   const terms = [
     {
-      label: "You can borrow up to",
-      value: `${(Math.floor(100_000_000 / MARKET_TERMS.initialMarginBps) / 100).toFixed(2)} %`,
-      note: "of your collateral's value",
+      label: "Borrow up to",
+      value: borrowShare(listed.initialMarginBps),
+      note: "of the collateral's value",
     },
     {
       label: "Sold to repay lenders below",
-      value: `${MARKET_TERMS.maintenanceMarginBps / 100} %`,
+      value: saleLine(listed.maintenanceMarginBps),
       note: "collateral cover",
     },
     {
       label: "Borrower fee",
-      value: `${(MARKET_TERMS.servicingFeeBps / 100).toFixed(2)} %`,
+      value: yearlyFee(listed.servicingFeeBps),
       note: "a year, taken at the start",
     },
     {
       label: "Bid deposit",
-      value: `${(MARKET_TERMS.bondBps / 100).toFixed(1)} %`,
+      value: `${(listed.bondBps / 100).toFixed(1)} %`,
       note: "back at settlement if you reveal",
     },
   ];
 
-  const next = EVERY_HOURS[tenor.termDays] ?? 6;
+  const rate = latestRate(tenor);
   return (
     <div className="border border-rule bg-raised">
       <div className="flex flex-col gap-5 border-b border-rule px-6 py-5 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-center gap-4">
-          <Pair />
+          <Pair code={listed.code} />
           <div className="flex flex-col gap-0.5">
-            <span className="text-[1.25rem] font-semibold tracking-[-0.01em]">
-              Borrow USDC against CETES
+            <span className="flex flex-wrap items-center gap-2 text-[1.25rem] font-semibold tracking-[-0.01em]">
+              Borrow USDC against {listed.code}
+              {listed.paused ? (
+                <span className="border border-loss/40 px-1.5 py-0.5 text-[11px] font-semibold tracking-[0.06em] text-loss uppercase">
+                  Paused
+                </span>
+              ) : null}
             </span>
-            <span className="text-small text-ink-2">{CETES.plain}</span>
+            <span className="text-small text-ink-2">{listed.name}</span>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
           <div className="flex flex-col gap-0.5">
-            <span className="text-small text-ink-2">Matched to date</span>
-            <span className="tabular font-semibold">{usdc(market.totals.matchedUsdc)}</span>
+            <span className="text-small text-ink-2">Matched on this deployment</span>
+            <span className="tabular font-semibold">{usdcUnits(market.cleared.matched)}</span>
           </div>
           <div className="flex flex-col gap-0.5">
             <span className="text-small text-ink-2">Next {tenor.termDays}-day auction</span>
             <span className="font-semibold">
-              <Countdown everyHours={next} />
+              {tenor.next === null ? "None scheduled" : <Countdown opensAt={tenor.next.opensAt} />}
             </span>
           </div>
-          <Link
-            href="/desk"
-            className="group inline-flex h-11 items-center gap-2 bg-ink px-5 text-[0.9375rem] font-semibold text-ground"
-          >
+          <ButtonLink href="/desk" tone="ink" size="md" arrow>
             Bid on the Desk
-            <ArrowRight
-              className="size-4 transition-transform group-hover:translate-x-0.5"
-              {...icon}
-            />
-          </Link>
+          </ButtonLink>
         </div>
+      </div>
+
+      <div
+        role="radiogroup"
+        aria-label="Collateral"
+        className="flex gap-2 overflow-x-auto border-b border-rule px-6 py-4"
+      >
+        {codes.map((item) => {
+          const on = item === code;
+          const info = market.markets.find((entry) => entry.code === item);
+          return (
+            <button
+              key={item}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => setCode(item)}
+              className={`group flex min-h-11 shrink-0 items-center gap-2.5 border py-1.5 pr-3.5 pl-1.5 text-left transition-colors ${on ? "border-ink bg-ink text-ground" : "border-rule bg-raised hover:border-ink/40"}`}
+            >
+              <AssetMark code={item} size={32} />
+              <span className="flex flex-col leading-tight">
+                <span className="text-small font-semibold">{item}</span>
+                <span className={`text-[11px] ${on ? "opacity-70" : "text-ink-3"}`}>
+                  {info?.standIn ? "Testnet stand-in" : "Issuer's Testnet token"}
+                </span>
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       <div
@@ -173,17 +217,27 @@ export function Markets({ market }: { market: MarketSnapshot }) {
           </div>
           <div className="flex flex-col gap-1">
             <span className="text-small text-ink-2">Fixed for {tenor.termDays} days at</span>
-            <span className="tabular text-[1.25rem] font-semibold">{percent(tenor.rateBp)}</span>
-          </div>
-          <div className="flex flex-col gap-1 border-t border-rule pt-5">
-            <span className="text-small text-ink-2">You repay on day {tenor.termDays}</span>
-            <span className="tabular text-[1.5rem] leading-none font-[480] tracking-[-0.02em] [font-stretch:112%]">
-              {usd(repayment(PRINCIPAL, tenor.rateBp, tenor.termDays))} USDC
+            <span className="tabular text-[1.25rem] font-semibold">
+              {rate === null ? "the next auction's rate" : percent(rate)}
             </span>
           </div>
-          <span className="mt-auto text-small text-ink-3">
-            Lenders matched in the same auction earn {percent(tenor.rateBp)} on what they lend.
-          </span>
+          {rate === null ? (
+            <span className="mt-auto text-small text-ink-3">
+              The repayment is worked out here once a {tenor.termDays}-day auction has cleared.
+            </span>
+          ) : (
+            <>
+              <div className="flex flex-col gap-1 border-t border-rule pt-5">
+                <span className="text-small text-ink-2">You repay on day {tenor.termDays}</span>
+                <span className="tabular text-[1.5rem] leading-none font-[480] tracking-[-0.02em] [font-stretch:112%]">
+                  {usd(borrowerDebt(PRINCIPAL, rate, tenor.termDays))} USDC
+                </span>
+              </div>
+              <span className="mt-auto text-small text-ink-3">
+                Lenders matched in the same auction earn {percent(rate)} on what they lend.
+              </span>
+            </>
+          )}
         </div>
       </div>
 
@@ -198,17 +252,20 @@ export function Markets({ market }: { market: MarketSnapshot }) {
         ))}
       </dl>
       <div className="flex flex-wrap items-center justify-between gap-4 border-t border-rule px-6 py-4 text-small">
-        <span className="text-ink-3">More markets open as each asset is listed.</span>
-        <a
-          href="#assets"
+        <span className="text-ink-3">
+          {codes.length * market.tenors.length} markets on Testnet: {codes.length} collaterals, each
+          at {market.tenors.map((item) => item.termDays).join(", ")} days.
+        </span>
+        <Link
+          href="/docs/concepts/oracle-guard"
           className="group inline-flex items-center gap-1.5 font-semibold text-link"
         >
-          See every asset{" "}
+          How collateral is priced{" "}
           <ArrowRight
             className="size-3.5 transition-transform group-hover:translate-x-0.5"
             {...icon}
           />
-        </a>
+        </Link>
       </div>
     </div>
   );
