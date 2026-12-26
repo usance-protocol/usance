@@ -1,7 +1,7 @@
 import type { AuctionStatus } from "@usance/api-schema";
 import type { TokenRef } from "@/config/testnet";
 
-export type Phase = "Pending" | "Commit" | "Reveal" | "Clearable" | Exclude<AuctionStatus, "Open">;
+export type { Phase } from "@/lib/phase";
 
 export interface AuctionRow {
   id: number;
