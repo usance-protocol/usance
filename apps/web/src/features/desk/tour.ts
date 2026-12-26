@@ -1,5 +1,5 @@
 export const TOUR_KEY = "usance-desk-tour";
-export const TOUR_VERSION = "1";
+export const TOUR_VERSION = "3";
 export const TOUR_PENDING = "usance-desk-tour-pending";
 
 export interface TourStep {
@@ -13,35 +13,37 @@ export const TOUR_STEPS: TourStep[] = [
     target: null,
     title: "Welcome to the Desk",
     description:
-      "This is where you lend and borrow USDC at a fixed rate. It runs on Stellar Testnet, so everything here uses test funds.",
-  },
-  {
-    target: "rates",
-    title: "Fixed rates by loan length",
-    description:
-      "Each figure is the rate the last auction for that loan length cleared at. Everyone in that auction lends or borrows at it until the loan ends.",
-  },
-  {
-    target: "next-auction",
-    title: "The next auction",
-    description:
-      "This counts down to when the next auction opens for orders. Each rate stays sealed until ordering closes, so nobody can see and undercut it.",
-  },
-  {
-    target: "recent",
-    title: "Recent auctions",
-    description: "What each past auction cleared at, and how much lending it matched.",
+      "This is where you lend and borrow USDC at a fixed rate with your own wallet. It runs on Stellar Testnet, so everything here uses test funds.",
   },
   {
     target: "connect",
     title: "Connect a wallet",
-    description: "You need a Stellar wallet to lend or borrow. Usance never holds your keys.",
+    description:
+      "Pick any Stellar wallet; your wallet signs each transaction after you review it here. New to Testnet? The Testnet guide gets you free test funds.",
   },
   {
     target: "positions",
-    title: "Start with test funds",
+    title: "Your positions",
     description:
-      "Your loans and deposits will appear here. To try Usance, first get free test funds from the Testnet guide.",
+      "Orders, the loans you hold and owe, and the one step each needs next, such as revealing an order or redeeming a claim.",
+  },
+  {
+    target: "nav-lend",
+    title: "Lend USDC",
+    description:
+      "Pick an auction and seal the lowest rate you accept. Everyone matched earns the one clearing rate, repaid at face value on the due date.",
+  },
+  {
+    target: "nav-borrow",
+    title: "Borrow USDC",
+    description:
+      "Lock tokenised bills or bonds and seal the highest rate you would pay. A live preview shows what you lock, what you receive and what you repay.",
+  },
+  {
+    target: "nav-vault",
+    title: "The lend vault",
+    description:
+      "Deposit once and let idle USDC earn in Blend until your queued offers are matched.",
   },
 ];
 

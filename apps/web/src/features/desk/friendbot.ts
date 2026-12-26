@@ -23,13 +23,27 @@ export async function fundWithFriendbot(_previous: FundState, form: FormData): P
   );
   if (response.ok) return { status: "funded", address: parsed.data };
   const body = await response.text();
-  if (body.includes("createAccountAlreadyExist"))
+  if (/createAccountAlreadyExist|already funded/i.test(body))
     return {
       status: "error",
       message: "This account is already funded. Friendbot only funds new accounts.",
     };
+  const detail = Problem.safeParse(parseJson(body));
   return {
     status: "error",
-    message: `Friendbot answered ${response.status}. Try again in a minute.`,
+    message: detail.success
+      ? `Friendbot refused: ${detail.data.detail.replace(/\.$/, "")}.`
+      : `Friendbot answered ${response.status}. Try again in a minute.`,
   };
+}
+
+const Problem = z.object({ detail: z.string().min(1).max(300) });
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    console.warn("friendbot sent a reply that is not JSON", error);
+    return null;
+  }
 }

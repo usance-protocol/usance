@@ -4,6 +4,7 @@ export interface Collateral {
   name: string;
   standIn: boolean;
   decimals: number;
+  issuer: string;
 }
 
 export const TESTNET = {
@@ -21,6 +22,7 @@ export const TESTNET = {
   },
   usdc: "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
   usdcDecimals: 7,
+  usdcIssuer: "GATALTGTWIOT6BUDBCZM3Q4OQ4BO2COLOAZ7IYSKPLC2PMSOPPGF5V56",
   collaterals: [
     {
       id: "CC72F57YTPX76HAA64JQOEGHQAPSADQWSY5DWVBR66JINPFDLNCQYHIC",
@@ -28,6 +30,7 @@ export const TESTNET = {
       name: "Mexican government bonds (Etherfuse)",
       standIn: false,
       decimals: 7,
+      issuer: "GC3CW7EDYRTWQ635VDIGY6S4ZUF5L6TQ7AA4MWS7LEQDBLUSZXV7UPS4",
     },
     {
       id: "CBTWVCZPMCWF4GKC67TVT2MTBHSUVFMDSOA5QKJSGMXIBOVOEBISFRZN",
@@ -35,6 +38,7 @@ export const TESTNET = {
       name: "Testnet stand-in for Ondo's USDY",
       standIn: true,
       decimals: 7,
+      issuer: "GBOZ4IV3MH22HBRTFLK4WHSYNNKEXSWXNRZDS5FMF7VU2NP3HTLBRJOH",
     },
     {
       id: "CCJ7LX2BTTWI35YHCAGIBUSTWK36MUHS3KW4KO6Z4OG3M6CDC3ZVUJ4A",
@@ -42,6 +46,7 @@ export const TESTNET = {
       name: "Testnet stand-in for Franklin Templeton's BENJI",
       standIn: true,
       decimals: 7,
+      issuer: "GA4YCJ5DXQX67NCUY4UYCHUHC267CVUVCWYH7MUEK2NGSKTIREZU66SN",
     },
     {
       id: "CDJZQAJLMHN7SQO7KKEXQTG7OIY72DUV6ZTC2WECUB4G6HIYNTTPXIWB",
@@ -49,6 +54,7 @@ export const TESTNET = {
       name: "Testnet stand-in for the Marshall Islands' USDM1",
       standIn: true,
       decimals: 7,
+      issuer: "GDBQGDRVAGAJJNRNWK5EL7HHTCPJZW3YCPC46CEP2I6AHI5456WFU4BK",
     },
   ] satisfies Collateral[],
 } as const;
