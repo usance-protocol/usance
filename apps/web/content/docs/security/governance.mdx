@@ -1,0 +1,33 @@
+---
+title: Timelock and guardian
+description: Who can change the protocol, how long it takes, and who can stop a change.
+---
+
+No single key can change Usance on the spot. Every change to the protocol's settings goes through a timelock, and a separate guardian can cancel it while it waits.
+
+## The timelock
+
+The timelock contract owns the protocol's contracts. A change is first proposed, then waits, then can be carried out.
+
+| Network      | Waiting period                 |
+| ------------ | ------------------------------ |
+| Testnet      | 120 ledgers, about ten minutes |
+| Live network | Two days                       |
+
+The wait gives everyone time to see a change coming before it takes effect. Changes that go through it include adding markets and calendars, changing a token's price sources and setting limits.
+
+## The guardian
+
+The guardian can act straight away, but only to slow things down. It can:
+
+- cancel a proposed change during its waiting period,
+- pause new orders and new auctions,
+- cancel an auction that has not cleared, which makes every order in it refundable,
+- suspend pricing for a token,
+- pause liquidation sales in stages.
+
+Nothing the guardian does can stop people getting their money back. See [what cannot be stopped](/docs/security/what-cannot-be-stopped).
+
+## No upgrades
+
+None of the contracts has an upgrade function. The code that runs is the code that was deployed. Changing it means deploying new contracts, which users can see and choose whether to use.

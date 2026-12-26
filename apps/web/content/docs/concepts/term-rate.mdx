@@ -1,0 +1,22 @@
+---
+title: Term rate
+description: The public benchmark rate Usance publishes for each term, and how it resists manipulation.
+---
+
+Every cleared auction produces a real rate at which real money changed hands. The rate feed turns those results into a public benchmark for each term that any app or contract can read.
+
+## What is recorded
+
+After each cleared auction, the rate feed records its term, clearing rate, matched volume and time.
+
+## How the rate is formed
+
+For each term, the feed publishes the **volume-weighted median** of the auctions inside a lookback window. This is the method the Federal Reserve Bank of New York uses for SOFR.
+
+Three rules keep the rate honest:
+
+- each auction's weight is capped, so one large auction cannot set the rate alone,
+- no rate is published until enough auctions have run,
+- no rate is published until enough volume has traded.
+
+The collateral that counts toward the rate is fixed when the feed is deployed.

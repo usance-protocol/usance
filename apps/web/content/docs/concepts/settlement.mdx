@@ -1,0 +1,39 @@
+---
+title: Settlement and repayment
+description: What lenders and borrowers receive after clearing, how loans are repaid, and how lenders are paid out.
+---
+
+After clearing, each order is settled on its own. Any account can settle any order, and settlement cannot be paused.
+
+## What a lender receives
+
+A lender whose offer was filled receives **claim tokens**. Their face value is the amount lent plus interest at the clearing rate for the term:
+
+```
+face = filled × (1 + rate × days / 360)
+```
+
+The unfilled part of the offer and the bond are returned. Each cleared auction has its own claim token. It follows the SEP-41 token standard and can be transferred freely.
+
+## What a borrower receives
+
+A borrower whose bid was filled receives the filled amount, less a servicing fee of 0.30% a year for the term, plus the bond. The borrower now owes the repurchase amount: the filled amount plus interest at the clearing rate. An unfilled bid gets everything back, collateral included.
+
+## Rounding
+
+Every amount is rounded against the account that receives it. The contracts can therefore never owe more than they hold.
+
+## Repaying
+
+A borrower can repay any part of the loan at any time up to the end of the repurchase window, 24 hours after maturity on Testnet. Repayment is always the full repurchase amount; there is no discount for repaying early. When the loan is repaid in full, the collateral is returned in the same transaction.
+
+## Redeeming claim tokens
+
+When the repurchase window has closed, claim-token holders redeem them for USDC.
+
+- If every loan in the auction was repaid, each claim token pays its full face value.
+- If a liquidation left a shortfall, redemption waits until every loan and sale in that auction is resolved. Then every holder receives the same share of face value:
+
+```
+payout = face × collected / total face
+```

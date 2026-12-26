@@ -1,0 +1,36 @@
+---
+title: Sealed bids
+description: Why rates stay hidden until the commit window closes, and how a sealed order is opened.
+---
+
+In an open order book, the last person to act can see everyone else's price and undercut it. Usance removes that advantage by keeping every rate sealed until no more orders can arrive.
+
+## Committing to a rate
+
+An order does not contain its rate. It contains a **commitment**: a SHA-256 hash of the rate together with a random 256-bit salt and the details that tie it to one auction and one account.
+
+```
+c = SHA-256("usance.commit.v2" ‖ network ‖ contract ‖ auction key ‖ owner ‖ side ‖ rate ‖ salt)
+```
+
+Because the hash covers the network, the contract, the auction, the owner and the side, a commitment cannot be reused in another auction, on another network or by another account. The auction key is the auction's number, or the calendar and slot for a scheduled auction, so a rate can be committed to a slot before its auction exists.
+
+What stays visible is the amount and the side. A borrower's collateral is checked against the market's rate cap rather than the hidden rate, so the size of the collateral reveals nothing about the bid.
+
+## Each order has its own key
+
+An order is stored under its owner and its commitment. Both are known before the order is sent and depend on no other order, so two people committing to the same auction at the same moment never interfere with each other. An account cannot commit the same commitment twice in one auction.
+
+## Revealing
+
+During the reveal window, anyone who holds an order's rate and salt can reveal it. The contract recomputes the hash and accepts the reveal only if it matches exactly and the rate is within the cap.
+
+A bid is voided and fully refunded if, at its own rate, its collateral no longer covers the initial margin.
+
+## The reveal bond
+
+Each order locks a bond of 0.5% of its amount on Testnet. An order that is revealed gets its bond back. An order that is never revealed is left out of clearing and refunded after the auction, less its bond. This makes it costly to place orders only to withdraw them later, and it means unrevealed orders can never stop an auction from clearing.
+
+## Not having to come back
+
+An order can also carry its rate encrypted to a future moment, using the drand timelock network. Once the commit window has closed, anyone can decrypt and reveal it, so the person who placed it does not need to return. See [the whitepaper, section 10](/whitepaper#10-timelock-encrypted-commitments).

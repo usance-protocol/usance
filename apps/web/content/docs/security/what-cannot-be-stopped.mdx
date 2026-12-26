@@ -1,0 +1,26 @@
+---
+title: What cannot be stopped
+description: The actions no pause and no role can block, so funds can always come back.
+---
+
+Pauses exist to stop new risk from entering, never to hold money in place. These actions cannot be paused:
+
+**In the auction**
+
+- revealing an order,
+- settling an order,
+- refunding an order that can no longer trade.
+
+**In the lend vault**
+
+- withdrawing a lender's balance,
+- collecting a settled or refunded order back into the lender's balance,
+- redeeming matured claims,
+- withdrawing claim tokens,
+- claiming BLND rewards.
+
+In the lend vault, only depositing, queuing an offer and committing a queued offer can be paused.
+
+**Open to anyone**
+
+Clearing, settling, refunding, opening calendar slots and collecting vault orders can be called by any account. If the keeper stops, anyone can finish an auction.

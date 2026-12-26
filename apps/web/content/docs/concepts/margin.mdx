@@ -1,0 +1,33 @@
+---
+title: Margin
+description: How much collateral a loan needs, and when it can be liquidated.
+---
+
+Every loan is overcollateralized: the collateral is worth more than the amount owed. Two levels set how much more.
+
+## Initial margin
+
+The **initial margin** is the collateral required when a bid is committed, measured against the most the borrower could owe at the market's rate cap. It is also the floor down to which a borrower can withdraw spare collateral during the loan.
+
+## Maintenance margin
+
+The **maintenance margin** is the level below which a loan can be liquidated. A loan with debt `R` and collateral `C` can be liquidated when
+
+```
+value(C) < maintenance margin × R
+```
+
+or, whatever the collateral is worth, when it is still unpaid after the repurchase window.
+
+## Values on Testnet
+
+| Collateral               | Initial margin | Maintenance margin |
+| ------------------------ | -------------- | ------------------ |
+| Traded bonds             | 120%           | 110%               |
+| Funds that publish a NAV | 105%           | 102.5%             |
+
+Funds that publish a net asset value move less than traded bonds, so they need a smaller cushion.
+
+## Staying safe
+
+A borrower can add collateral at any time to move a loan back above the maintenance margin. Collateral is valued through the [oracle guard](/docs/concepts/oracle-guard).
