@@ -13,7 +13,7 @@ import type {
   VaultClaim,
   VaultLender,
   VaultQueued,
-} from "../domain/schemas.js";
+} from "@usance/api-schema";
 
 export interface PageRequest {
   limit: number;
