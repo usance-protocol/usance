@@ -1,0 +1,14 @@
+[Unit]
+Description=Usance weekly restore test of the database dump
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/usance-backup.env
+ExecStart=/usr/local/sbin/usance-backup-verify
+Nice=10
+IOSchedulingClass=idle
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectHome=yes

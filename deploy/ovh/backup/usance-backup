@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+: "${AGE_RECIPIENT:?AGE_RECIPIENT is not set}"
+: "${CLOUDINARY_CLOUD_NAME:?CLOUDINARY_CLOUD_NAME is not set}"
+: "${CLOUDINARY_UPLOAD_PRESET:?CLOUDINARY_UPLOAD_PRESET is not set}"
+HC_PING_URL="${HC_PING_URL:-}"
+CONTAINER="${USANCE_CONTAINER:-usance-postgres-1}"
+DB_USER="${USANCE_DB_USER:-usance_owner}"
+TMP_DIR="${BACKUP_TMP_DIR:-/var/tmp}"
+
+log() { echo "usance-backup: $*" >&2; }
+
+ping_hc() {
+  [ -n "$HC_PING_URL" ] || return 0
+  curl -fsS -m 10 --retry 3 -o /dev/null "$HC_PING_URL$1" || log "healthcheck ping '$1' failed"
+}
+
+work="$(mktemp -d "$TMP_DIR/usance-backup.XXXXXX")"
+trap 'rm -rf "$work"' EXIT
+tmp="$work/dump.age"
+toc="$work/toc"
+mkfifo "$work/plain"
+
+fail() {
+  log "$*"
+  ping_hc /fail
+  exit 1
+}
+
+ping_hc /start
+key="usance-backups/testnet/usance-$(date -u +%Y%m%dT%H%M%SZ).dump.age"
+
+docker exec -i -u postgres "$CONTAINER" sh -c 'pg_restore --list && cat >/dev/null' \
+  <"$work/plain" >"$toc" &
+lister=$!
+
+docker exec -u postgres "$CONTAINER" pg_dump -U "$DB_USER" --format=custom usance \
+  | tee "$work/plain" \
+  | age -r "$AGE_RECIPIENT" -o "$tmp" \
+  || fail "dump or encryption failed"
+
+wait "$lister" || fail "could not read the dump's table list"
+for table in events auctions orders sales series kysely_migration; do
+  grep -q "TABLE DATA public $table " "$toc" || fail "dump has no $table data"
+done
+
+size="$(wc -c <"$tmp" | tr -d ' ')"
+if ! response="$(curl -sS --fail-with-body -m 300 --retry 3 \
+  "https://api.cloudinary.com/v1_1/$CLOUDINARY_CLOUD_NAME/raw/upload" \
+  -F "file=@$tmp" \
+  --form-string "upload_preset=$CLOUDINARY_UPLOAD_PRESET" \
+  --form-string "public_id=$key")"; then
+  fail "upload failed: $response"
+fi
+remote="$(printf '%s' "$response" | grep -oE '"bytes": *[0-9]+' | grep -oE '[0-9]+$')" \
+  || fail "no size in Cloudinary's response: $response"
+[ "$remote" = "$size" ] || fail "uploaded $remote bytes, expected $size"
+grep -qE '"type": *"authenticated"' <<<"$response" \
+  || fail "uploaded without authenticated delivery; set the preset's delivery type to Authenticated"
+
+ping_hc ""
+log "uploaded $key ($size bytes)"

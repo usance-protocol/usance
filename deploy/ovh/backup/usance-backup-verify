@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+CONTAINER="${USANCE_CONTAINER:-usance-postgres-1}"
+DB_USER="${USANCE_DB_USER:-usance_owner}"
+IMAGE="${USANCE_POSTGRES_IMAGE:?USANCE_POSTGRES_IMAGE is not set}"
+TMP_DIR="${BACKUP_TMP_DIR:-/var/tmp}"
+CHECK="usance-restore-check"
+
+log() { echo "usance-backup-verify: $*" >&2; }
+
+work="$(mktemp -d "$TMP_DIR/usance-verify.XXXXXX")"
+cleanup() {
+  docker rm -f "$CHECK" >/dev/null 2>&1 || true
+  rm -rf "$work"
+}
+trap cleanup EXIT
+
+fail() {
+  log "$*"
+  exit 1
+}
+
+count() {
+  docker exec -u postgres "$1" psql -U "$2" -d usance -Atc "SELECT count(*) FROM $3"
+}
+
+docker exec -u postgres "$CONTAINER" pg_dump -U "$DB_USER" --format=custom usance >"$work/dump" \
+  || fail "dump failed"
+
+docker run -d --rm --name "$CHECK" --network none \
+  -e POSTGRES_PASSWORD="$(openssl rand -hex 16)" -e POSTGRES_DB=usance \
+  --memory 256m "$IMAGE" >/dev/null || fail "could not start the restore container"
+
+for _ in $(seq 1 30); do
+  docker exec -u postgres "$CHECK" pg_isready -q -d usance && break
+  sleep 2
+done
+docker exec -u postgres "$CHECK" pg_isready -q -d usance || fail "the restore container never became ready"
+
+docker exec -i -u postgres "$CHECK" pg_restore --no-owner --no-privileges --exit-on-error -d usance \
+  <"$work/dump" || fail "the dump did not restore"
+
+for table in events auctions orders sales series; do
+  restored="$(count "$CHECK" postgres "$table")"
+  live="$(count "$CONTAINER" "$DB_USER" "$table")"
+  [ "$restored" -le "$live" ] || fail "$table: restored $restored rows, more than the live $live"
+  [ "$table" != events ] || [ "$restored" -gt 0 ] || fail "the restored archive has no events"
+  log "$table: restored $restored rows (live $live)"
+done
+
+log "the latest dump restores"
