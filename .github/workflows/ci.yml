@@ -67,7 +67,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: rustup show
-      - uses: stellar/stellar-cli@v30.0.1
+      - uses: stellar/stellar-cli@v30.1.0
       - id: plan
         run: node scripts/ci-plan.mjs --crates "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
       - name: Format
@@ -123,7 +123,6 @@ jobs:
         env:
           EVERYTHING: ${{ steps.plan.outputs.everything }}
           USANCE_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
-          USANCE_DATA: sample
           USANCE_SITE_URL: http://localhost:3000
         run: |
           node scripts/check-radius.mjs
@@ -167,7 +166,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: rustup show
-      - uses: stellar/stellar-cli@v30.0.1
+      - uses: stellar/stellar-cli@v30.1.0
       - run: stellar contract build
       - run: pnpm --filter "@usance/keeper..." --if-present run build
       - name: Two keepers race on one market
