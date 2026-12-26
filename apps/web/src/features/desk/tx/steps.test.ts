@@ -116,3 +116,54 @@ describe("waitForStep", () => {
     expect(waitForStep(sale, 1_000 + 119)).toBe(3_000);
   });
 });
+
+describe("what leaves the panel", () => {
+  it("keeps a review on the panel, out of the log and out of the toasts", async () => {
+    const { logged, toasted } = await import("./steps");
+    const review = { ...IDLE, step: "review" as const, status: "waiting" as const };
+    expect(logged(review)).toBe(false);
+    expect(toasted(review)).toBe(false);
+    const refused = { ...IDLE, step: "check" as const, status: "failed" as const, error: "x" };
+    expect(logged(refused)).toBe(false);
+    expect(toasted(refused)).toBe(false);
+  });
+
+  it("logs from signing on, and toasts once the transaction is sent", async () => {
+    const { logged, toasted } = await import("./steps");
+    const signing = { ...IDLE, step: "sign" as const, status: "working" as const };
+    expect(logged(signing)).toBe(true);
+    expect(toasted(signing)).toBe(false);
+    const sent = { ...IDLE, step: "confirm" as const, status: "working" as const, hash: "ab" };
+    expect(toasted(sent)).toBe(true);
+    const done = { ...IDLE, step: "record" as const, status: "done" as const, hash: "ab" };
+    expect(toasted(done)).toBe(true);
+  });
+});
+
+describe("the saved activity", () => {
+  it("drops entries saved before this version that never reached the wallet", async () => {
+    const saved = new Map<string, string>();
+    const fake = {
+      getItem: (key: string) => saved.get(key) ?? null,
+      setItem: (key: string, value: string) => void saved.set(key, value),
+    };
+    const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    Object.defineProperty(globalThis, "localStorage", { value: fake, configurable: true });
+    try {
+      const address = "GSTALEREVIEWTEST";
+      const base = { at: 1, hash: null, ledger: null, error: null };
+      saved.set(
+        `usance-desk-activity:${address}`,
+        JSON.stringify([
+          { ...base, id: "a", label: "stale", step: "review", status: "waiting" },
+          { ...base, id: "b", label: "kept", step: "confirm", status: "working" },
+        ])
+      );
+      const { readLog } = await import("./log");
+      expect(readLog(address).map((entry) => entry.label)).toEqual(["kept"]);
+    } finally {
+      if (original) Object.defineProperty(globalThis, "localStorage", original);
+      else Reflect.deleteProperty(globalThis, "localStorage");
+    }
+  });
+});

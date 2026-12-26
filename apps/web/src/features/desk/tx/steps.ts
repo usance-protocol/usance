@@ -91,3 +91,13 @@ export function stepState(state: TxState, step: StepId): "todo" | "active" | "do
 export function isBusy(state: TxState): boolean {
   return state.status === "working" || (state.status === "waiting" && state.step !== "review");
 }
+
+const SIGN = STEPS.indexOf("sign");
+
+export function logged(state: TxState): boolean {
+  return STEPS.indexOf(state.step) >= SIGN && state.status !== "idle";
+}
+
+export function toasted(state: TxState): boolean {
+  return state.hash !== null || state.status === "done";
+}

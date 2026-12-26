@@ -7,7 +7,7 @@ import { explain, type ErrorTable } from "./errors";
 import { simulationText } from "./failure";
 import { upsertLog } from "./log";
 import { sendSigned, waitConfirmed, waitRecorded } from "./network";
-import { IDLE, reduce, type TxEvent, type TxState } from "./steps";
+import { IDLE, logged, reduce, toasted, type TxEvent, type TxState } from "./steps";
 import { showTxToast } from "./TxToast";
 
 export interface TxSpec<T> {
@@ -51,7 +51,7 @@ export function useTransaction<T>(address: string | null, spec: TxSpec<T>) {
     latest.current = next;
     dispatch(event);
     const current = run.current;
-    if (current === null || address === null) return;
+    if (current === null || address === null || !logged(next)) return;
     upsertLog(address, {
       id: current.id,
       label: spec.label,
@@ -62,7 +62,7 @@ export function useTransaction<T>(address: string | null, spec: TxSpec<T>) {
       ledger: next.ledger,
       error: next.error,
     });
-    showTxToast(current.id, spec.label, next);
+    if (toasted(next)) showTxToast(current.id, spec.label, next);
   }
 
   function fail(error: unknown) {

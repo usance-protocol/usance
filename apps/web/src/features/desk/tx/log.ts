@@ -1,4 +1,4 @@
-import type { StepId, TxStatus } from "./steps";
+import { IDLE, logged, type StepId, type TxStatus } from "./steps";
 
 export interface LogEntry {
   id: string;
@@ -37,6 +37,10 @@ function isEntry(value: unknown): value is LogEntry {
   );
 }
 
+function reachedWallet(entry: LogEntry): boolean {
+  return logged({ ...IDLE, step: entry.step, status: entry.status });
+}
+
 export function readLog(address: string): readonly LogEntry[] {
   const known = cache.get(address);
   if (known !== undefined) return known;
@@ -45,7 +49,7 @@ export function readLog(address: string): readonly LogEntry[] {
   if (raw !== null) {
     try {
       const parsed: unknown = JSON.parse(raw);
-      entries = Array.isArray(parsed) ? parsed.filter(isEntry) : EMPTY;
+      entries = Array.isArray(parsed) ? parsed.filter(isEntry).filter(reachedWallet) : EMPTY;
     } catch (error) {
       console.warn("the saved activity could not be read and was set aside", error);
     }
