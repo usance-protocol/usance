@@ -58,7 +58,7 @@ export async function classic(signer: Keypair, operations: ReturnType<typeof Ope
   await horizon.submitTransaction(tx);
 }
 
-async function faucet(signer: Keypair) {
+export async function faucet(signer: Keypair) {
   const response = await fetch(`${BLEND_FAUCET}?userId=${signer.publicKey()}`);
   if (!response.ok) throw new Error(`the Blend faucet answered ${response.status}`);
   const tx = TransactionBuilder.fromXDR(await response.text(), PASSPHRASE);
