@@ -38,12 +38,12 @@
   ],
   [
     "settle",
-    "Mr A's collateral is locked in the contract, and he receives his U S D C. Mr B receives claim tokens: his right to be repaid at maturity."
+    "Mr A's collateral is locked in the contract, and he receives his U S D C. Mr B receives claim tokens: his right to be repaid, with interest, after maturity."
   ],
   ["term", "For ninety one days, nothing floats. Mr A knows his cost. Mr B knows his return."],
   [
     "maturity",
-    "At maturity, Mr A repays, and his collateral comes back to him. Mr B redeems his claims for his dollars, plus the interest."
+    "At maturity, Mr A repays, and his collateral comes back to him. A day later, when the repayment window closes, Mr B redeems his claims for his dollars, plus the interest."
   ],
   [
     "vault",

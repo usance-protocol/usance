@@ -4,13 +4,13 @@ The two films live on YouTube, not in this repository. The video files stay on t
 
 For each upload: the video file, the thumbnail and the captions file below, then the title, description and settings as written here. Chapters work from the description: YouTube needs the first at 0:00, at least three, and each at least ten seconds long.
 
-These are the second cut of both films, published on 27 Dec 2026. The first cut (https://youtu.be/qqXx-rpBMJA and https://youtu.be/YUA5L8NwBkI) is replaced.
+These are the third cut of both films, published on 27 Dec 2026, with the 91-day heading and the narration corrected to match the contracts. They replace the second cut (https://youtu.be/YZh8cNmQJ3A and https://youtu.be/0-WVjHsLt0w); the first cut (https://youtu.be/qqXx-rpBMJA and https://youtu.be/YUA5L8NwBkI) was replaced before that.
 
 ## 1. How Usance works
 
-Published: https://youtu.be/YZh8cNmQJ3A
+Published: https://youtu.be/lwnTRb4XL7Q
 
-- File: `brand/motion/usance-explained-1080p.mp4` (2:56, 1920 by 1080, 60 fps)
+- File: `brand/motion/usance-explained-1080p.mp4` (3:00, 1920 by 1080, 60 fps)
 - Thumbnail: `usance-explained-thumbnail.png` (1280 by 720)
 - Captions: `usance-explained.en.srt`, English
 - Category: Education. Audience: not made for kids.
@@ -26,7 +26,7 @@ Description:
 ```
 Mr A wants to borrow dollars for 91 days. Mr B wants a steady return for the same 91 days. Usance matches them at one fixed rate, set by a sealed-bid auction on Stellar.
 
-In under three minutes: why floating rates leave both of them guessing, how sealed bids work and open themselves when bidding closes, how one clearing rate is found, what happens at settlement and at maturity, how waiting dollars keep earning in the lend vault, and how lenders are protected.
+In three minutes: why floating rates leave both of them guessing, how sealed bids work and open themselves when bidding closes, how one clearing rate is found, what happens at settlement and at maturity, how waiting dollars keep earning in the lend vault, and how lenders are protected.
 
 Try it on Stellar Testnet: https://usance-p.vercel.app/desk
 Get test funds: https://usance-p.vercel.app/desk/testnet
@@ -40,19 +40,19 @@ Chapters
 1:02 Bidding closes, bids open themselves
 1:16 One clearing rate, the same for both
 1:33 Settlement and the 91-day term
-1:52 Maturity
-2:02 The lend vault
-2:13 Built to protect the lenders
-2:35 A public term rate, and the Desk
+1:53 Maturity
+2:06 The lend vault
+2:17 Built to protect the lenders
+2:39 A public term rate, and the Desk
 
-Technical overview: https://youtu.be/0-WVjHsLt0w
+Technical overview: https://youtu.be/NlsW-DfJMis
 ```
 
 ## 2. Usance under the hood
 
-Published: https://youtu.be/0-WVjHsLt0w
+Published: https://youtu.be/NlsW-DfJMis
 
-- File: `brand/motion/usance-technical-1080p.mp4` (5:46, 1920 by 1080, 60 fps)
+- File: `brand/motion/usance-technical-1080p.mp4` (5:52, 1920 by 1080, 60 fps)
 - Thumbnail: `usance-technical-thumbnail.png` (1280 by 720)
 - Captions: `usance-technical.en.srt`, English
 - Category: Science and Technology. Audience: not made for kids.
@@ -78,21 +78,21 @@ Source: https://github.com/usance-protocol/usance
 Chapters
 0:00 The model: a repo
 0:20 On chain: the contract suite
-0:45 Off chain: read, archive, act
-1:12 Auction lifecycle
-1:26 Commit: a bound, sealed hash
-1:52 Locks that leak nothing
-2:03 Reveal: recompute and verify
-2:17 Clearing: uniform price, maximum volume
-2:39 Settlement: pull based, permissionless
-2:57 Interest and rounding
-3:16 Redemption
-3:28 Oracle guard
-3:47 Liquidation: a falling-price auction
-4:06 The term rate
-4:21 Governance: slow by design
-4:34 Post-quantum ready
-4:54 The Desk, live on Testnet
+0:46 Off chain: read, archive, act
+1:13 Auction lifecycle
+1:27 Commit: a bound, sealed hash
+1:53 Locks that leak nothing
+2:04 Reveal: recompute and verify
+2:18 Clearing: uniform price, maximum volume
+2:40 Settlement: pull based, permissionless
+2:58 Interest and rounding
+3:17 Redemption
+3:29 Oracle guard
+3:50 Liquidation: a falling-price auction
+4:09 The term rate
+4:24 Governance: slow by design
+4:39 Post-quantum ready
+4:59 The Desk, live on Testnet
 
 Sources
 Soroban smart contracts: developers.stellar.org
@@ -109,7 +109,7 @@ OpenZeppelin Stellar Contracts
 NIST FIPS 204 (ML-DSA)
 Stellar Wallets Kit
 
-The plain-language version: https://youtu.be/YZh8cNmQJ3A
+The plain-language version: https://youtu.be/lwnTRb4XL7Q
 ```
 
 ## After upload

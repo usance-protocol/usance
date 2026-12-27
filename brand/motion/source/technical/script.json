@@ -9,7 +9,7 @@
   ],
   [
     "t_arch",
-    "On chain, Usance is a suite of Soroban smart contracts, written in Rust. The auction runs bidding and clearing. The locker holds collateral, opens each loan series, and mints its claim token. An oracle guard prices every asset. A rate feed publishes term rates. A lend vault keeps lenders' waiting cash in Blend. And a timelock owns every privileged change."
+    "On chain, Usance is a suite of Soroban smart contracts, written in Rust. The auction runs bidding and clearing. The locker holds collateral, opens each loan series, and mints its claim token. An oracle guard prices every asset. A rate feed publishes term rates. A lend vault keeps lenders' waiting cash in Blend. And a timelock owns every privileged change to the core contracts."
   ],
   [
     "t_off",
@@ -49,7 +49,7 @@
   ],
   [
     "t_oracle",
-    "Every price passes through the oracle guard. It takes the median of independent providers, such as Reflector, Chainlink and RedStone. It requires a quorum, drops stale or mismatched sources, and caps how fast a yield bearing token's price may grow, a technique taken from Aave."
+    "Every price passes through the oracle guard. It takes the median of independent providers, such as Reflector, Chainlink and RedStone. It requires a quorum, drops stale or mismatched sources, and bounds each token with either a cap on how fast its price may grow, a technique taken from Aave, or a band around its expected value."
   ],
   [
     "t_liq",
@@ -61,7 +61,7 @@
   ],
   [
     "t_gov",
-    "Governance is slow by design. Every privileged change waits in a public timelock, two days on the live network, and a separate guardian can cancel it, or pause the market at once."
+    "Governance is slow by design. Every privileged change to the core contracts waits in a public timelock, two days on the live network, and a separate guardian can cancel it, or pause the market at once."
   ],
   [
     "t_pq",
@@ -69,7 +69,7 @@
   ],
   [
     "t_desk",
-    "People use all of this through the Desk. It connects any Stellar wallet through the Stellar Wallets Kit. Every order is previewed with the contracts' own arithmetic, rounding included, and every transaction is tracked step by step, from simulation and signature to its record in the indexer. Lending and borrowing each have their own flow, and the whole market is visible: activity, auction history, term rates, and liquidations."
+    "People use all of this through the Desk. It connects seven Stellar wallets through the Stellar Wallets Kit, from LOBSTR and x Bull to Ledger. Every order is previewed with the contracts' own arithmetic, rounding included, and every transaction is tracked step by step, from simulation and signature to its record in the indexer. Lending and borrowing each have their own flow, and the whole market is visible: activity, auction history, term rates, and liquidations."
   ],
   [
     "t_close",

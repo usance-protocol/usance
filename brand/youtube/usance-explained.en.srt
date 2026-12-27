@@ -95,97 +95,101 @@ In this example, 4.82%.
 For Mr A, and for Mr B.
 
 25
-00:01:33,774 --> 00:01:39,611
+00:01:33,774 --> 00:01:39,518
 Mr A's collateral is locked in the contract, and he receives his USDC.
 
 26
-00:01:39,611 --> 00:01:41,770
+00:01:39,518 --> 00:01:41,642
 Mr B receives claim tokens:
 
 27
-00:01:41,770 --> 00:01:44,569
-his right to be repaid at maturity.
+00:01:41,642 --> 00:01:45,891
+his right to be repaid, with interest, after maturity.
 
 28
-00:01:45,569 --> 00:01:48,572
+00:01:46,891 --> 00:01:49,894
 For 91 days, nothing floats.
 
 29
-00:01:48,572 --> 00:01:50,241
+00:01:49,894 --> 00:01:51,563
 Mr A knows his cost.
 
 30
-00:01:50,241 --> 00:01:52,076
+00:01:51,563 --> 00:01:53,398
 Mr B knows his return.
 
 31
-00:01:53,076 --> 00:01:57,791
+00:01:54,398 --> 00:01:58,878
 At maturity, Mr A repays, and his collateral comes back to him.
 
 32
-00:01:57,791 --> 00:02:02,207
-Mr B redeems his claims for his dollars, plus the interest.
+00:01:58,878 --> 00:02:04,425
+A day later, when the repayment window closes, Mr B redeems his claims for his
 
 33
-00:02:03,207 --> 00:02:06,678
-Between auctions, Mr B's dollars need not sit idle.
+00:02:04,425 --> 00:02:06,345
+dollars, plus the interest.
 
 34
-00:02:06,678 --> 00:02:12,055
-The lend vault keeps them earning in Blend, and enters his sealed offers on the
+00:02:07,345 --> 00:02:10,816
+Between auctions, Mr B's dollars need not sit idle.
 
 35
-00:02:12,055 --> 00:02:13,212
-auction calendar.
+00:02:10,816 --> 00:02:16,193
+The lend vault keeps them earning in Blend, and enters his sealed offers on the
 
 36
-00:02:14,212 --> 00:02:19,542
-If the collateral's price falls too far before then, it is sold in a falling price
+00:02:16,193 --> 00:02:17,350
+auction calendar.
 
 37
-00:02:19,542 --> 00:02:21,492
-auction, to repay the lenders.
+00:02:18,350 --> 00:02:23,680
+If the collateral's price falls too far before then, it is sold in a falling price
 
 38
-00:02:21,492 --> 00:02:24,808
-Prices come from the median of independent sources.
+00:02:23,680 --> 00:02:25,630
+auction, to repay the lenders.
 
 39
-00:02:24,808 --> 00:02:30,138
-Every change to the protocol waits in a public timelock, where a guardian can stop
+00:02:25,630 --> 00:02:28,946
+Prices come from the median of independent sources.
 
 40
-00:02:30,138 --> 00:02:30,333
-it.
+00:02:28,946 --> 00:02:34,276
+Every change to the protocol waits in a public timelock, where a guardian can stop
 
 41
-00:02:30,333 --> 00:02:34,948
-And Usance already works with wallets that use quantum safe signatures.
+00:02:34,276 --> 00:02:34,471
+it.
 
 42
-00:02:35,948 --> 00:02:39,349
-And every auction publishes its rate on chain.
+00:02:34,471 --> 00:02:39,086
+And Usance already works with wallets that use quantum safe signatures.
 
 43
-00:02:39,349 --> 00:02:42,455
-A term rate anyone can read, and build on.
+00:02:40,086 --> 00:02:43,487
+And every auction publishes its rate on chain.
 
 44
-00:02:43,455 --> 00:02:44,437
-That's Usance.
+00:02:43,487 --> 00:02:46,593
+A term rate anyone can read, and build on.
 
 45
-00:02:44,437 --> 00:02:46,610
-A fixed rate, for a fixed term.
+00:02:47,593 --> 00:02:48,575
+That's Usance.
 
 46
-00:02:46,610 --> 00:02:47,942
-Try it on the Desk:
+00:02:48,575 --> 00:02:50,748
+A fixed rate, for a fixed term.
 
 47
-00:02:47,942 --> 00:02:52,780
-connect a wallet, get test funds from the faucet, and lend or borrow.
+00:02:50,748 --> 00:02:52,080
+Try it on the Desk:
 
 48
-00:02:52,780 --> 00:02:53,972
+00:02:52,080 --> 00:02:56,918
+connect a wallet, get test funds from the faucet, and lend or borrow.
+
+49
+00:02:56,918 --> 00:02:58,110
 Live, on Testnet.

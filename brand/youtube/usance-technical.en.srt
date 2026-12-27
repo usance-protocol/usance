@@ -23,333 +23,345 @@ on a fixed date.
 The difference is the interest, at one rate, set by an auction.
 
 7
-00:00:21,345 --> 00:00:26,075
+00:00:21,345 --> 00:00:25,998
 On chain, Usance is a suite of Soroban smart contracts, written in Rust.
 
 8
-00:00:26,075 --> 00:00:28,572
+00:00:25,998 --> 00:00:28,454
 The auction runs bidding and clearing.
 
 9
-00:00:28,572 --> 00:00:33,762
+00:00:28,454 --> 00:00:33,560
 The locker holds collateral, opens each loan series, and mints its claim token.
 
 10
-00:00:33,762 --> 00:00:36,062
+00:00:33,560 --> 00:00:35,822
 An oracle guard prices every asset.
 
 11
-00:00:36,062 --> 00:00:38,230
+00:00:35,822 --> 00:00:37,955
 A rate feed publishes term rates.
 
 12
-00:00:38,230 --> 00:00:41,515
+00:00:37,955 --> 00:00:41,186
 A lend vault keeps lenders' waiting cash in Blend.
 
 13
-00:00:41,515 --> 00:00:44,406
-And a timelock owns every privileged change.
+00:00:41,186 --> 00:00:45,452
+And a timelock owns every privileged change to the core contracts.
 
 14
-00:00:45,506 --> 00:00:48,884
+00:00:46,552 --> 00:00:49,930
 Off chain, three services read the chain and act on it.
 
 15
-00:00:48,884 --> 00:00:53,981
+00:00:49,930 --> 00:00:55,027
 An indexer archives every event in Postgres, because public RPC nodes keep events
 
 16
-00:00:53,981 --> 00:00:55,025
+00:00:55,027 --> 00:00:56,071
 for about a week.
 
 17
-00:00:55,025 --> 00:00:59,324
+00:00:56,071 --> 00:01:00,370
 An API serves that history, and runs the Testnet collateral faucet.
 
 18
-00:00:59,324 --> 00:01:04,483
+00:01:00,370 --> 00:01:05,529
 And a keeper opens calendar auctions, reveals time locked bids, clears, settles, and
 
 19
-00:01:04,483 --> 00:01:08,045
+00:01:05,529 --> 00:01:09,091
 starts liquidations, all through permissionless functions.
 
 20
-00:01:08,045 --> 00:01:11,853
+00:01:09,091 --> 00:01:12,899
 None of them holds users' funds, and anyone can run their own.
 
 21
-00:01:12,953 --> 00:01:18,656
+00:01:13,999 --> 00:01:19,702
 Each market runs on a fixed calendar, and every auction moves through fixed phases,
 
 22
-00:01:18,656 --> 00:01:20,649
+00:01:19,702 --> 00:01:21,695
 bounded by ledger timestamps.
 
 23
-00:01:20,649 --> 00:01:21,336
+00:01:21,695 --> 00:01:22,382
 Announced.
 
 24
-00:01:21,336 --> 00:01:21,817
+00:01:22,382 --> 00:01:22,863
 Commit.
 
 25
-00:01:21,817 --> 00:01:22,298
+00:01:22,863 --> 00:01:23,344
 Reveal.
 
 26
-00:01:22,298 --> 00:01:26,009
+00:01:23,344 --> 00:01:27,055
 Then cleared, or failed, if too little volume matched.
 
 27
-00:01:27,109 --> 00:01:30,582
+00:01:28,155 --> 00:01:31,628
 To commit, a bidder submits an amount, and a commitment.
 
 28
-00:01:30,582 --> 00:01:35,791
+00:01:31,628 --> 00:01:36,837
 That is a SHA-256 hash of the rate and a random salt, bound to the bidder,
 
 29
-00:01:35,791 --> 00:01:40,814
+00:01:36,837 --> 00:01:41,860
 the auction, the contract, and the network, so a copied or replayed commitment is
 
 30
-00:01:40,814 --> 00:01:41,434
+00:01:41,860 --> 00:01:42,480
 worthless.
 
 31
-00:01:41,434 --> 00:01:42,612
+00:01:42,480 --> 00:01:43,658
 Amounts are public.
 
 32
-00:01:42,612 --> 00:01:44,286
+00:01:43,658 --> 00:01:45,332
 Only the rate stays hidden.
 
 33
-00:01:44,286 --> 00:01:49,496
+00:01:45,332 --> 00:01:50,542
 A bid may also carry its rate time locked to the drand beacon round that follows the
 
 34
-00:01:49,496 --> 00:01:51,728
+00:01:50,542 --> 00:01:52,774
 close, so anyone can reveal it then.
 
 35
-00:01:52,828 --> 00:01:56,163
+00:01:53,874 --> 00:01:57,209
 Collateral and a reveal bond are locked at commit.
 
 36
-00:01:56,163 --> 00:02:01,366
+00:01:57,209 --> 00:02:02,412
 Collateral is sized against the auction's public rate cap, so the lock reveals
 
 37
-00:02:01,366 --> 00:02:03,367
+00:02:02,412 --> 00:02:04,413
 nothing about the hidden rate.
 
 38
-00:02:04,467 --> 00:02:09,974
+00:02:05,513 --> 00:02:11,020
 During reveal, the contract recomputes every hash, and accepts the matching orders.
 
 39
-00:02:09,974 --> 00:02:15,480
+00:02:11,020 --> 00:02:16,526
 An order that is never revealed is left out, and refunded minus its bond, so it can
 
 40
-00:02:15,480 --> 00:02:17,139
+00:02:16,526 --> 00:02:18,185
 never block the clearing.
 
 41
-00:02:18,239 --> 00:02:23,907
+00:02:19,285 --> 00:02:24,953
 Clearing is a uniform price double auction, the design the U.S. Treasury uses for its
 
 42
-00:02:23,907 --> 00:02:24,784
+00:02:24,953 --> 00:02:25,830
 own auctions.
 
 43
-00:02:24,784 --> 00:02:30,452
+00:02:25,830 --> 00:02:31,498
 Demand and supply are summed across rate ticks, and the contract picks the rate that
 
 44
-00:02:30,452 --> 00:02:32,072
+00:02:31,498 --> 00:02:33,118
 matches the most volume.
 
 45
-00:02:32,072 --> 00:02:37,672
+00:02:33,118 --> 00:02:38,718
 It never iterates over orders, so it stays inside Soroban's per transaction limits,
 
 46
-00:02:37,672 --> 00:02:39,359
+00:02:38,718 --> 00:02:40,405
 however many bids arrive.
 
 47
-00:02:40,459 --> 00:02:46,044
+00:02:41,505 --> 00:02:47,090
 Settlement is pull based, as in Gnosis Easy Auction, and anyone may call it.
 
 48
-00:02:46,044 --> 00:02:50,748
+00:02:47,090 --> 00:02:51,794
 A lender receives claim tokens, standard SEP-41 tokens.
 
 49
-00:02:50,748 --> 00:02:56,480
+00:02:51,794 --> 00:02:57,526
 A borrower receives USDC, and an obligation opens for the repurchase price.
 
 50
-00:02:57,580 --> 00:03:03,365
+00:02:58,626 --> 00:03:04,411
 Interest is simple, on an actual over three sixty basis, so no interest index is
 
 51
-00:03:03,365 --> 00:03:03,871
+00:03:04,411 --> 00:03:04,917
 needed.
 
 52
-00:03:03,871 --> 00:03:07,776
+00:03:04,917 --> 00:03:08,822
 Every rounding goes against the user and for solvency.
 
 53
-00:03:07,776 --> 00:03:08,860
+00:03:08,822 --> 00:03:09,906
 Debt rounds up.
 
 54
-00:03:08,860 --> 00:03:11,030
+00:03:09,906 --> 00:03:12,076
 Claims and refunds round down.
 
 55
-00:03:11,030 --> 00:03:15,585
+00:03:12,076 --> 00:03:16,631
 The same direction ERC-4626 fixes for vaults.
 
 56
-00:03:16,685 --> 00:03:22,323
+00:03:17,731 --> 00:03:23,369
 After maturity and a repurchase window, claim holders redeem in proportion to what
 
 57
-00:03:22,323 --> 00:03:23,286
+00:03:23,369 --> 00:03:24,332
 was collected.
 
 58
-00:03:23,286 --> 00:03:27,480
+00:03:24,332 --> 00:03:28,526
 If there is ever a shortfall, every holder shares it equally.
 
 59
-00:03:28,580 --> 00:03:31,613
+00:03:29,626 --> 00:03:32,590
 Every price passes through the oracle guard.
 
 60
-00:03:31,613 --> 00:03:36,989
+00:03:32,590 --> 00:03:37,845
 It takes the median of independent providers, such as Reflector, Chainlink and
 
 61
-00:03:36,989 --> 00:03:37,609
+00:03:37,845 --> 00:03:38,451
 RedStone.
 
 62
-00:03:37,609 --> 00:03:43,261
-It requires a quorum, drops stale or mismatched sources, and caps how fast a yield
+00:03:38,451 --> 00:03:44,043
+It requires a quorum, drops stale or mismatched sources, and bounds each token with
 
 63
-00:03:43,261 --> 00:03:47,396
-bearing token's price may grow, a technique taken from Aave.
+00:03:44,043 --> 00:03:49,634
+either a cap on how fast its price may grow, a technique taken from Aave, or a band
 
 64
-00:03:48,496 --> 00:03:53,654
-If a position falls below its maintenance margin, its collateral is sold in a
+00:03:49,634 --> 00:03:51,386
+around its expected value.
 
 65
-00:03:53,654 --> 00:03:58,276
-falling price auction, modelled on Maker's Liquidations 2.0.
+00:03:52,486 --> 00:03:57,644
+If a position falls below its maintenance margin, its collateral is sold in a
 
 66
-00:03:58,276 --> 00:04:03,635
-The price starts above the oracle, and steps down until a buyer takes it, so the
+00:03:57,644 --> 00:04:02,266
+falling price auction, modelled on Maker's Liquidations 2.0.
 
 67
-00:04:03,635 --> 00:04:06,181
-sale never depends on one exact price.
+00:04:02,266 --> 00:04:07,625
+The price starts above the oracle, and steps down until a buyer takes it, so the
 
 68
-00:04:07,281 --> 00:04:10,695
-Each cleared auction records its rate and volume.
+00:04:07,625 --> 00:04:10,171
+sale never depends on one exact price.
 
 69
-00:04:10,695 --> 00:04:15,364
-The term rate is the volume weighted median over a lookback window.
+00:04:11,271 --> 00:04:14,685
+Each cleared auction records its rate and volume.
 
 70
-00:04:15,364 --> 00:04:18,779
-It is the method the New York Fed uses for SOFR.
+00:04:14,685 --> 00:04:19,354
+The term rate is the volume weighted median over a lookback window.
 
 71
-00:04:18,779 --> 00:04:21,148
-Any contract, or app, can read it.
+00:04:19,354 --> 00:04:22,769
+It is the method the New York Fed uses for SOFR.
 
 72
-00:04:22,248 --> 00:04:24,198
-Governance is slow by design.
+00:04:22,769 --> 00:04:25,138
+Any contract, or app, can read it.
 
 73
-00:04:24,198 --> 00:04:29,646
-Every privileged change waits in a public timelock, two days on the live network,
+00:04:26,238 --> 00:04:28,194
+Governance is slow by design.
 
 74
-00:04:29,646 --> 00:04:34,152
-and a separate guardian can cancel it, or pause the market at once.
+00:04:28,194 --> 00:04:33,725
+Every privileged change to the core contracts waits in a public timelock, two days
 
 75
-00:04:35,252 --> 00:04:38,475
-Usance is ready for post quantum accounts.
+00:04:33,725 --> 00:04:39,256
+on the live network, and a separate guardian can cancel it, or pause the market at
 
 76
-00:04:38,475 --> 00:04:44,920
-Smart accounts that sign with ML-DSA, the NIST standard, work with no contract
+00:04:39,256 --> 00:04:39,593
+once.
 
 77
-00:04:44,920 --> 00:04:45,457
-change.
+00:04:40,693 --> 00:04:43,916
+Usance is ready for post quantum accounts.
 
 78
-00:04:45,457 --> 00:04:51,748
-Usance's own control keys need both an Ed25519 signature, and
+00:04:43,916 --> 00:04:50,361
+Smart accounts that sign with ML-DSA, the NIST standard, work with no contract
 
 79
-00:04:51,748 --> 00:04:53,513
-an ML-DSA signature.
+00:04:50,361 --> 00:04:50,898
+change.
 
 80
-00:04:54,613 --> 00:04:56,985
-People use all of this through the Desk.
+00:04:50,898 --> 00:04:57,189
+Usance's own control keys need both an Ed25519 signature, and
 
 81
-00:04:56,985 --> 00:05:00,722
-It connects any Stellar wallet through the Stellar Wallets Kit.
+00:04:57,189 --> 00:04:58,954
+an ML-DSA signature.
 
 82
-00:05:00,722 --> 00:05:05,645
-Every order is previewed with the contracts' own arithmetic, rounding included, and
+00:05:00,054 --> 00:05:02,396
+People use all of this through the Desk.
 
 83
-00:05:05,645 --> 00:05:10,330
-every transaction is tracked step by step, from simulation and signature to its
+00:05:02,396 --> 00:05:07,316
+It connects seven Stellar wallets through the Stellar Wallets Kit, from LOBSTR and xBull
 
 84
-00:05:10,330 --> 00:05:11,635
-record in the indexer.
+00:05:07,316 --> 00:05:08,194
+to Ledger.
 
 85
-00:05:11,635 --> 00:05:16,380
-Lending and borrowing each have their own flow, and the whole market is visible:
+00:05:08,194 --> 00:05:13,055
+Every order is previewed with the contracts' own arithmetic, rounding included, and
 
 86
-00:05:16,380 --> 00:05:19,701
-activity, auction history, term rates, and liquidations.
+00:05:13,055 --> 00:05:17,681
+every transaction is tracked step by step, from simulation and signature to its
 
 87
-00:05:34,613 --> 00:05:38,101
-Usance is open source, and now live, on Testnet.
+00:05:17,681 --> 00:05:18,970
+record in the indexer.
 
 88
-00:05:38,101 --> 00:05:43,986
-Get test funds from the faucet, read the contracts, query the API, and build on
+00:05:18,970 --> 00:05:23,655
+Lending and borrowing each have their own flow, and the whole market is visible:
 
 89
-00:05:43,986 --> 00:05:44,640
+00:05:23,655 --> 00:05:26,934
+activity, auction history, term rates, and liquidations.
+
+90
+00:05:40,054 --> 00:05:43,542
+Usance is open source, and now live, on Testnet.
+
+91
+00:05:43,542 --> 00:05:49,427
+Get test funds from the faucet, read the contracts, query the API, and build on
+
+92
+00:05:49,427 --> 00:05:50,081
 the rate.
