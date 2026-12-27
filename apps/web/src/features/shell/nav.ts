@@ -183,8 +183,8 @@ export const NAV: NavGroup[] = [
     ],
     feature: {
       href: "/how-it-works#videos",
-      kicker: "Watch · 2:56",
-      title: "How Usance works, in under three minutes.",
+      kicker: "Watch · 3:00",
+      title: "How Usance works, in three minutes.",
       art: "video",
     },
     footer: {

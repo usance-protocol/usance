@@ -39,7 +39,7 @@ const STEPS: Record<Side, { Icon: LucideIcon; title: string; body: string }[]> =
     {
       Icon: BadgeCheck,
       title: "Claims repay at face value",
-      body: "You hold claims on the loan. On the due date each redeems for principal plus interest.",
+      body: "You hold claims on the loan. Once the 24-hour repayment window after the due date closes, each redeems for principal plus interest.",
     },
   ],
   borrow: [
@@ -55,8 +55,8 @@ const STEPS: Record<Side, { Icon: LucideIcon; title: string; body: string }[]> =
     },
     {
       Icon: CalendarClock,
-      title: "Repay before the due date",
-      body: "Repay the fixed amount and your collateral comes back. Keep it above the maintenance level.",
+      title: "Repay on time",
+      body: "Repay the fixed amount by 24 hours after the due date and your collateral comes back. Keep it above the maintenance level.",
     },
   ],
 };

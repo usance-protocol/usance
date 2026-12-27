@@ -959,7 +959,7 @@ ${q("A", 4, 130, 1, C.i)}${q("B", 4, 1790, -1, C.c)}`
               ? `Mr A's collateral is <b>locked</b> in the contract.`
               : lt < 6.4
                 ? `Mr B's dollars go to Mr A, <b>less a small fee</b>.`
-                : `Mr B receives <b>claim tokens</b>: his right to be repaid at maturity.`;
+                : `Mr B receives <b>claim tokens</b>: his right to be repaid, with interest, after maturity.`;
           if (s.cap.innerHTML !== t1) s.cap.innerHTML = t1;
           const ph =
             lt < 3.3 ? seg(lt, 1.0, 1.6) : lt < 6.4 ? seg(lt, 3.3, 3.9) : seg(lt, 6.4, 7.0);
@@ -1025,7 +1025,7 @@ ${Array.from({ length: 10 }, (_, i) => `<rect x="${120 + (i + 1) * 168 - 2}" y="
 <g data-k="noteA" transform="translate(120 300)"><text font-size="22" fill="${C.i2}" font-weight="600">MR A REPAYS</text><text y="50" font-size="34" fill="${C.i}" style="font-family:'Mona Sans';font-weight:560;font-stretch:108%">1,000,000 + 12,184 interest</text><text y="96" font-size="22" fill="${C.i2}" font-weight="600">AND GETS HIS COLLATERAL BACK</text></g>
 <g data-k="noteB" transform="translate(1800 300)"><text text-anchor="end" font-size="22" fill="${C.i2}" font-weight="600">MR B REDEEMS HIS CLAIMS</text><text text-anchor="end" y="50" font-size="34" fill="${C.c}" style="font-family:'Mona Sans';font-weight:560;font-stretch:108%">1,012,184 USDC</text><text text-anchor="end" y="96" font-size="22" fill="${C.i2}" font-weight="600">91 DAYS · ACTUAL/360 · EXAMPLE</text></g>`
           );
-          const h = head(el, `At maturity.`, 120, 110, 1700);
+          const h = head(el, `Maturity, then redemption.`, 120, 110, 1700);
           return { sv, h };
         },
         (s, lt) => {
