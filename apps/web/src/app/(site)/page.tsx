@@ -48,7 +48,7 @@ export default async function Home() {
         layout="centered"
         label="How a loan comes together"
         title="Bid. Match. Repay."
-        lead="Lenders and borrowers bid in private. Usance opens every bid at once, sets one rate for everyone matched, starts the loans and settles them on the last day."
+        lead="Lenders and borrowers bid in private. Usance opens every bid at once, sets one rate for everyone matched, starts the loans and closes them after maturity."
       >
         <LoanFlow
           avatars={Object.fromEntries(

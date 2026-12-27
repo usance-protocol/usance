@@ -19,12 +19,12 @@ export const FAQ: { q: string; a: string; topic: Topic }[] = [
   {
     topic: "Borrowing",
     q: "What can I borrow against?",
-    a: "On Testnet: Etherfuse's CETES, priced by RedStone, and Testnet stand-ins for Ondo's USDY, Franklin Templeton's BENJI and the Marshall Islands' USDM1, priced by a labelled test feed. Each market sets how much you can borrow against it.",
+    a: "On Testnet: Etherfuse's CETES, priced by a Reflector feed, and Testnet stand-ins for Ondo's USDY, Franklin Templeton's BENJI and the Marshall Islands' USDM1, priced by a labelled test feed. Each market sets how much you can borrow against it.",
   },
   {
     topic: "Borrowing",
     q: "Can I repay early?",
-    a: "Yes, in part or in full at any time before the loan ends. The full amount agreed at the auction is still due, so repaying early does not lower the interest.",
+    a: "Yes, in part or in full at any time until 24 hours after the loan's maturity date. The full amount agreed at the auction is still due, so repaying early does not lower the interest.",
   },
   {
     topic: "Borrowing",
@@ -34,7 +34,7 @@ export const FAQ: { q: string; a: string; topic: Topic }[] = [
   {
     topic: "Lending",
     q: "What do lenders get?",
-    a: "If your offer is matched you receive a receipt token. On the last day it pays back what you lent plus interest at the auction rate.",
+    a: "If your offer is matched you receive a receipt token. Once the 24-hour repayment window after maturity closes, it pays back what you lent plus interest at the auction rate.",
   },
   {
     topic: "Lending",
@@ -44,7 +44,7 @@ export const FAQ: { q: string; a: string; topic: Topic }[] = [
   {
     topic: "Lending",
     q: "Can I get out before the loan ends?",
-    a: "Your receipt is a standard Stellar token, so you can transfer it to someone else. Otherwise it is paid out on the last day.",
+    a: "Your receipt is a standard Stellar token, so you can transfer it to someone else. Otherwise it is paid out once the 24-hour repayment window after maturity closes.",
   },
   {
     topic: "Lending",

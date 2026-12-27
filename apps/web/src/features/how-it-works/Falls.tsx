@@ -38,11 +38,11 @@ const SALE = [
 
 const PRICES = [
   {
-    title: "Traded bonds: a ceiling",
+    title: "A cap: a rising ceiling",
     body: "A price above a slowly rising ceiling is cut to the ceiling, so a sudden jump cannot inflate what can be borrowed.",
   },
   {
-    title: "Funds: a band",
+    title: "A band: a range around the expected value",
     body: "The published value must sit inside a band around where it should be. Outside it, there is no price until the band is reset in public.",
   },
 ];
@@ -126,8 +126,8 @@ export function Falls({ rows }: { rows: CollateralTerms[] }) {
           </div>
           {rows.length === 0 ? (
             <p className="border border-rule bg-ground p-5 text-ink-2">
-              The markets could not be read just now. Funds that publish a value can borrow up to
-              95.23 % and bonds up to 83.33 %.
+              The markets could not be read just now. The stand-ins can borrow up to 95.23 % and
+              CETES up to 83.33 %.
             </p>
           ) : (
             <table className="w-full border-collapse text-left">
@@ -164,7 +164,8 @@ export function Falls({ rows }: { rows: CollateralTerms[] }) {
             </table>
           )}
           <p className="text-[0.9375rem] leading-relaxed text-ink-2">
-            Funds that publish a value move less than traded bonds, so they need a smaller cushion.
+            CETES is priced by a market feed and can move day to day. The stand-ins follow a
+            published test value, so they need a smaller cushion.
           </p>
         </div>
         <SaleCurve />
@@ -187,8 +188,9 @@ export function Falls({ rows }: { rows: CollateralTerms[] }) {
           <h3 className="text-[1.125rem] font-semibold">How collateral is priced</h3>
           <p className="text-[0.9375rem] leading-relaxed text-ink-2">
             Every price passes a guard that takes the middle of fresh, agreeing sources: Reflector,
-            Chainlink and RedStone. On Testnet, CETES is priced by RedStone and the stand-ins by a
-            labelled test feed.
+            Chainlink and RedStone. On Testnet, USDC is bounded by a cap. CETES, priced by one
+            Reflector feed, and the stand-ins, priced by a labelled test feed, are bounded by a
+            band.
           </p>
         </div>
         {PRICES.map((item) => (

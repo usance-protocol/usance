@@ -46,7 +46,7 @@ export class FaucetService implements Faucet {
         kind: "refused",
         status: 429,
         code: "already_granted",
-        message: "this address or network already received test collateral today",
+        message: "this address or IP address already received test collateral in the last 24 hours",
       };
     }
     const approve = holdings

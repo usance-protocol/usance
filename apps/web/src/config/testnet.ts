@@ -27,7 +27,7 @@ export const TESTNET = {
     {
       id: "CC72F57YTPX76HAA64JQOEGHQAPSADQWSY5DWVBR66JINPFDLNCQYHIC",
       code: "CETES",
-      name: "Mexican government bonds (Etherfuse)",
+      name: "Mexican treasury bills (Etherfuse)",
       standIn: false,
       decimals: 7,
       issuer: "GC3CW7EDYRTWQ635VDIGY6S4ZUF5L6TQ7AA4MWS7LEQDBLUSZXV7UPS4",

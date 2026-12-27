@@ -70,7 +70,7 @@ export function Term({ loan }: { loan: WorkedLoan }) {
           {
             label: "Borrower repays",
             value: owed,
-            note: "On the last day, or any day before it",
+            note: "Any day up to 24 hours after maturity",
           },
         ].map((cell) => (
           <div key={cell.label} className="flex flex-col gap-2 bg-raised p-6">
@@ -94,7 +94,7 @@ export function Term({ loan }: { loan: WorkedLoan }) {
             tag="Day 0"
             title="Settle"
             borrower={`Receives ${received}. The collateral stays locked in the contract, not with Usance.`}
-            lender={`Receives claim tokens worth ${face} at the end. They are SEP-41 tokens and can be sent or sold.`}
+            lender={`Receives claim tokens worth ${face} after maturity. They are SEP-41 tokens and can be sent or sold.`}
           />
           <Stage
             tag="During"

@@ -114,16 +114,16 @@ Decision: a falling-price auction modelled on MakerDAO Liquidations 2.0, because
 - Price curve: stairstep exponential, `price = top × cut^(elapsed / step)` [V: abaci.sol].
 - Reset: an auction must be restarted when `elapsed > tail` or `price / top < cusp` [V: clip.sol].
 - Partial purchases are allowed but may not leave debt below a dust floor [V: clip.sol].
-- Penalty `chop` is added to the debt to be raised. Keeper incentive is a flat `tip` plus a proportional `chip` [V: clip.sol].
+- Penalty `chop` is added to the debt to be raised. The account that starts a sale earns a share of the penalty (`starter_share_bps`, 20% on Testnet), paid after the lenders.
 - A global and a per-collateral cap limit total debt under liquidation at once (`Hole`, `hole`) [V: dog.sol].
 - Four breaker levels: 0 none; 1 no new auctions; 2 no new auctions or resets; 3 no new auctions, resets or purchases [V: clip.sol].
-- A margin liquidation sells only enough collateral to restore initial margin, unless the remainder would be dust (Term caps liquidation the same way [V]). A default liquidation sells until the debt is covered. Surplus collateral returns to the borrower.
+- A liquidation, for a margin breach or a default, sells collateral until the debt plus the penalty is raised; partial liquidation is not supported. Surplus collateral returns to the borrower.
 
 ### 6.8 Collateral valuation and oracle guard
 
 Every price read passes through one guard contract.
 
-- Sources: two to five independent providers per token (Reflector, Chainlink, RedStone), combined by a median with a majority quorum and a limit on disagreement. See `docs/adr/ADR-2026-12-20-median-price.md`.
+- Sources: one to five independent providers per token (Reflector, Chainlink, RedStone), combined by a median with a majority quorum and a limit on disagreement. A capped token needs a quorum of at least two; a banded token can use one source. On Testnet, USDC has two sources and CETES one. See `docs/adr/ADR-2026-12-20-median-price.md`.
 - Quote: USDC is priced by its own sources, not assumed to be one dollar.
 - Staleness: leave out a source older than its own configured maximum age.
 - Decimals: where a provider reports its decimals, leave it out when they differ from the stored value, on every read. Lesson from Term's April 2025 incident, where a decimals mismatch after an oracle update caused wrongful liquidations [S].
@@ -234,7 +234,7 @@ Borrower flow
 
 Liquidator flow: a page of live liquidation auctions with current price, time to next step and a buy box with the dust rule enforced in the form.
 
-Observer: a rate page showing the term rate per tenor with history, each auction's result with its transaction hash, and a status page listing contract IDs, parameters, pause state and oracle state.
+Observer: a rate page showing the term rate per tenor with history, each auction's result with its transaction hash, and a What is live page listing contract IDs, parameters, pause state and oracle state.
 
 Honesty requirements in the interface: Testnet label on every page, test assets labelled as test assets, and a "what is live" page that separates what is wired on chain from what is not.
 

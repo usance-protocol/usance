@@ -21,12 +21,12 @@ const COPY: Record<Side, { title: string; body: string; points: string[] }> = {
     points: [
       "One rate for every borrower matched, never above your limit",
       "No rate changes and no early calls while your security covers the loan",
-      "Repay by the last day and your collateral comes back",
+      "Repay by 24 hours after maturity and your collateral comes back",
     ],
   },
   lend: {
     title: "Know your return on day zero.",
-    body: "Lend USDC at the least you will take. If you are matched you get a receipt token that pays back your loan plus interest on the last day.",
+    body: "Lend USDC at the least you will take. If you are matched you get a receipt token that pays back your loan plus interest once the repayment window after maturity closes.",
     points: [
       "One rate for every lender matched, never below your limit",
       "Cash waiting in the lend vault earns Blend's rate until your order is placed",

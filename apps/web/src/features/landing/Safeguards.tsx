@@ -180,7 +180,7 @@ const ITEMS: { phase: string; title: string; body: string; art: ReactNode; wide?
   {
     phase: "During the loan",
     title: "Every loan is backed by more than it is worth",
-    body: "Borrowers post collateral worth more than they will repay: 120 % for traded bonds. If its value slips below 110 %, it is sold to repay lenders, long before the loan is at risk.",
+    body: "Borrowers post collateral worth more than they will repay: 120 % for CETES and 105 % for the stand-ins. If its value slips below 110 % or 102.5 %, it is sold to repay lenders, long before the loan is at risk.",
     art: <Cover />,
     wide: true,
   },

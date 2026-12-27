@@ -52,7 +52,7 @@ Text and state colours, with their measured contrast, are in the design system.
 
 ## The reveal
 
-6.5 seconds, silent, 60 fps: the square rises in; the Cobalt square enters through the cut's opening and travels to maturity while a 90 day counter runs under it; it stops dead; the mark moves into the lockup and the letters rise from the baseline; the line "Fixed rate. Fixed term. On Stellar." settles last.
+6.5 seconds, silent, 60 fps: the square rises in; the Cobalt square enters through the cut's opening and travels to maturity while a 91 day counter runs under it; it stops dead; the mark moves into the lockup and the letters rise from the baseline; the line "Fixed rate. Fixed term. On Stellar." settles last.
 
 | File                          | Size         | Use                                     |
 | ----------------------------- | ------------ | --------------------------------------- |
