@@ -75,7 +75,7 @@ About 4 minutes 30 seconds. You speak; the screen carries the evidence. Facts an
 
 **You say:**
 
-> It's a repo market. A borrower locks tokenized collateral and receives USDC. A lender supplies USDC and receives claim tokens that repay at maturity.
+> It's a repo market. A borrower locks tokenized collateral and receives USDC. A lender supplies USDC and receives claim tokens that pay back, with interest, after maturity.
 >
 > The rate comes from a sealed-bid auction. Everyone submits a hidden rate. When bidding closes, the rates open, often by themselves, through a public time beacon. The contract finds the single rate where lending and borrowing meet, and everyone matched gets that same rate.
 >
@@ -95,7 +95,7 @@ About 4 minutes 30 seconds. You speak; the screen carries the evidence. Facts an
 
 **You say:**
 
-> Here it is, live on Stellar Testnet. Connect any Stellar wallet. Get test funds and collateral from the faucet. Pick an auction, enter an amount and a rate, and the preview shows exactly what you'll lock and what comes back, using the contract's own maths. Every transaction is tracked step by step, and the whole market is visible: activity, auction history, term rates and liquidations.
+> Here it is, live on Stellar Testnet. Connect a wallet such as LOBSTR or xBull. Get test funds and collateral from the faucet. Pick an auction, enter an amount and a rate, and the preview shows exactly what you'll lock and what comes back, using the contract's own maths. Every transaction is tracked step by step, and the whole market is visible: activity, auction history, term rates and liquidations.
 
 **Screen:** a fresh recording of the Desk: connect, the Testnet guide faucet, Lend, an order with the live preview, the seven-step tracker, Market activity, an auction's record. Large and crisp; your corner frame shrinks to make room.
 

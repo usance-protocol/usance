@@ -391,7 +391,7 @@ ${["0%", "50%", "92%", "100%"].map((t, k) => `<text x="${[90, 550, 937, 1150][k]
             "div",
             "abs",
             el,
-            `<img src="../assets/h-stellar-q3.png" style="width:100%;display:block;border-radius:8px">`
+            `<div style="border-left:6px solid ${C.c2};padding:6px 0 6px 28px"><div class="mono" style="font-size:17px;letter-spacing:.08em;color:${C.i3}">STELLAR DEVELOPMENT FOUNDATION · REPORT</div><div style="font-size:44px;font-weight:600;font-stretch:112%;letter-spacing:-.02em;line-height:1.1;color:${C.g};margin-top:14px">Q3 2026:<br>The rail, put to work</div><div class="mono" style="font-size:19px;color:${C.i3};margin-top:16px">16 NOVEMBER 2026</div></div>`
           );
           place(head, 96, 700, 560);
           const src = source(
@@ -470,7 +470,7 @@ ${["0%", "50%", "92%", "100%"].map((t, k) => `<text x="${[90, 550, 937, 1150][k]
         "CORNER",
         "dark",
         (el) => {
-          mediaPanel(el, 96, 96, 1000, 562, "TECHNICAL FILM: CONTRACT SUITE");
+          mediaPanel(el, 96, 96, 1400, 600, "TECHNICAL FILM: CONTRACT SUITE");
           const items = [
             ["Oracle guard", "a quorum of sources; stale or diverging readings dropped"],
             ["Timelock and guardian", "every change waits in public; a guardian can cancel"],
@@ -479,19 +479,26 @@ ${["0%", "50%", "92%", "100%"].map((t, k) => `<text x="${[90, 550, 937, 1150][k]
             ["Indexer, API, keeper", "running around the clock"],
           ];
           const list = $("div", "abs", el);
-          place(list, 96, 700, 1220);
+          place(list, 96, 724, 1220);
           list.innerHTML = items
             .map(
               ([a, b]) =>
                 `<div data-it style="display:flex;gap:18px;align-items:baseline;margin-top:10px"><span style="width:14px;height:14px;background:${C.c};display:inline-block"></span><span style="font-size:26px;font-weight:600">${a}</span><span style="font-size:20px;color:${C.i3}">${b}</span></div>`
             )
             .join("");
-          return { list, panels: [{ kind: "technical", x: 96, y: 96, w: 1000, h: 562 }] };
+          const src = source(
+            el,
+            "usance/contracts on Stellar Testnet · Usance technical film",
+            96,
+            1020
+          );
+          return { list, src, panels: [{ kind: "technical", x: 96, y: 96, w: 1400, h: 600 }] };
         },
         (s, lt, d) => {
           [...s.list.querySelectorAll("[data-it]")].forEach((e, i) =>
             show(e, seg(lt, d * (0.08 + i * 0.17), d * (0.08 + i * 0.17) + 0.5), 12)
           );
+          show(s.src, seg(lt, 0.6, 1.2), 0);
         }
       );
 

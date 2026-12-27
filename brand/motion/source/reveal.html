@@ -199,7 +199,7 @@
         });
         ruler.appendChild(rulerLine);
         const fs = U * 0.017;
-        const d = Math.round(clamp((cobX + 6) / 39) * 90);
+        const d = Math.round(clamp((cobX + 6) / 39) * 91);
         day.setAttribute("x", rx);
         day.setAttribute("y", ry + U * 0.045);
         day.setAttribute("font-size", fs);
@@ -210,7 +210,7 @@
         days.setAttribute("y", ry + U * 0.045);
         days.setAttribute("font-size", fs);
         days.setAttribute("opacity", rOn);
-        days.textContent = "90 DAYS";
+        days.textContent = "91 DAYS";
 
         const wk = k;
         const wTop = baseY - (b[3] + 40) * wk,
