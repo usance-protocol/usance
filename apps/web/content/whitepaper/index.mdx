@@ -7,7 +7,7 @@ version: Draft 0.2
 
 ## Abstract
 
-Usance is a protocol for fixed-rate, fixed-term secured lending on the Stellar network. Lenders supply USDC; borrowers pledge tokenized treasury instruments as collateral. Rates are discovered in periodic sealed-bid double auctions that clear at a single uniform rate, and each cleared auction opens a series of loans with a common maturity. Lender positions are represented by transferable claim tokens redeemable at maturity. Collateral is valued through an oracle guard that aggregates independent price sources, and undercollateralised or defaulted loans are closed by descending-price auctions. Two extensions remove the main operational burdens on participants: a lend vault that holds idle lender cash in a Blend lending pool between auctions, and timelock-encrypted commitments that can be revealed by any party once the commit window has closed. This document specifies the mechanism as implemented in the protocol's Soroban contracts and states its security assumptions and limitations. The protocol is deployed on Stellar Testnet and has not been independently audited.
+Usance is a protocol for fixed-rate, fixed-term secured lending on the Stellar network. Lenders supply USDC; borrowers pledge tokenized treasury instruments as collateral. Rates are discovered in periodic sealed-bid double auctions that clear at a single uniform rate, and each cleared auction opens a series of loans with a common maturity. Lender positions are represented by transferable claim tokens redeemable once a 24-hour repurchase window after maturity closes. Collateral is valued through an oracle guard that aggregates independent price sources, and undercollateralised or defaulted loans are closed by descending-price auctions. Two extensions remove the main operational burdens on participants: a lend vault that holds idle lender cash in a Blend lending pool between auctions, and timelock-encrypted commitments that can be revealed by any party once the commit window has closed. This document specifies the mechanism as implemented in the protocol's Soroban contracts and states its security assumptions and limitations. The protocol is deployed on Stellar Testnet and has not been independently audited.
 
 ## 1. Introduction
 
@@ -37,20 +37,20 @@ R(A, r, d) = A × (1 + (r / 10,000) × (d / 360))
 
 Table 1 lists the parameters of a market and the values used on Testnet.
 
-| Parameter                   | Symbol  | Testnet value                       |
-| --------------------------- | ------- | ----------------------------------- |
-| Term                        | `d`     | 7, 28 or 91 days                    |
-| Commit window               |         | 20 hours                            |
-| Reveal window               |         | 4 hours                             |
-| Rate cap                    | `r_cap` | 5,000 ticks (50%)                   |
-| Reveal bond                 | `b`     | 0.5% of the order amount            |
-| Minimum funding per auction |         | set per market                      |
-| Initial margin              | `m_i`   | 120% (traded bonds), 105% (funds)   |
-| Maintenance margin          | `m_m`   | 110% (traded bonds), 102.5% (funds) |
-| Repurchase window           |         | 24 hours after maturity             |
-| Servicing fee               | `f`     | 0.30% per year                      |
-| Liquidation penalty         |         | 5% of the debt                      |
-| Timelock delay              |         | 120 ledgers (about ten minutes)     |
+| Parameter                   | Symbol  | Testnet value                    |
+| --------------------------- | ------- | -------------------------------- |
+| Term                        | `d`     | 7, 28 or 91 days                 |
+| Commit window               |         | 20 hours                         |
+| Reveal window               |         | 4 hours                          |
+| Rate cap                    | `r_cap` | 5,000 ticks (50%)                |
+| Reveal bond                 | `b`     | 0.5% of the order amount         |
+| Minimum funding per auction |         | set per market                   |
+| Initial margin              | `m_i`   | 120% (CETES), 105% (stand-ins)   |
+| Maintenance margin          | `m_m`   | 110% (CETES), 102.5% (stand-ins) |
+| Repurchase window           |         | 24 hours after maturity          |
+| Servicing fee               | `f`     | 0.30% per year                   |
+| Liquidation penalty         |         | 5% of the debt                   |
+| Timelock delay              |         | 120 ledgers (about ten minutes)  |
 
 _Table 1. Market parameters._
 
@@ -169,8 +169,10 @@ All prices pass through an oracle guard contract. For each token the guard holds
 
 Two limit modes apply, chosen per token:
 
-- **Cap**, for market-priced instruments. When the token is valued as collateral, a price above a ceiling is replaced by the ceiling. The ceiling grows at a configured annual rate, following Aave's capped price adapter [6], which bounds the effect of a manipulated or erroneous upward move on borrowing power.
-- **Band**, for funds that publish a net asset value. A single source suffices, but its price must lie between the expected value less a discount allowance and the expected value, grown at a configured annual rate, plus a tolerance. Outside that band the guard returns no price until the band is reset through the timelock.
+- **Cap**. When the token is valued as collateral, a price above a ceiling is replaced by the ceiling. The ceiling grows at a configured annual rate, following Aave's capped price adapter [6], which bounds the effect of a manipulated or erroneous upward move on borrowing power.
+- **Band**. A single source suffices, but its price must lie between the expected value less a discount allowance and the expected value, grown at a configured annual rate, plus a tolerance. Outside that band the guard returns no price until the band is reset through the timelock.
+
+On Testnet, USDC is bounded by a cap; CETES, priced by one Reflector SEP-40 feed, and the stand-ins, priced by a labelled test value feed, are bounded by a band.
 
 A change of sources is subject to the timelock (section 11) and may not move the working price of a token by more than 10%. The guardian may suspend pricing for a token, which halts new bids, scheduled auctions and liquidation starts against it.
 
@@ -186,7 +188,7 @@ A lender's deposit is supplied to the Blend pool, and the vault records against 
 
 A lender may queue sealed offers for future calendar slots, up to 26 at a time. Each queued offer contains an amount, a commitment computed with the vault as owner and the (calendar, slot) key, and optionally a timelock-encrypted copy of the rate (section 10). Because every vault order has the vault as owner, the vault reserves each queued commitment for the lender that queued it until the resulting position is closed; a second lender cannot queue the same commitment. Once the slot has opened and is in its commit window, any account may commit the queued offer. The vault then burns the lender's b-tokens for the amount plus bond, withdraws that amount from Blend, and places the order with itself as owner. If Blend cannot meet the withdrawal, the call fails and no state changes.
 
-After the auction any account may collect the order. The vault derives the outcome from the auction's own records, returns unfilled cash and the bond to the lender's Blend balance, and records the lender's claim tokens. At maturity any account may redeem the lender's claims through the locker, with the proceeds returned to Blend; alternatively the lender may withdraw its claim tokens. BLND emissions paid by Blend to the vault are distributed to lenders by a cumulative per-b-token index, settled for a lender before any change to its balance. Claiming emissions from Blend is attempted on each balance change but never causes a withdrawal to fail.
+After the auction any account may collect the order. The vault derives the outcome from the auction's own records, returns unfilled cash and the bond to the lender's Blend balance, and records the lender's claim tokens. Once the repurchase window after maturity closes, any account may redeem the lender's claims through the locker, with the proceeds returned to Blend; alternatively the lender may withdraw its claim tokens. BLND emissions paid by Blend to the vault are distributed to lenders by a cumulative per-b-token index, settled for a lender before any change to its balance. Claiming emissions from Blend is attempted on each balance change but never causes a withdrawal to fail.
 
 Withdrawal, collection, redemption, claim-token withdrawal and emission claims cannot be paused. The vault inherits the risks of the Blend pool: a loss in the pool reduces vault balances, and when the pool is fully utilised, withdrawals wait for its borrowers to repay. On Testnet the vault uses Blend's Testnet v2.1 pool.
 
@@ -202,7 +204,7 @@ Before the round, the rate cannot be read by the protocol, the keeper or drand's
 
 ## 11. Governance and control
 
-Each contract's owner is a timelock. Changes to market terms, price sources, the vault's supply cap and other settings must be scheduled through the timelock and can be executed only after its delay. A guardian account may cancel a scheduled change, pause new auctions and commits, suspend pricing for a token and operate the liquidation breaker, all with immediate effect; it cannot transfer funds. Reveal, settlement, refunds, repayment, redemption and all lend-vault exits are not pausable.
+The timelock owns the auction, locker, oracle guard and lend vault. The rate feed has no owner: its settings are fixed at deployment. Changes to market terms, price sources, the vault's supply cap and other settings must be scheduled through the timelock and can be executed only after its delay. A guardian account may cancel a scheduled change, pause new auctions and commits, suspend pricing for a token and operate the liquidation breaker, all with immediate effect; it cannot transfer funds. Reveal, settlement, refunds, repayment, redemption and all lend-vault exits are not pausable.
 
 The contracts contain no upgrade function; a new version is deployed as a new set of contracts. The only funds the owner can transfer are those of the protocol reserve, through the timelock.
 

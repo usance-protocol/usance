@@ -89,7 +89,7 @@ Rules:
 - Every figure in a table, a form or a chart uses `font-variant-numeric: tabular-nums`, so digits line up and do not shift while counting.
 - Headlines may set their second phrase in `ink-2` (the split tone from the study); one per page.
 - Addresses and hashes are shortened in the middle (`CBSIH5…YQHH`) with the full value in a copy button and a title.
-- Units always follow figures: `4.82 %`, `90 days`, `1,250,000.00 USDC`, `ledger 1,204,551`, `14:00 UTC`.
+- Units always follow figures: `4.82 %`, `91 days`, `1,250,000.00 USDC`, `ledger 1,204,551`, `14:00 UTC`.
 
 ## 5. Space and layout
 

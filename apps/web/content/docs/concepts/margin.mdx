@@ -21,12 +21,12 @@ or, whatever the collateral is worth, when it is still unpaid after the repurcha
 
 ## Values on Testnet
 
-| Collateral               | Initial margin | Maintenance margin |
-| ------------------------ | -------------- | ------------------ |
-| Traded bonds             | 120%           | 110%               |
-| Funds that publish a NAV | 105%           | 102.5%             |
+| Collateral                        | Initial margin | Maintenance margin |
+| --------------------------------- | -------------- | ------------------ |
+| CETES                             | 120%           | 110%               |
+| Stand-ins (tUSDY, tBENJI, tUSDM1) | 105%           | 102.5%             |
 
-Funds that publish a net asset value move less than traded bonds, so they need a smaller cushion.
+CETES is priced by a market feed and can move day to day. The stand-ins follow a published test value, so they need a smaller cushion.
 
 ## Staying safe
 

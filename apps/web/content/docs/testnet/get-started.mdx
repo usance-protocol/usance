@@ -7,7 +7,7 @@ Usance runs on Stellar Testnet. Every token here is a test token with no value. 
 
 ## 1. Connect a wallet
 
-Open the [Desk](/desk) and choose **Connect wallet**. xBull, LOBSTR, Albedo, Hana, Varial, Ledger and MetaMask are offered. Switch the wallet to **Testnet** before signing anything; the Desk warns you if it is on another network.
+Open the [Desk](/desk) and choose **Connect wallet**. xBull, LOBSTR, Albedo, Hana, Varial, Ledger and MetaMask are offered; Freighter connects through the Varial option. Switch the wallet to **Testnet** before signing anything; the Desk warns you if it is on another network.
 
 ## 2. Get test XLM
 
@@ -33,7 +33,7 @@ Borrowing needs collateral. On the [Testnet guide](/desk/testnet), **Get test co
 2. Usance's faucet sends the three assets and approves your tBENJI holding in the same transaction. tBENJI requires the issuer's approval, as the real BENJI does.
 3. The balances appear once the transaction is confirmed.
 
-The faucet grants once a day per address and per network.
+The faucet grants once every 24 hours per address and per IP address.
 
 ### Test CETES
 
@@ -56,7 +56,7 @@ curl -X POST https://148.113.179.65/v1/faucet \
 | 200    | Sent. The body has the transaction hash and the amount of each asset, in base units |
 | 400    | The body is not a Stellar account address                                           |
 | 409    | The account does not exist, or does not trust every stand-in yet                    |
-| 429    | This address or network already received collateral in the last 24 hours            |
+| 429    | This address or IP address already received collateral in the last 24 hours         |
 | 502    | Testnet did not accept the transaction; try again shortly                           |
 
 ## 5. Try a loan

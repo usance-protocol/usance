@@ -17,11 +17,11 @@ USDC is priced by its own sources too. The protocol never assumes it trades at e
 
 ## Two kinds of limit
 
-Each token uses one of two limits.
+Each token uses one of two limits, chosen per token. On Testnet, USDC is bounded by a cap; CETES, priced by one Reflector SEP-40 feed, and the stand-ins, priced by a labelled test value feed, are bounded by a band.
 
-**Cap**, for instruments with a market price. When the token is valued as collateral, a price above a ceiling is replaced by the ceiling. The ceiling rises at a set yearly rate, following Aave's capped price adapter. A sudden or manipulated jump upward cannot inflate how much can be borrowed.
+**Cap**. When the token is valued as collateral, a price above a ceiling is replaced by the ceiling. The ceiling rises at a set yearly rate, following Aave's capped price adapter. A sudden or manipulated jump upward cannot inflate how much can be borrowed.
 
-**Band**, for funds that publish a net asset value. One source is enough, but its price must sit between the expected value less a discount allowance and the expected value, grown at a set yearly rate, plus a tolerance. Outside the band the guard gives no price until the band is reset through the timelock.
+**Band**. One source is enough, but its price must sit between the expected value less a discount allowance and the expected value, grown at a set yearly rate, plus a tolerance. Outside the band the guard gives no price until the band is reset through the timelock.
 
 ## Changes and pauses
 
