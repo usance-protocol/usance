@@ -1,4 +1,5 @@
 export { DeskShell } from "./DeskShell";
+export { CollateralFaucet } from "./CollateralFaucet";
 export { FundForm } from "./FundForm";
 export { Positions } from "./Positions";
 export { PageHead } from "./ui";

@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { explain } from "./tx/errors";
 import { ICON } from "./ui";
 import { signTransaction } from "./wallet/session";
-import { addTrustline } from "./wallet/trustline";
+import { addTrustlines } from "./wallet/trustline";
 
 export function AddAsset({
   address,
@@ -21,7 +21,8 @@ export function AddAsset({
 }) {
   const queries = useQueryClient();
   const add = useMutation({
-    mutationFn: () => addTrustline(address, code, issuer, (xdr) => signTransaction(xdr, address)),
+    mutationFn: () =>
+      addTrustlines(address, [{ code, issuer }], (xdr) => signTransaction(xdr, address)),
     onSuccess: async () => {
       toast.success(`${code} added to your wallet`);
       await queries.invalidateQueries({ queryKey: ["desk", address] });
