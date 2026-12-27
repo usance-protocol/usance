@@ -76,8 +76,8 @@ Both films are hosted on YouTube and embedded, never bundled.
 
 | Film                                                | Where                                                                                                 | How                                            |
 | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| How Usance works (2:56), YouTube `YZh8cNmQJ3A`      | Home: "Watch the film" in the hero opens it in a dialog. How it works: the films section near the end | Plain-language; autoplay never                 |
-| Usance under the hood (5:46), YouTube `0-WVjHsLt0w` | How it works: the films section, beside the explainer                                                 | Chapters are listed in the YouTube description |
+| How Usance works (3:00), YouTube `lwnTRb4XL7Q`      | Home: "Watch the film" in the hero opens it in a dialog. How it works: the films section near the end | Plain-language; autoplay never                 |
+| Usance under the hood (5:52), YouTube `NlsW-DfJMis` | How it works: the films section, beside the explainer                                                 | Chapters are listed in the YouTube description |
 
 - Embed from `www.youtube-nocookie.com` (YouTube's privacy-enhanced mode), behind a click-to-load poster: the page shows our thumbnail and a square play button, and loads the iframe only on click. No YouTube script runs before that.
 - The iframe has a `title`, and the captions are on by default (`cc_load_policy=1`).
