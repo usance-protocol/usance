@@ -160,7 +160,7 @@ export function CollateralFaucet() {
         <span className="text-small text-ink-2">
           {missing.length > 0
             ? `Your wallet adds ${missing.map((item) => item.code).join(", ")} first: one signature.`
-            : "Once a day per address."}
+            : "Once every 24 hours per address and per IP address."}
         </span>
       </div>
     </div>

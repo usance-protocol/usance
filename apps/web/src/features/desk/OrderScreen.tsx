@@ -534,7 +534,7 @@ function OrderForm({
               <Row term="Taken from your wallet now" strong>
                 {lend === null ? "—" : usdc(lend.total)}
               </Row>
-              <Row term={`Back at maturity, at least (${days(detail.termDays)})`} strong>
+              <Row term={`Back after maturity, at least (${days(detail.termDays)})`} strong>
                 {lend === null ? "—" : usdc(lend.faceAtMin)}
               </Row>
               <Row term="If you are not matched">Everything back, bond included</Row>

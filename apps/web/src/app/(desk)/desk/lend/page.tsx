@@ -9,7 +9,7 @@ export default function DeskLend() {
       <PageHead
         learn="/docs/concepts/auction"
         title="Lend USDC at a fixed rate"
-        lead="Pick an auction and seal the lowest rate you accept. Matched lenders all earn the clearing rate and hold claims repaid at face value on the due date."
+        lead="Pick an auction and seal the lowest rate you accept. Matched lenders all earn the clearing rate and hold claims repaid at face value after maturity."
       />
       <SideOverview side="lend" />
       <section aria-labelledby="open-heading" className="flex flex-col gap-4">
