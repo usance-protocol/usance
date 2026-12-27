@@ -80,7 +80,9 @@ export default function TestnetGuide() {
       <ol>
         <Step n={1} title="Install a Stellar wallet and switch it to Testnet">
           <p className="text-ink-2">
-            Any of these works. In the wallet&apos;s settings, choose the Testnet network.
+            The Desk connects xBull, LOBSTR, Albedo, Hana, Varial, Ledger and MetaMask; Freighter
+            connects through the Varial option. In the wallet&apos;s settings, choose the Testnet
+            network.
           </p>
           <div className="flex flex-wrap gap-3">
             {[

@@ -22,7 +22,7 @@ import { BROWSER_RPC_URL } from "@/config/api";
 import { isListed, TESTNET } from "@/config/testnet";
 import { historyApi } from "@/lib/history";
 import { patiently, refusal } from "@/lib/rpc";
-import { CETES, quoteXlmFor } from "./exchange";
+import { CETES, quoteXlmFor, smallestLoanNeed } from "./exchange";
 import { collateralValue, type Price } from "./preview";
 
 export const XLM_CONTRACT = Asset.native().contractId(TESTNET.networkPassphrase);
@@ -330,15 +330,40 @@ export async function readFeed(): Promise<{ entries: FeedEntry[]; status: Status
   return { entries, status };
 }
 
-export async function readCetesQuote(): Promise<{ cetes: bigint; usdc: bigint | null }> {
-  if (CETES === undefined) throw new Error("CETES is not in the Testnet asset list");
-  const [cetes, price] = await Promise.all([
-    quoteXlmFor(CETES.code, CETES.issuer, CETES.decimals),
-    readPrice(CETES.id),
+export interface CetesQuote {
+  cetes: bigint;
+  usdc: bigint | null;
+  loan: bigint;
+  need: bigint;
+  termDays: number;
+}
+
+export async function readCetesQuote(): Promise<CetesQuote> {
+  const asset = CETES;
+  if (asset === undefined) throw new Error("CETES is not in the Testnet asset list");
+  const termDays = Math.min(...TESTNET.terms);
+  const [cetes, price, auctions] = await Promise.all([
+    quoteXlmFor(asset.code, asset.issuer, asset.decimals),
+    readPrice(asset.id),
+    historyApi.auctions(),
   ]);
+  const latest = auctions
+    .filter((item) => item.collateralToken === asset.id && item.termDays === termDays)
+    .reduce<number | null>(
+      (best, item) => (best === null || item.id > best ? item.id : best),
+      null
+    );
+  if (latest === null)
+    throw new Error(`no ${termDays}-day CETES auction to read the market terms from`);
+  const detail = await historyApi.auction(latest);
+  if (detail === null) throw new Error(`auction ${latest} could not be read`);
+  const { loan, need } = smallestLoanNeed(detail.config);
   return {
     cetes,
     usdc:
-      price === null ? null : collateralValue(cetes, price, CETES.decimals, TESTNET.usdcDecimals),
+      price === null ? null : collateralValue(cetes, price, asset.decimals, TESTNET.usdcDecimals),
+    loan,
+    need,
+    termDays,
   };
 }

@@ -17,6 +17,6 @@ export const STEPS = [
   {
     n: "04",
     title: "Settle",
-    body: "Borrowers receive USDC and their bonds are held as security. Lenders receive a receipt that pays back the loan plus interest at the end. Anyone can run this step, and the result is always the same.",
+    body: "Borrowers receive USDC and their bonds are held as security. Lenders receive a receipt that pays back the loan plus interest after maturity. Anyone can run this step, and the result is always the same.",
   },
 ];

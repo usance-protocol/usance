@@ -43,7 +43,7 @@ export default function SecurityPage() {
       <FinalCta
         title="Check every claim."
         muted="Then try it with test funds."
-        lead="Read the contracts' state on the status page, the rules in the docs, or run a whole loan on Stellar Testnet."
+        lead="Read the contracts' state on What is live, the rules in the docs, or run a whole loan on Stellar Testnet."
         primary={{ href: "/live", label: "See what is live" }}
         secondary={{ href: "/docs/security/governance", label: "Read the security docs" }}
         promises={PROMISES}

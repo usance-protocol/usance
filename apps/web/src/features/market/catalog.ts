@@ -29,7 +29,8 @@ export const LOAN_ASSETS: ListedAsset[] = [
     name: "USD Coin",
     issuer: "Circle",
     kind: "Stablecoin",
-    plain: "The dollar stablecoin issued by Circle. Every loan is lent and repaid in USDC.",
+    plain:
+      "The dollar stablecoin issued by Circle. Every loan is lent and repaid in USDC; on Testnet, in Blend's test USDC.",
     status: "testnet",
     logo: "/tokens/usdc.png",
     round: true,

@@ -14,7 +14,7 @@ export function TermSheet({ rows }: { rows: CollateralTerms[] }) {
       </figcaption>
       {rows.length === 0 ? (
         <p className="px-5 py-10 text-center text-small text-ink-2">
-          The markets could not be read just now. Each one is listed on the status page.
+          The markets could not be read just now. Each one is listed on What is live.
         </p>
       ) : (
         <div className="overflow-x-auto">

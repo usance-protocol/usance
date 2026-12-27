@@ -215,7 +215,7 @@ describe("the Desk's loan and vault actions on Stellar Testnet", () => {
     expect((await readBalances(fresh.publicKey())).collateral[TUSDM1]).toBe(BigInt(0));
   });
 
-  it("gives a brand-new tester collateral through the faucet, once a day per network", async () => {
+  it("gives a brand-new tester collateral through the faucet, once every 24 hours", async () => {
     const fresh = Keypair.random();
     expect((await fetch(`https://friendbot.stellar.org?addr=${fresh.publicKey()}`)).ok).toBe(true);
     const sign = async (xdr: string) => {
@@ -242,7 +242,7 @@ describe("the Desk's loan and vault actions on Stellar Testnet", () => {
       return tx.toXDR();
     });
     await expect(requestStandIns(second.publicKey())).rejects.toThrow(
-      "this address or network already received test collateral today"
+      "this address or IP address already received test collateral in the last 24 hours"
     );
   });
 });

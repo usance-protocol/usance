@@ -585,7 +585,7 @@ function Connected({ address }: { address: string }) {
           address={address}
           onClose={() => setSheet(null)}
           title="Take your claims out"
-          lead="The claim tokens move to your wallet, where you can redeem them yourself at maturity or hold them."
+          lead="The claim tokens move to your wallet, where you can redeem them yourself after maturity or hold them."
           label={`Take claims on auction ${sheet.seriesId} out of the vault`}
           action={build.takeClaims(sheet.seriesId)}
         />

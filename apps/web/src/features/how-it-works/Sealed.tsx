@@ -21,7 +21,7 @@ const FACTS = [
   },
   {
     title: "A small deposit keeps bids real",
-    body: "Each order locks 0.5 % of its amount on Testnet, returned when the bid is opened. A bid never opened is left out and refunded after the auction, less that deposit.",
+    body: "Each order locks 0.5 % of its amount on Testnet, returned at settlement if the bid is opened. A bid never opened is left out and refunded after the auction, less that deposit.",
   },
   {
     title: "No need to come back",

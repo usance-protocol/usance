@@ -19,7 +19,7 @@ export const TOUR_STEPS: TourStep[] = [
     target: "connect",
     title: "Connect a wallet",
     description:
-      "Pick any Stellar wallet; your wallet signs each transaction after you review it here. New to Testnet? The Testnet guide gets you free test funds.",
+      "Pick one of the seven wallets offered, such as LOBSTR or xBull; it signs each transaction after you review it here. New to Testnet? The Testnet guide gets you free test funds.",
   },
   {
     target: "positions",
@@ -31,7 +31,7 @@ export const TOUR_STEPS: TourStep[] = [
     target: "nav-lend",
     title: "Lend USDC",
     description:
-      "Pick an auction and seal the lowest rate you accept. Everyone matched earns the one clearing rate, repaid at face value on the due date.",
+      "Pick an auction and seal the lowest rate you accept. Everyone matched earns the one clearing rate, repaid at face value after maturity.",
   },
   {
     target: "nav-borrow",
