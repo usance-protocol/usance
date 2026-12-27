@@ -33,7 +33,13 @@ Borrowing needs collateral. On the [Testnet guide](/desk/testnet), **Get test co
 2. Usance's faucet sends the three assets and approves your tBENJI holding in the same transaction. tBENJI requires the issuer's approval, as the real BENJI does.
 3. The balances appear once the transaction is confirmed.
 
-The faucet grants once a day per address and per network. Test CETES is also accepted as collateral, but its Testnet market is thin: 100 test XLM buys a few hundredths of one CETES.
+The faucet grants once a day per address and per network.
+
+### Test CETES
+
+Usance also accepts test CETES as collateral. Etherfuse issues it, not Usance, so the faucet cannot send it. It trades against XLM on the Stellar DEX, the order book built into the Stellar network, but on Testnet that market has almost no sellers: on 27 December 2026, 1,000 test XLM bought 0.37 CETES and 10,000 test XLM bought 2.47 CETES, far less than a 10 USDC loan needs. The [Testnet guide](/desk/testnet) shows a live quote.
+
+To borrow on Testnet, use tUSDY, tBENJI or tUSDM1: each has its own 7, 28 and 91-day markets. Developers can get test CETES from [Etherfuse's sandbox on-ramp](https://docs.etherfuse.com/guides/testing-onramps), which needs a sandbox business account and its API.
 
 ### The faucet API
 
