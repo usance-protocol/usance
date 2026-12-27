@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Usance pitch: screen layer</title>
+    <style>
+      @font-face {
+        font-family: "Mona Sans";
+        src: url(../../fonts/MonaSans[wdth,wght].ttf);
+        font-weight: 200 900;
+        font-stretch: 75% 125%;
+      }
+      @font-face {
+        font-family: "Martian Mono";
+        src: url(../../fonts/MartianMono[wdth,wght].ttf);
+        font-weight: 100 800;
+        font-stretch: 75% 112.5%;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: transparent;
+        font-family: "Mona Sans";
+        color: #ecebe6;
+      }
+      .scene {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        display: none;
+      }
+      .abs {
+        position: absolute;
+      }
+      .bg-dark .fill {
+        background: #1f212b;
+      }
+      .bg-light {
+        color: #2a2d3a;
+      }
+      .bg-light .fill {
+        background: #ecebe6;
+      }
+      .fill {
+        position: absolute;
+        inset: 0;
+      }
+      .h {
+        font-size: 64px;
+        line-height: 1;
+        font-weight: 600;
+        font-stretch: 116%;
+        letter-spacing: -0.035em;
+      }
+      .mono {
+        font-family: "Martian Mono";
+        font-stretch: 87.5%;
+        font-weight: 500;
+        letter-spacing: 0.07em;
+        text-transform: uppercase;
+      }
+      .src {
+        font-family: "Martian Mono";
+        font-stretch: 87.5%;
+        font-size: 16px;
+        letter-spacing: 0.04em;
+        color: #8a8d98;
+      }
+      .card {
+        background: #ffffff;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+      }
+      .card img {
+        display: block;
+        width: 100%;
+      }
+      .panel {
+        border: 2px dashed #565a68;
+      }
+      .hl {
+        position: absolute;
+        background: rgba(47, 91, 255, 0.22);
+        border-bottom: 4px solid #2f5bff;
+        transform-origin: left center;
+      }
+      .callout {
+        background: rgba(31, 33, 43, 0.86);
+        padding: 28px 36px;
+        border-left: 6px solid #2f5bff;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      const DUR = __DUR__;
+      const PREVIEW = new URLSearchParams(location.search).has("preview");
+      const C = {
+        g: "#ECEBE6",
+        i: "#2A2D3A",
+        i2: "#565A68",
+        i3: "#8A8D98",
+        c: "#2F5BFF",
+        c2: "#7A96FF",
+        dk: "#1F212B",
+        gr: "#353949",
+        loss: "#B42F18",
+        gain: "#15693F",
+        warn: "#C98A1A",
+      };
+      const clamp = (v) => Math.min(1, Math.max(0, v));
+      const seg = (t, a, b) => clamp((t - a) / (b - a));
+      const oE = (x) => (x === 1 ? 1 : 1 - Math.pow(2, -10 * x));
+      const ioC = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+      const lerp = (a, b, k) => a + (b - a) * k;
+      const root = document.getElementById("root");
+      const $ = (tag, cls, parent, html) => {
+        const e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (html !== undefined) e.innerHTML = html;
+        parent.appendChild(e);
+        return e;
+      };
+      const place = (e, x, y, w, h) => {
+        e.style.left = x + "px";
+        e.style.top = y + "px";
+        if (w) e.style.width = w + "px";
+        if (h) e.style.height = h + "px";
+        return e;
+      };
+      const show = (e, k, dy = 24) => {
+        e.style.opacity = k;
+        e.style.transform = `translateY(${(1 - k) * dy}px)`;
+      };
+      const MARK = (s, ink, acc = C.c) =>
+        `<svg width="${s}" height="${s}" viewBox="0 0 48 48"><path d="M0 0H48V48H0V21H33V15H0Z" fill="${ink}"/><rect x="33" y="15" width="6" height="6" fill="${acc}"/></svg>`;
+
+      const CORNER = { x: 1920 - 48 - 500, y: 1080 - 48 - 281, w: 500, h: 281 };
+      const SMALL = { x: 1920 - 40 - 384, y: 1080 - 40 - 216, w: 384, h: 216 };
+
+      const scenes = [];
+      const panels = [];
+      let cursor = 0;
+      function scene(id, layout, tone, build, draw, opts = {}) {
+        const el = $(
+          "div",
+          "scene " + (tone === "dark" ? "bg-dark" : tone === "light" ? "bg-light" : ""),
+          root
+        );
+        if (tone !== "none") {
+          const fill = $("div", "fill", el);
+          const box = layout === "SMALL" ? SMALL : CORNER;
+          fill.style.clipPath = `path(evenodd, "M0 0H1920V1080H0Z M${box.x} ${box.y}H${box.x + box.w}V${box.y + box.h}H${box.x}Z")`;
+          const edge = $("div", "abs", el);
+          place(edge, box.x - 2, box.y - 2, box.w + 4, box.h + 4);
+          edge.style.border = `2px solid ${tone === "dark" ? "#565A68" : "#2A2D3A"}`;
+        }
+        const st = build(el);
+        const voice = DUR[id] || 0;
+        const dur = Math.max(opts.len || 4, voice + (opts.tail ?? 1.0));
+        const start = cursor;
+        if (PREVIEW && layout !== "FULL") {
+          const box = layout === "SMALL" ? SMALL : CORNER;
+          const p = $(
+            "div",
+            "abs",
+            el,
+            `<span class="mono" style="font-size:16px;color:${C.i3}">YOUR VIDEO</span>`
+          );
+          place(p, box.x, box.y, box.w, box.h);
+          p.style.cssText += `;border:2px solid ${C.i3};display:grid;place-items:center;background:rgba(86,90,104,.25)`;
+        }
+        for (const panel of st.panels || []) panels.push({ ...panel, scene: id, start, dur });
+        scenes.push({
+          id,
+          layout,
+          el,
+          st,
+          draw,
+          start,
+          dur,
+          vo: voice ? start + (opts.lead ?? 0.4) : null,
+        });
+        cursor += dur;
+      }
+      function mediaPanel(el, x, y, w, h, label) {
+        const p = $(
+          "div",
+          "abs panel",
+          el,
+          `<span class="mono" style="font-size:16px;color:${C.i3}">${label}</span>`
+        );
+        place(p, x, y, w, h);
+        p.style.display = "grid";
+        p.style.placeItems = "center";
+        return p;
+      }
+      function source(el, text, x = 96, y = 1020) {
+        const s = $("div", "abs src", el, "SOURCE · " + text);
+        place(s, x, y, 1180);
+        return s;
+      }
+
+      scene(
+        "p1",
+        "FULL",
+        "none",
+        (el) => {
+          const c = $(
+            "div",
+            "abs callout",
+            el,
+            `<div style="font-size:170px;font-weight:600;font-stretch:116%;letter-spacing:-.04em;line-height:.9;color:${C.g}">14%</div><div class="mono" style="font-size:20px;color:${C.c2};margin-top:14px">Aave USDC borrow rate · April 2026</div>`
+          );
+          place(c, 96, 560);
+          return { c };
+        },
+        (s, lt, d) => show(s.c, oE(seg(lt, d * 0.66, d * 0.66 + 0.8)))
+      );
+
+      scene(
+        "p2",
+        "CORNER",
+        "dark",
+        (el) => {
+          const head = $("div", "abs card", el, `<img src="../assets/h-coindesk-apr20.png">`);
+          place(head, 96, 140, 1180);
+          const srcA = source(el, "CoinDesk, 20 Apr 2026");
+          const bars = $("div", "abs", el);
+          place(bars, 96, 120, 1180, 620);
+          bars.innerHTML =
+            `<div class="mono" style="font-size:22px;color:${C.i3}">Aave v3 pools after the KelpDAO exploit · 18 to 20 Apr 2026</div>` +
+            ["ETH", "USDT", "USDC"]
+              .map(
+                (n, i) =>
+                  `<div style="display:flex;align-items:center;gap:28px;margin-top:${i ? 34 : 56}px"><div class="mono" style="width:120px;font-size:26px;color:${C.g}">${n}</div><div style="flex:1;height:64px;background:${C.gr};position:relative"><div data-b="${i}" style="position:absolute;inset:0 auto 0 0;width:0;background:${C.loss}"></div></div><div data-v="${i}" style="width:170px;font-size:44px;font-weight:600;font-stretch:112%">0%</div></div>`
+              )
+              .join("") +
+            `<div data-out style="margin-top:56px;font-size:48px;font-weight:600;font-stretch:112%;letter-spacing:-.02em">$6B+ <span style="color:${C.i3};font-weight:500">left Aave within hours</span></div>`;
+          const srcB = source(
+            el,
+            "CoinDesk, 20 Apr 2026 · utilization reported for ETH, USDT and USDC"
+          );
+          const post = $(
+            "div",
+            "abs",
+            el,
+            `<img src="../assets/x-monetsupply-text.png" style="width:100%;display:block;border-radius:16px;box-shadow:0 24px 60px rgba(0,0,0,.45)">`
+          );
+          place(post, 96, 120, 1000);
+          const ph = $("div", "hl", post);
+          place(ph, 0, 230, 1000, 128);
+          const srcC = source(
+            el,
+            "x.com/MonetSupply · monetsupply.eth, head of strategy at Spark · 4:27 PM, 19 Apr 2026"
+          );
+          const curve = $("div", "abs", el);
+          place(curve, 96, 110, 1180, 640);
+          curve.innerHTML = `<div class="mono" style="font-size:22px;color:${C.i3}">Aave USDC: borrow rate against utilization</div>
+<svg width="1180" height="560" viewBox="0 0 1180 560" style="margin-top:24px">
+<g stroke="${C.gr}" stroke-width="2">${[0, 1, 2, 3].map((k) => `<line x1="90" x2="1150" y1="${60 + k * 140}" y2="${60 + k * 140}"/>`).join("")}</g>
+${["15%", "10%", "5%", "0%"].map((t, k) => `<text x="70" y="${66 + k * 140}" text-anchor="end" font-family="Martian Mono" font-size="20" fill="${C.i3}">${t}</text>`).join("")}
+${["0%", "50%", "92%", "100%"].map((t, k) => `<text x="${[90, 550, 937, 1150][k]}" y="510" text-anchor="middle" font-family="Martian Mono" font-size="20" fill="${C.i3}">${t}</text>`).join("")}
+<text x="620" y="550" text-anchor="middle" font-family="Martian Mono" font-size="18" fill="${C.i3}">UTILIZATION</text>
+<path data-curve d="M90 480 L937 368 L1150 88" fill="none" stroke="${C.c2}" stroke-width="6"/>
+<rect data-dot x="-12" y="-12" width="24" height="24" fill="${C.g}"/>
+<text data-r1 x="937" y="345" text-anchor="middle" font-size="34" font-weight="600" fill="${C.g}">4%</text>
+<text data-r2 x="1120" y="70" text-anchor="end" font-size="44" font-weight="600" fill="${C.loss}">14%</text></svg>`;
+          const srcD = source(
+            el,
+            "CoinDesk, 21 Oct 2026: USDC borrow rate rises from 4% to 14% as utilization goes from 92% to 100%"
+          );
+          const cn = $("div", "abs card", el, `<img src="../assets/h-cryptonews-apr23.png">`);
+          place(cn, 96, 150, 1150);
+          const ring = $("div", "abs", el);
+          place(ring, 758, 226, 122, 76);
+          ring.style.border = `5px solid ${C.loss}`;
+          const srcE = source(
+            el,
+            "crypto.news, 23 Apr 2026 · Gordon Liao, Circle's chief economist"
+          );
+          const path = curve.querySelector("[data-curve]");
+          const L = path.getTotalLength();
+          path.style.strokeDasharray = L;
+          return { head, srcA, bars, srcB, post, ph, srcC, curve, srcD, cn, ring, srcE, path, L };
+        },
+        (s, lt, d) => {
+          const f = (a) => d * a;
+          const vis = (a, b) => seg(lt, f(a), f(a) + 0.5) * (1 - seg(lt, f(b) - 0.4, f(b)));
+          show(s.head, vis(0, 0.2));
+          show(s.srcA, vis(0, 0.2), 0);
+          show(s.bars, vis(0.2, 0.4));
+          show(s.srcB, vis(0.2, 0.4), 0);
+          for (let i = 0; i < 3; i++) {
+            const k = ioC(seg(lt, f(0.22) + i * 0.4, f(0.22) + i * 0.4 + 1.6));
+            s.bars.querySelector(`[data-b="${i}"]`).style.width = k * 100 + "%";
+            s.bars.querySelector(`[data-v="${i}"]`).textContent = Math.round(k * 100) + "%";
+          }
+          s.bars.querySelector("[data-out]").style.opacity = seg(lt, f(0.3), f(0.3) + 0.6);
+          show(s.post, vis(0.4, 0.6));
+          show(s.srcC, vis(0.4, 0.6), 0);
+          s.ph.style.transform = `scaleX(${ioC(seg(lt, f(0.44), f(0.44) + 1.2))})`;
+          show(s.curve, vis(0.6, 0.82));
+          show(s.srcD, vis(0.6, 0.82), 0);
+          const k = ioC(seg(lt, f(0.62), f(0.62) + 3.2));
+          s.path.style.strokeDashoffset = s.L * (1 - k);
+          const pt = s.path.getPointAtLength(s.L * k);
+          s.curve
+            .querySelector("[data-dot]")
+            .setAttribute("transform", `translate(${pt.x} ${pt.y})`);
+          s.curve.querySelector("[data-r1]").style.opacity = seg(k, 0.5, 0.6);
+          s.curve.querySelector("[data-r2]").style.opacity = seg(k, 0.95, 1);
+          show(s.cn, vis(0.82, 1.2));
+          show(s.srcE, vis(0.82, 1.2), 0);
+          s.ring.style.opacity = seg(lt, f(0.86), f(0.86) + 0.4);
+        },
+        { tail: 1.2 }
+      );
+
+      scene(
+        "p3",
+        "CORNER",
+        "light",
+        (el) => {
+          const bars = $("div", "abs", el);
+          place(bars, 96, 120, 1180, 640);
+          bars.innerHTML = `<div class="mono" style="font-size:22px;color:${C.i2}">United States, by outstanding value</div>
+<div style="margin-top:60px;font-size:30px;font-weight:600">Fixed income</div>
+<div style="display:flex;align-items:center;gap:24px;margin-top:14px"><div data-a style="height:96px;width:0;background:${C.i}"></div><div style="font-size:56px;font-weight:600;font-stretch:112%">$51T</div></div>
+<div style="margin-top:44px;font-size:30px;font-weight:600">Floating-rate leveraged loans</div>
+<div style="display:flex;align-items:center;gap:24px;margin-top:14px"><div data-b style="height:96px;width:0;background:${C.c}"></div><div style="font-size:56px;font-weight:600;font-stretch:112%">$1.6T</div></div>`;
+          const srcA = source(el, "CoinDesk, 21 Oct 2026, citing SIFMA and LSTA");
+          const head = $("div", "abs card", el, `<img src="../assets/h-coindesk-oct21.png">`);
+          place(head, 96, 90, 980);
+          const quote = $("div", "abs card", el, `<img src="../assets/q-coindesk-oct21.png">`);
+          place(quote, 96, 560, 1000);
+          quote.style.height = "176px";
+          quote.style.overflow = "hidden";
+          const hl = $("div", "hl", quote);
+          place(hl, 0, 0, 1000, 58);
+          const srcB = source(el, "Peter Gaffney, O2O Capital Partners, in CoinDesk, 21 Oct 2026");
+          return { bars, srcA, head, quote, hl, srcB };
+        },
+        (s, lt, d) => {
+          const f = (a) => d * a;
+          const vis = (a, b) => seg(lt, f(a), f(a) + 0.5) * (1 - seg(lt, f(b) - 0.4, f(b)));
+          show(s.bars, vis(0, 0.55));
+          show(s.srcA, vis(0, 0.55), 0);
+          s.bars.querySelector("[data-a]").style.width = 960 * ioC(seg(lt, 0.6, 2.4)) + "px";
+          s.bars.querySelector("[data-b]").style.width =
+            ((960 * 1.6) / 51) * ioC(seg(lt, 2.0, 3.0)) + "px";
+          show(s.head, vis(0.55, 1.2));
+          show(s.quote, vis(0.62, 1.2));
+          show(s.srcB, vis(0.55, 1.2), 0);
+          s.hl.style.transform = `scaleX(${ioC(seg(lt, f(0.7), f(0.7) + 1.4))})`;
+        }
+      );
+
+      scene(
+        "p4",
+        "CORNER",
+        "dark",
+        (el) => {
+          const chart = $(
+            "div",
+            "abs",
+            el,
+            `<img src="../assets/stellar-rwa-chart.png" style="width:100%;display:block">`
+          );
+          place(chart, 96, 96, 560);
+          const paras = $("div", "abs card", el, `<img src="../assets/q-stellar-paras.png">`);
+          place(paras, 700, 96, 1124);
+          const chips = $("div", "abs", el);
+          place(chips, 700, 660, 640);
+          chips.innerHTML = [
+            ["12.7%", "of all tokenized real-world assets"],
+            ["42%", "of tokenized non-US government debt"],
+          ]
+            .map(
+              ([v, t]) =>
+                `<div data-chip style="display:flex;gap:20px;align-items:baseline;margin-top:18px"><div style="font-size:64px;font-weight:600;font-stretch:116%;letter-spacing:-.03em;color:${C.c2}">${v}</div><div style="font-size:24px;color:${C.g}">${t}</div></div>`
+            )
+            .join("");
+          const head = $(
+            "div",
+            "abs",
+            el,
+            `<img src="../assets/h-stellar-q3.png" style="width:100%;display:block;border-radius:8px">`
+          );
+          place(head, 96, 700, 560);
+          const src = source(
+            el,
+            'Stellar Development Foundation, "Q3 2026: The rail, put to work", 16 Nov 2026',
+            96,
+            1020
+          );
+          return { chart, paras, chips, head, src };
+        },
+        (s, lt, d) => {
+          show(s.chart, seg(lt, 0.2, 0.9));
+          show(s.paras, seg(lt, d * 0.3, d * 0.3 + 0.6));
+          [...s.chips.querySelectorAll("[data-chip]")].forEach((c, i) =>
+            show(c, seg(lt, d * 0.5 + i * 0.8, d * 0.5 + i * 0.8 + 0.6))
+          );
+          show(s.head, seg(lt, 0.6, 1.2), 0);
+          show(s.src, seg(lt, 0.6, 1.2), 0);
+        }
+      );
+
+      scene(
+        "p5",
+        "FULL",
+        "none",
+        (el) => {
+          const c = $(
+            "div",
+            "abs callout",
+            el,
+            `<div style="display:flex;align-items:center;gap:28px">${MARK(96, C.g)}<div style="font-size:56px;font-weight:600;font-stretch:116%;letter-spacing:-.03em;line-height:1">One fixed rate.<br><span style="color:${C.c2}">One fixed term.</span></div></div>`
+          );
+          place(c, 96, 700);
+          return { c };
+        },
+        (s, lt) => show(s.c, oE(seg(lt, 0.8, 1.6))),
+        { tail: 1.2 }
+      );
+
+      scene(
+        "p6",
+        "CORNER",
+        "light",
+        (el) => {
+          const p = mediaPanel(el, 96, 96, 1216, 684, "EXPLAINER CLIPS");
+          const labels = [
+            "Sealed bids",
+            "Bids open on time",
+            "One clearing rate",
+            "Settlement",
+            "A fixed term",
+            "A public term rate",
+          ];
+          const tag = $("div", "abs mono", el, "");
+          place(tag, 96, 812, 1216);
+          tag.style.cssText += `;font-size:26px;color:${C.i}`;
+          const src = source(el, "Usance explainer film · contracts on Stellar Testnet");
+          src.style.color = C.i2;
+          return {
+            tag,
+            labels,
+            src,
+            panels: [{ kind: "explainer", x: 96, y: 96, w: 1216, h: 684 }],
+          };
+        },
+        (s, lt, d) => {
+          const i = Math.min(s.labels.length - 1, Math.floor((lt / d) * s.labels.length));
+          s.tag.textContent = s.labels[i];
+          show(s.tag, seg(lt, 0.3, 0.8), 0);
+          show(s.src, seg(lt, 0.3, 0.8), 0);
+        }
+      );
+
+      scene(
+        "p7",
+        "CORNER",
+        "dark",
+        (el) => {
+          mediaPanel(el, 96, 96, 1000, 562, "TECHNICAL FILM: CONTRACT SUITE");
+          const items = [
+            ["Oracle guard", "a quorum of sources; stale or diverging readings dropped"],
+            ["Timelock and guardian", "every change waits in public; a guardian can cancel"],
+            ["Post-quantum control keys", "Ed25519 and ML-DSA-65 on every governance action"],
+            ["Falling-price sales", "a loan below its margin is sold to repay lenders"],
+            ["Indexer, API, keeper", "running around the clock"],
+          ];
+          const list = $("div", "abs", el);
+          place(list, 96, 700, 1220);
+          list.innerHTML = items
+            .map(
+              ([a, b]) =>
+                `<div data-it style="display:flex;gap:18px;align-items:baseline;margin-top:10px"><span style="width:14px;height:14px;background:${C.c};display:inline-block"></span><span style="font-size:26px;font-weight:600">${a}</span><span style="font-size:20px;color:${C.i3}">${b}</span></div>`
+            )
+            .join("");
+          return { list, panels: [{ kind: "technical", x: 96, y: 96, w: 1000, h: 562 }] };
+        },
+        (s, lt, d) => {
+          [...s.list.querySelectorAll("[data-it]")].forEach((e, i) =>
+            show(e, seg(lt, d * (0.08 + i * 0.17), d * (0.08 + i * 0.17) + 0.5), 12)
+          );
+        }
+      );
+
+      scene(
+        "p8",
+        "SMALL",
+        "light",
+        (el) => {
+          mediaPanel(el, 64, 64, 1408, 792, "DESK, RECORDED ON STELLAR TESTNET");
+          const t = $("div", "abs mono", el, "Live on Stellar Testnet · usance-p.vercel.app/desk");
+          place(t, 64, 890, 1408);
+          t.style.cssText += `;font-size:22px;color:${C.i2}`;
+          return { t, panels: [{ kind: "desk", x: 64, y: 64, w: 1408, h: 792 }] };
+        },
+        (s, lt) => show(s.t, seg(lt, 0.3, 0.9), 0),
+        { len: 24 }
+      );
+
+      scene(
+        "p9",
+        "FULL",
+        "none",
+        (el) => {
+          const c = $(
+            "div",
+            "abs callout",
+            el,
+            `<div style="display:flex;align-items:center;gap:24px">${MARK(72, C.g)}<div style="font-size:48px;font-weight:600;font-stretch:116%;letter-spacing:-.03em">usance</div></div>
+<div class="mono" style="font-size:22px;margin-top:22px;color:${C.g}">Live on Stellar Testnet · 13 markets · open source</div>
+<div style="font-size:26px;margin-top:18px;color:${C.c2}">usance-p.vercel.app</div>
+<div style="font-size:26px;margin-top:6px;color:${C.c2}">github.com/usance-protocol/usance</div>`
+          );
+          place(c, 96, 600);
+          return { c };
+        },
+        (s, lt) => show(s.c, oE(seg(lt, 0.6, 1.4))),
+        { tail: 2.5 }
+      );
+
+      window.TOTAL = cursor;
+      window.CUES = scenes.filter((s) => s.vo !== null).map((s) => [s.id, s.vo]);
+      window.STARTS = scenes.map((s) => [s.id, s.start]);
+      window.LAYOUT = scenes.map((s) => ({
+        id: s.id,
+        layout: s.layout,
+        start: s.start,
+        dur: s.dur,
+      }));
+      window.PANELS = panels;
+      const XF = 0.5;
+      function render(t) {
+        for (const s of scenes) {
+          const lt = t - s.start;
+          const vis = lt >= 0 && lt <= s.dur;
+          s.el.style.display = vis ? "block" : "none";
+          if (!vis) continue;
+          const inK = seg(lt, 0, XF),
+            outK = 1 - seg(lt, s.dur - XF, s.dur);
+          s.el.style.opacity = s.id === "p1" ? Math.min(1, outK) : Math.min(inK, outK);
+          s.draw(s.st, lt, s.dur);
+        }
+      }
+      window.render = render;
+      Promise.all(
+        [...document.images].map((i) =>
+          i.complete ? 0 : new Promise((r) => (i.onload = i.onerror = r))
+        )
+      ).then(() =>
+        document.fonts.ready.then(() => {
+          render(0);
+          window.READY = true;
+        })
+      );
+    </script>
+  </body>
+</html>
