@@ -7,7 +7,9 @@ import { build } from "@/features/desk/actions";
 import { held, readBalances, readCalendars, readLoans, readVaultValue } from "@/features/desk/data";
 import { purchase } from "@/features/desk/preview";
 import { nextSlot } from "@/features/desk/slots";
-import { addTrustline } from "@/features/desk/wallet/trustline";
+import { addTrustlines } from "@/features/desk/wallet/trustline";
+import { missingStandIns, requestStandIns, STAND_INS } from "@/features/desk/faucet";
+import { waitConfirmed } from "@/features/desk/tx/network";
 import { salePriceAt } from "@/lib/salePrice";
 import { waitForStep } from "@/features/desk/tx/useTransaction";
 import { historyApi } from "@/lib/history";
@@ -205,11 +207,42 @@ describe("the Desk's loan and vault actions on Stellar Testnet", () => {
     const before = await readBalances(fresh.publicKey());
     expect(before.collateral[TUSDM1]).toBe("no-trustline");
     const stand = TESTNET.collaterals[3];
-    await addTrustline(fresh.publicKey(), stand.code, stand.issuer, async (xdr) => {
+    await addTrustlines(fresh.publicKey(), [stand], async (xdr) => {
       const tx = TransactionBuilder.fromXDR(xdr, PASSPHRASE);
       tx.sign(fresh);
       return tx.toXDR();
     });
     expect((await readBalances(fresh.publicKey())).collateral[TUSDM1]).toBe(BigInt(0));
+  });
+
+  it("gives a brand-new tester collateral through the faucet, once a day per network", async () => {
+    const fresh = Keypair.random();
+    expect((await fetch(`https://friendbot.stellar.org?addr=${fresh.publicKey()}`)).ok).toBe(true);
+    const sign = async (xdr: string) => {
+      const tx = TransactionBuilder.fromXDR(xdr, PASSPHRASE);
+      tx.sign(fresh);
+      return tx.toXDR();
+    };
+    const missing = missingStandIns(await readBalances(fresh.publicKey()));
+    expect(missing.map((item) => item.code)).toEqual(["tUSDY", "tBENJI", "tUSDM1"]);
+    await addTrustlines(fresh.publicKey(), missing, sign);
+
+    const grant = await requestStandIns(fresh.publicKey());
+    await waitConfirmed(grant.hash);
+    const after = await readBalances(fresh.publicKey());
+    for (const item of STAND_INS) {
+      expect(held(after.collateral[item.id])).toBe(BigInt(1_000) * UNIT);
+    }
+
+    const second = Keypair.random();
+    expect((await fetch(`https://friendbot.stellar.org?addr=${second.publicKey()}`)).ok).toBe(true);
+    await addTrustlines(second.publicKey(), STAND_INS, async (xdr) => {
+      const tx = TransactionBuilder.fromXDR(xdr, PASSPHRASE);
+      tx.sign(second);
+      return tx.toXDR();
+    });
+    await expect(requestStandIns(second.publicKey())).rejects.toThrow(
+      "this address or network already received test collateral today"
+    );
   });
 });

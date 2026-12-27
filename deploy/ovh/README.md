@@ -2,12 +2,12 @@
 
 The indexer, the history API, the keeper and their Postgres run as one Docker Compose project, `usance`, on the OVH VPS. The decision is [ADR-2026-12-26-ovh-hosting](../../docs/adr/ADR-2026-12-26-ovh-hosting.md).
 
-| Service    | Image                             | Reaches                                                    |
-| ---------- | --------------------------------- | ---------------------------------------------------------- |
-| `postgres` | `postgres:18.7`, pinned by digest | Only the other containers                                  |
-| `indexer`  | `usance-indexer:<tag>`            | Stellar Testnet RPC; writes Postgres                       |
-| `api`      | `usance-api:<tag>`                | Postgres as a read-only role; `127.0.0.1:8083` on the host |
-| `keeper`   | `usance-keeper:<tag>`             | Stellar Testnet RPC, the API, drand                        |
+| Service    | Image                             | Reaches                                                                                                                                |
+| ---------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `postgres` | `postgres:18.7`, pinned by digest | Only the other containers                                                                                                              |
+| `indexer`  | `usance-indexer:<tag>`            | Stellar Testnet RPC; writes Postgres                                                                                                   |
+| `api`      | `usance-api:<tag>`                | Postgres as a read-only role, plus the faucet's own role for its `faucet` schema; Horizon for the faucet; `127.0.0.1:8083` on the host |
+| `keeper`   | `usance-keeper:<tag>`             | Stellar Testnet RPC, the API, drand                                                                                                    |
 
 The host's Caddy serves the API at `https://148.113.179.65` with a Let's Encrypt certificate for the IP address (the `shortlived` profile, renewed by Caddy). No domain is needed.
 
@@ -25,9 +25,10 @@ It builds the three images for `linux/amd64`, loads them on the server, copies `
 
 Secrets are made on the server and never leave it.
 
-1. `~/usance/.env` (mode 600) holds `USANCE_TAG`, `USANCE_START_LEDGER` (a ledger before the contracts were deployed and inside the RPC's seven-day window), `USANCE_API_ORIGINS` (the site's origin) and three random passwords: `POSTGRES_PASSWORD`, `INDEXER_DB_PASSWORD`, `API_DB_PASSWORD` (`openssl rand -hex 24` each).
+1. `~/usance/.env` (mode 600) holds `USANCE_TAG`, `USANCE_START_LEDGER` (a ledger before the contracts were deployed and inside the RPC's seven-day window), `USANCE_API_ORIGINS` (the site's origin) and four random passwords: `POSTGRES_PASSWORD`, `INDEXER_DB_PASSWORD`, `API_DB_PASSWORD`, `FAUCET_DB_PASSWORD` (`openssl rand -hex 24` each).
 2. `~/usance/secrets/keeper` (mode 600, owned by uid 1000) holds the keeper's Stellar secret key. Make it with the keeper image so it is never printed, then fund its public key with Friendbot. The keeper's account is an operator only: never the admin, backup or guardian.
-3. Add the site to `/etc/caddy/Caddyfile`, run `caddy validate`, then `systemctl reload caddy`:
+3. The faucet ([ADR-2026-12-26-testnet-faucet](../../docs/adr/ADR-2026-12-26-testnet-faucet.md)): add `FAUCET_DB_PASSWORD` to `.env` (`openssl rand -hex 24`) and make `~/usance/secrets/faucet` (mode 600, uid 1000) with the API image so the distributor's secret is never printed. On a database that already exists, run `initdb/11-faucet.sh` once through `docker compose exec postgres` to create the `usance_faucet` role and `faucet` schema. After the first start (the API funds the distributor and opens its trustlines), run `scripts/testnet/faucet.sh <distributor public key>` from the machine holding the stand-in issuer keys.
+4. Add the site to `/etc/caddy/Caddyfile`, run `caddy validate`, then `systemctl reload caddy`:
 
    ```
    148.113.179.65 {
@@ -42,6 +43,7 @@ Secrets are made on the server and never leave it.
 
 ## Run
 
+- Faucet: the API logs `faucet on: distributor G…` at start; grants are rows in `faucet.grants`. Top the float up with `scripts/testnet/faucet.sh`.
 - Status: `sudo docker compose ps` in `~/usance`. Logs: `sudo docker compose logs -f <service>`.
 - Health: `curl https://148.113.179.65/health`; the indexer's lag is in its own `/health` inside the container.
 - The Docker daemon runs with `live-restore` and rotated logs (`/etc/docker/daemon.json`), so restarting it does not stop any container.

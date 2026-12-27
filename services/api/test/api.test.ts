@@ -327,6 +327,7 @@ describe("refusals and attacks", () => {
       "/v1/auctions",
       "/v1/auctions/{id}",
       "/v1/calendars",
+      "/v1/faucet",
       "/v1/markets",
       "/v1/rates/{termDays}",
       "/v1/sales",

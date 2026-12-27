@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { CopyButton } from "@/components/ui/CopyButton";
-import { FundForm } from "@/features/desk";
+import { CollateralFaucet, FundForm } from "@/features/desk";
 
 export const metadata: Metadata = { title: "Testnet guide" };
 
@@ -155,11 +155,12 @@ export default function TestnetGuide() {
           </p>
           <p className="text-ink-2">
             <strong className="text-ink">Collateral:</strong> tUSDY, tBENJI and tUSDM1 are
-            Usance&apos;s own Testnet stand-ins. Add them in step 3, then ask for some by opening an
-            issue on <Out href="https://github.com/usance-protocol/usance/issues">GitHub</Out> with
-            your address. Test CETES trades against XLM on Stellar&apos;s Testnet exchange, but that
-            market is thin: 100 XLM buys a few hundredths of one CETES.
+            Usance&apos;s own Testnet stand-ins. Get 1,000 of each below: if your wallet does not
+            hold them yet, it adds them first, then Usance&apos;s faucet sends them and approves
+            your tBENJI holding. Test CETES trades against XLM on Stellar&apos;s Testnet exchange,
+            but that market is thin: 100 XLM buys a few hundredths of one CETES.
           </p>
+          <CollateralFaucet />
         </Step>
         <Step n={5} title="Try a loan">
           <p className="text-ink-2">
@@ -180,11 +181,19 @@ export default function TestnetGuide() {
         </Step>
         <Step n={6} title="Reviewing Usance?">
           <p className="text-ink-2">
-            Every contract address is on the{" "}
+            Every contract and token, with its address, is in the docs under{" "}
+            <Link href="/docs/testnet/contracts" className="font-semibold text-link">
+              Contracts
+            </Link>{" "}
+            and{" "}
+            <Link href="/docs/testnet/tokens" className="font-semibold text-link">
+              Tokens
+            </Link>
+            ; what runs today is on{" "}
             <Link href="/live" className="font-semibold text-link">
               What is live
-            </Link>{" "}
-            page, and the source is on{" "}
+            </Link>
+            , and the source is on{" "}
             <Out href="https://github.com/usance-protocol/usance">GitHub</Out>. The technical
             walkthrough video covers the architecture with sources.
           </p>

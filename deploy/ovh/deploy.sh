@@ -17,10 +17,10 @@ docker save "usance-indexer:$TAG" "usance-api:$TAG" "usance-keeper:$TAG" | gzip 
 
 "${SSH[@]}" "mkdir -p '$REMOTE_DIR/initdb' '$REMOTE_DIR/secrets' && chmod 700 '$REMOTE_DIR/secrets'"
 scp -i "$KEY" -o BatchMode=yes "$ROOT/deploy/ovh/compose.yml" "$USANCE_OVH_HOST:$REMOTE_DIR/compose.yml"
-scp -i "$KEY" -o BatchMode=yes "$ROOT/deploy/ovh/initdb/10-roles.sh" "$USANCE_OVH_HOST:$REMOTE_DIR/initdb/10-roles.sh"
+scp -i "$KEY" -o BatchMode=yes "$ROOT"/deploy/ovh/initdb/*.sh "$USANCE_OVH_HOST:$REMOTE_DIR/initdb/"
 
-"${SSH[@]}" "cd '$REMOTE_DIR' && test -f .env && test -f secrets/keeper" || {
-  echo "First run: create $REMOTE_DIR/.env and $REMOTE_DIR/secrets/keeper on the server (see deploy/ovh/README.md)." >&2
+"${SSH[@]}" "cd '$REMOTE_DIR' && test -f .env && test -f secrets/keeper && test -f secrets/faucet" || {
+  echo "First run: create $REMOTE_DIR/.env, $REMOTE_DIR/secrets/keeper and $REMOTE_DIR/secrets/faucet on the server (see deploy/ovh/README.md)." >&2
   exit 1
 }
 

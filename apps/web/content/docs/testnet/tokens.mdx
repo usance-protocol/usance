@@ -1,0 +1,49 @@
+---
+title: Tokens
+description: Every asset Usance uses on Testnet, its issuer, its contract and how to get it.
+---
+
+A Stellar asset is named by its **code and issuer**, and each asset also has a contract (the Stellar Asset Contract) that Usance's contracts call. Two assets can share a code; only the issuer tells them apart. Add an asset to a wallet by its code and the exact issuer below.
+
+## Add them to a wallet
+
+Most wallets add an asset from its code and issuer. These are the exact values, one per line as `CODE:ISSUER`:
+
+```text
+USDC:GATALTGTWIOT6BUDBCZM3Q4OQ4BO2COLOAZ7IYSKPLC2PMSOPPGF5V56
+tUSDY:GBOZ4IV3MH22HBRTFLK4WHSYNNKEXSWXNRZDS5FMF7VU2NP3HTLBRJOH
+tBENJI:GA4YCJ5DXQX67NCUY4UYCHUHC267CVUVCWYH7MUEK2NGSKTIREZU66SN
+tUSDM1:GDBQGDRVAGAJJNRNWK5EL7HHTCPJZW3YCPC46CEP2I6AHI5456WFU4BK
+CETES:GC3CW7EDYRTWQ635VDIGY6S4ZUF5L6TQ7AA4MWS7LEQDBLUSZXV7UPS4
+```
+
+The Desk can do this for you: the account menu, the Borrow page and the Testnet guide each offer an **Add** button for any asset your wallet does not hold yet.
+
+## The lending asset
+
+| Asset                    | Issuer                                                                                                                    | Contract                                                                                                                   | Decimals | How to get it                                           |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------- |
+| USDC (Blend's test USDC) | [`GATALT…5V56`](https://stellar.expert/explorer/testnet/account/GATALTGTWIOT6BUDBCZM3Q4OQ4BO2COLOAZ7IYSKPLC2PMSOPPGF5V56) | [`CAQCFV…RCJU`](https://stellar.expert/explorer/testnet/contract/CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU) | 7        | [Blend's Testnet faucet](https://testnet.blend.capital) |
+
+Circle's Testnet USDC (issuer `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5`, home domain `centre.io`) is a different asset. Usance does not accept it.
+
+## Collateral
+
+| Asset  | Stands in for                        | Issuer                                                                                                                    | Contract                                                                                                                   | Issuer flags                           | How to get it                                                          |
+| ------ | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ---------------------------------------------------------------------- |
+| tUSDY  | Ondo's USDY                          | [`GBOZ4I…RJOH`](https://stellar.expert/explorer/testnet/account/GBOZ4IV3MH22HBRTFLK4WHSYNNKEXSWXNRZDS5FMF7VU2NP3HTLBRJOH) | [`CBTWVC…FRZN`](https://stellar.expert/explorer/testnet/contract/CBTWVCZPMCWF4GKC67TVT2MTBHSUVFMDSOA5QKJSGMXIBOVOEBISFRZN) | Revocable, clawback                    | [Testnet guide](/desk/testnet) faucet                                  |
+| tBENJI | Franklin Templeton's BENJI           | [`GA4YCJ…66SN`](https://stellar.expert/explorer/testnet/account/GA4YCJ5DXQX67NCUY4UYCHUHC267CVUVCWYH7MUEK2NGSKTIREZU66SN) | [`CCJ7LX…UJ4A`](https://stellar.expert/explorer/testnet/contract/CCJ7LX2BTTWI35YHCAGIBUSTWK36MUHS3KW4KO6Z4OG3M6CDC3ZVUJ4A) | Approval required, revocable, clawback | [Testnet guide](/desk/testnet) faucet, which also approves the holding |
+| tUSDM1 | The Marshall Islands' USDM1          | [`GDBQGD…U4BK`](https://stellar.expert/explorer/testnet/account/GDBQGDRVAGAJJNRNWK5EL7HHTCPJZW3YCPC46CEP2I6AHI5456WFU4BK) | [`CDJZQA…XIWB`](https://stellar.expert/explorer/testnet/contract/CDJZQAJLMHN7SQO7KKEXQTG7OIY72DUV6ZTC2WECUB4G6HIYNTTPXIWB) | None                                   | [Testnet guide](/desk/testnet) faucet                                  |
+| CETES  | Mexican government bonds (Etherfuse) | [`GC3CW7…UPS4`](https://stellar.expert/explorer/testnet/account/GC3CW7EDYRTWQ635VDIGY6S4ZUF5L6TQ7AA4MWS7LEQDBLUSZXV7UPS4) | [`CC72F5…HIYC`](https://stellar.expert/explorer/testnet/contract/CC72F57YTPX76HAA64JQOEGHQAPSADQWSY5DWVBR66JINPFDLNCQYHIC) | Set by Etherfuse                       | Stellar's Testnet exchange, against XLM; the market is thin            |
+
+Each has 7 decimals. tUSDY, tBENJI and tUSDM1 are Usance's own Testnet stand-ins: they behave like the real assets' issuer settings, and a test value feed prices them (tUSDY at 1.10 USDC, tBENJI and tUSDM1 at 1.00). They are not the real assets and do not exist on the live network.
+
+## Claim tokens
+
+When an auction clears, the locker creates a claim token for it. Lenders receive claim tokens at settlement and redeem each one for principal and interest at maturity. Each auction's claim token is listed on its page under [Auction history](/desk/history).
+
+## Rewards
+
+| Asset                        | Contract                                                                                                                   | Where it comes from                                                                                                    |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| BLND (Blend's Testnet token) | [`CB22KR…O7QF`](https://stellar.expert/explorer/testnet/contract/CB22KRA3YZVCNCQI64JQ5WE7UY2VAV7WFLK6A2JN3HEX56T2EDAFO7QF) | Paid by Blend on lend vault deposits and passed to each lender in full; claim it on the [Lend vault](/desk/vault) page |
