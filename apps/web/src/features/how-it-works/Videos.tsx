@@ -13,18 +13,18 @@ export function Videos() {
     >
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <VideoCard
-          videoId="qqXx-rpBMJA"
+          videoId="YZh8cNmQJ3A"
           kind="Explainer"
           title="How Usance works"
-          summary="A borrower and a lender: sealed bids, one rate, the term and the safeguards."
-          length="2:41"
+          summary="A borrower and a lender: sealed bids, one rate, the term, the lend vault and the safeguards."
+          length="2:56"
         />
         <VideoCard
-          videoId="YUA5L8NwBkI"
+          videoId="0-WVjHsLt0w"
           kind="Technical overview"
           title="Usance under the hood"
-          summary="Contracts, services, clearing, settlement and the standards behind each."
-          length="4:59"
+          summary="Contracts, services, clearing, settlement, the standards behind each, and the live Desk."
+          length="5:46"
         />
       </div>
     </Section>

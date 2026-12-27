@@ -1,13 +1,16 @@
 [
   ["intro", "This is Usance, and here is how it works."],
-  ["meet", "Meet Mr A. He holds tokenized treasury bills, and he needs dollars for ninety days."],
+  [
+    "meet",
+    "Meet Mr A. He holds tokenized treasury bills, and he needs dollars for ninety one days."
+  ],
   [
     "meetb",
-    "And this is Mr B. He holds dollars, and wants a steady return for those same ninety days."
+    "And this is Mr B. He holds dollars, and wants a steady return for those same ninety one days."
   ],
   [
     "float",
-    "On most lending apps, the rate floats. It can change every few seconds, so neither of them knows what the next ninety days will cost, or pay."
+    "On most lending apps, the rate floats. It can change every few seconds, so neither of them knows what the next ninety one days will cost, or pay."
   ],
   [
     "promise",
@@ -23,7 +26,7 @@
   ],
   [
     "reveal",
-    "When bidding closes, everyone opens their bid. A bid that is never opened loses a small bond."
+    "When bidding closes, every bid is opened. Most open themselves: the rate was locked to a public time beacon, and a keeper opens it on time. A bid that is never opened loses a small bond."
   ],
   [
     "clear",
@@ -37,10 +40,14 @@
     "settle",
     "Mr A's collateral is locked in the contract, and he receives his U S D C. Mr B receives claim tokens: his right to be repaid at maturity."
   ],
-  ["term", "For ninety days, nothing floats. Mr A knows his cost. Mr B knows his return."],
+  ["term", "For ninety one days, nothing floats. Mr A knows his cost. Mr B knows his return."],
   [
     "maturity",
     "At maturity, Mr A repays, and his collateral comes back to him. Mr B redeems his claims for his dollars, plus the interest."
+  ],
+  [
+    "vault",
+    "Between auctions, Mr B's dollars need not sit idle. The lend vault keeps them earning in Blend, and enters his sealed offers on the auction calendar."
   ],
   [
     "safety",
@@ -50,5 +57,8 @@
     "rate",
     "And every auction publishes its rate on chain. A term rate anyone can read, and build on."
   ],
-  ["close", "That's Usance. A fixed rate, for a fixed term. Now live, on testnet."]
+  [
+    "close",
+    "That's Usance. A fixed rate, for a fixed term. Try it on the Desk: connect a wallet, get test funds from the faucet, and lend or borrow. Live, on testnet."
+  ]
 ]

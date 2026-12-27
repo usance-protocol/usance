@@ -645,10 +645,13 @@ async function main(): Promise<void> {
     allowHttp: true,
   });
   const opens = attempts.filter(({ job }) => job.kind === "openScheduled");
+  const reasons = opens.map(({ outcome }) =>
+    outcome.kind === "refused" ? outcome.reason : outcome.kind
+  );
   check(
-    opens.length > 0 &&
-      opens.every(({ outcome }) => outcome.kind === "refused" && outcome.reason === "OracleFailed"),
-    "with no working price, every keeper refused to open the calendar's auction and paid nothing"
+    reasons.includes("OracleFailed") &&
+      reasons.every((reason) => reason === "OracleFailed" || reason === "SlotMissed"),
+    `with no working price, every keeper refused to open the calendar's auction and paid nothing, until its time passed: ${[...new Set(reasons)].join(", ")}`
   );
   check(
     ((await reader.opened({ schedule_id: scheduleId, slot: 0 })).result ?? null) === null,
