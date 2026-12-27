@@ -20,6 +20,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
       INDEXER_DB_PASSWORD: ${INDEXER_DB_PASSWORD:?set in .env}
       API_DB_PASSWORD: ${API_DB_PASSWORD:?set in .env}
+      FAUCET_DB_PASSWORD: ${FAUCET_DB_PASSWORD:?set in .env}
     volumes:
       - pgdata:/var/lib/postgresql
       - ./initdb:/docker-entrypoint-initdb.d:ro
@@ -60,6 +61,13 @@ services:
       USANCE_API_HOST: 0.0.0.0
       USANCE_API_PORT: "8083"
       USANCE_API_ORIGINS: ${USANCE_API_ORIGINS:?set in .env}
+      USANCE_API_TRUST_PROXY: "true"
+      USANCE_FAUCET_SECRET_FILE: /run/faucet/secret
+      USANCE_FAUCET_DATABASE_URL: postgres://usance_faucet:${FAUCET_DB_PASSWORD}@postgres:5432/usance
+      USANCE_FAUCET_ASSETS: tUSDY:GBOZ4IV3MH22HBRTFLK4WHSYNNKEXSWXNRZDS5FMF7VU2NP3HTLBRJOH,tBENJI:GA4YCJ5DXQX67NCUY4UYCHUHC267CVUVCWYH7MUEK2NGSKTIREZU66SN,tUSDM1:GDBQGDRVAGAJJNRNWK5EL7HHTCPJZW3YCPC46CEP2I6AHI5456WFU4BK
+      USANCE_FRIENDBOT_URL: https://friendbot.stellar.org
+    volumes:
+      - ./secrets/faucet:/run/faucet/secret:ro
     ports:
       - "127.0.0.1:8083:8083"
     healthcheck:
