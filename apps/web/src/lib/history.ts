@@ -2,20 +2,24 @@ import {
   account,
   auctionDetail,
   auctionSummary,
+  calendar,
   page,
   rate,
   sale,
   series,
   status,
+  vaultLender,
   type Account,
   type AuctionDetail,
   type AuctionSummary,
+  type Calendar,
   type Rate,
   type Sale,
   type Series,
   type Status,
+  type VaultLender,
 } from "@usance/api-schema";
-import type { z } from "zod";
+import { z } from "zod";
 import { API_URL } from "@/config/api";
 
 const PAGE = 100;
@@ -72,8 +76,12 @@ export const historyApi = {
     orNull(get(`/v1/auctions/${id}`, auctionDetail)),
   rates: (termDays: number): Promise<Rate[]> => every(`/v1/rates/${termDays}`, rate),
   sales: (): Promise<Sale[]> => every("/v1/sales", sale),
+  calendars: async (): Promise<Calendar[]> =>
+    (await get("/v1/calendars", z.object({ items: z.array(calendar) }))).items,
   series: (id: number): Promise<Series | null> => orNull(get(`/v1/series/${id}`, series)),
   account: (address: string): Promise<Account> =>
     get(`/v1/accounts/${encodeURIComponent(address)}`, account),
   status: (): Promise<Status> => get("/v1/status", status),
+  vaultLender: (address: string): Promise<VaultLender | null> =>
+    orNull(get(`/v1/vault/lenders/${encodeURIComponent(address)}`, vaultLender)),
 };

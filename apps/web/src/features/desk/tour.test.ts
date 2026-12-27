@@ -65,15 +65,17 @@ describe("when the Desk tour starts by itself", () => {
 });
 
 describe("the Desk tour's steps", () => {
-  const sources = [
-    readFileSync(join(__dirname, "../../app/(desk)/desk/page.tsx"), "utf8"),
-    readFileSync(join(__dirname, "DeskShell.tsx"), "utf8"),
-  ].join("\n");
+  const sources = ["Positions.tsx", "WalletControl.tsx", "DeskShell.tsx"]
+    .map((file) => readFileSync(join(__dirname, file), "utf8"))
+    .join("\n");
 
   it("point only at elements the Desk renders", () => {
     for (const step of TOUR_STEPS) {
       if (step.target !== null) {
-        expect(sources).toContain(`data-tour="${step.target}"`);
+        const named =
+          sources.includes(`data-tour="${step.target}"`) ||
+          sources.includes(`tour: "${step.target}"`);
+        expect(named, step.target).toBe(true);
       }
     }
   });

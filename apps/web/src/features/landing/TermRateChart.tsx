@@ -244,7 +244,7 @@ export function TermRateChart({ tenors }: { tenors: TenorRate[] }) {
             <code className="mono-87 min-w-0 flex-1 truncate font-mono text-[11px] text-ink-2">
               {code}
             </code>
-            <CopyButton value={code} label="Copy the call" />
+            <CopyButton value={code} label="the call" />
           </div>
           <Link
             href="/docs/concepts/term-rate"

@@ -1,19 +1,14 @@
+import { Asset } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
-import { isListed, TESTNET } from "./testnet";
+import { TESTNET } from "./testnet";
 
-describe("which markets the site shows", () => {
-  const cetes = TESTNET.collaterals[0].id;
-
-  it("shows every listed collateral at every listed term", () => {
-    for (const collateral of TESTNET.collaterals) {
-      for (const term of TESTNET.terms) {
-        expect(isListed(collateral.id, term)).toBe(true);
-      }
+describe("the Testnet asset list", () => {
+  it("names each asset by the code and issuer whose contract the Desk reads", () => {
+    expect(new Asset("USDC", TESTNET.usdcIssuer).contractId(TESTNET.networkPassphrase)).toBe(
+      TESTNET.usdc
+    );
+    for (const item of TESTNET.collaterals) {
+      expect(new Asset(item.code, item.issuer).contractId(TESTNET.networkPassphrase)).toBe(item.id);
     }
-  });
-
-  it("leaves out a test market at another term or with another collateral", () => {
-    expect(isListed(cetes, 1)).toBe(false);
-    expect(isListed("CUNLISTEDCOLLATERAL", 7)).toBe(false);
   });
 });

@@ -91,8 +91,12 @@ export function AuctionHero({ auction }: { auction: Detailed }) {
           </p>
           {takingOrders ? (
             <div className="flex flex-wrap gap-3">
-              <DeskAction kind="lend" label="Lend on the Desk" />
-              <DeskAction kind="borrow" label="Borrow on the Desk" tone="outline" />
+              <DeskAction href={`/desk/lend/${auction.id}`} label="Lend on the Desk" />
+              <DeskAction
+                href={`/desk/borrow/${auction.id}`}
+                label="Borrow on the Desk"
+                tone="outline"
+              />
             </div>
           ) : null}
         </div>

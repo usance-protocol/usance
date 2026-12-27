@@ -10,12 +10,27 @@ export const metadata: Metadata = { title: "Testnet guide" };
 const ASSETS = [
   {
     code: "USDC",
-    what: "Testnet USDC, from Blend's test issuer",
+    what: "Blend's test USDC, the asset Usance lends",
     issuer: "GATALTGTWIOT6BUDBCZM3Q4OQ4BO2COLOAZ7IYSKPLC2PMSOPPGF5V56",
   },
   {
+    code: "tUSDY",
+    what: "Stand-in for Ondo's USDY, used as collateral",
+    issuer: "GBOZ4IV3MH22HBRTFLK4WHSYNNKEXSWXNRZDS5FMF7VU2NP3HTLBRJOH",
+  },
+  {
+    code: "tBENJI",
+    what: "Stand-in for Franklin Templeton's BENJI",
+    issuer: "GA4YCJ5DXQX67NCUY4UYCHUHC267CVUVCWYH7MUEK2NGSKTIREZU66SN",
+  },
+  {
+    code: "tUSDM1",
+    what: "Stand-in for the Marshall Islands' USDM1",
+    issuer: "GDBQGDRVAGAJJNRNWK5EL7HHTCPJZW3YCPC46CEP2I6AHI5456WFU4BK",
+  },
+  {
     code: "CETES",
-    what: "Test government bonds, used as security",
+    what: "Etherfuse's test CETES, used as collateral",
     issuer: "GC3CW7EDYRTWQ635VDIGY6S4ZUF5L6TQ7AA4MWS7LEQDBLUSZXV7UPS4",
   },
 ];
@@ -104,10 +119,10 @@ export default function TestnetGuide() {
           </p>
           <FundForm />
         </Step>
-        <Step n={3} title="Add the two test assets to your wallet">
+        <Step n={3} title="Add the test assets to your wallet">
           <p className="text-ink-2">
-            Your wallet only holds an asset after you add it. In the wallet, add each asset by its
-            code and issuer.
+            Your wallet only holds an asset after you add it, and two assets can share a code. In
+            the wallet, add each one by its code and this exact issuer; the Desk reads no other.
           </p>
           <ul className="flex flex-col gap-px border border-rule bg-rule">
             {ASSETS.map((asset) => (
@@ -120,32 +135,43 @@ export default function TestnetGuide() {
                   <code className="mono-87 min-w-0 flex-1 truncate font-mono text-[12px] text-ink-2">
                     {asset.issuer}
                   </code>
-                  <CopyButton value={asset.issuer} label={`Copy the ${asset.code} issuer`} />
+                  <CopyButton value={asset.issuer} label={`the ${asset.code} issuer`} />
                 </span>
               </li>
             ))}
           </ul>
         </Step>
-        <Step n={4} title="Get test USDC and test CETES">
+        <Step n={4} title="Get test USDC and collateral">
           <p className="text-ink-2">
             <strong className="text-ink">USDC:</strong> Usance on Testnet lends the same test USDC
             as Blend&apos;s Testnet pool. Connect your wallet on Blend&apos;s Testnet site and use
-            its faucet banner: it adds the asset to your wallet and sends 1,000 test USDC.{" "}
+            its faucet banner: it adds the asset and sends 1,000 test USDC.{" "}
             <Out href="https://testnet.blend.capital">Open Blend&apos;s Testnet faucet</Out>
           </p>
           <p className="text-ink-2">
-            <strong className="text-ink">CETES:</strong> swap some of your test XLM on
-            Stellar&apos;s Testnet exchange, from a wallet that supports swaps or from Stellar Lab.{" "}
-            <Out href="https://lab.stellar.org">Open Stellar Lab</Out>
+            Circle&apos;s Testnet USDC, from issuer{" "}
+            <code className="mono-87 font-mono text-[12px]">GBBD…LLA5</code>, is a different asset
+            with the same code. The Desk does not count it.
+          </p>
+          <p className="text-ink-2">
+            <strong className="text-ink">Collateral:</strong> tUSDY, tBENJI and tUSDM1 are
+            Usance&apos;s own Testnet stand-ins. Add them in step 3, then ask for some by opening an
+            issue on <Out href="https://github.com/usance-protocol/usance/issues">GitHub</Out> with
+            your address. Test CETES trades against XLM on Stellar&apos;s Testnet exchange, but that
+            market is thin: 100 XLM buys a few hundredths of one CETES.
           </p>
         </Step>
         <Step n={5} title="Try a loan">
           <p className="text-ink-2">
-            Lenders bid USDC; borrowers put up CETES and bid for USDC. Watch the next auction on the{" "}
-            <Link href="/desk" className="font-semibold text-link">
-              Markets page
-            </Link>
-            . To see what happens at each step, read{" "}
+            Lenders offer USDC on the{" "}
+            <Link href="/desk/lend" className="font-semibold text-link">
+              Lend
+            </Link>{" "}
+            page; borrowers lock collateral and bid for USDC on the{" "}
+            <Link href="/desk/borrow" className="font-semibold text-link">
+              Borrow
+            </Link>{" "}
+            page. To see what happens at each step, read{" "}
             <Link href="/how-it-works" className="font-semibold text-link">
               How it works
             </Link>

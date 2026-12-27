@@ -148,7 +148,11 @@ export function SalesLive({ breaker, serverNow }: { breaker: number; serverNow: 
                       {utcTime(Number(sale.started))}
                     </td>
                     <td className="py-4 text-right">
-                      <DeskAction kind="buy" label="Buy on the Desk" tone="outline" />
+                      <DeskAction
+                        href={`/desk/sales/${sale.seriesId}/${sale.saleId}`}
+                        label="Buy on the Desk"
+                        tone="outline"
+                      />
                     </td>
                   </tr>
                 );
