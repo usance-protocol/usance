@@ -1,4 +1,5 @@
 export { DeskShell } from "./DeskShell";
+export { CetesQuote } from "./CetesQuote";
 export { CollateralFaucet } from "./CollateralFaucet";
 export { FundForm } from "./FundForm";
 export { Positions } from "./Positions";

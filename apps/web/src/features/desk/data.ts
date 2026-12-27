@@ -22,7 +22,8 @@ import { BROWSER_RPC_URL } from "@/config/api";
 import { isListed, TESTNET } from "@/config/testnet";
 import { historyApi } from "@/lib/history";
 import { patiently, refusal } from "@/lib/rpc";
-import type { Price } from "./preview";
+import { CETES, quoteXlmFor } from "./exchange";
+import { collateralValue, type Price } from "./preview";
 
 export const XLM_CONTRACT = Asset.native().contractId(TESTNET.networkPassphrase);
 
@@ -45,6 +46,7 @@ export const deskKeys = {
   rates: () => ["desk", "rates"] as const,
   sales: () => ["desk", "sales"] as const,
   feed: () => ["desk", "feed"] as const,
+  cetesQuote: () => ["desk", "cetes-quote"] as const,
 };
 
 export type Holding = bigint | "no-trustline";
@@ -326,4 +328,17 @@ export async function readFeed(): Promise<{ entries: FeedEntry[]; status: Status
     (a, b) => b.closedAt - a.closedAt || b.ledger - a.ledger
   );
   return { entries, status };
+}
+
+export async function readCetesQuote(): Promise<{ cetes: bigint; usdc: bigint | null }> {
+  if (CETES === undefined) throw new Error("CETES is not in the Testnet asset list");
+  const [cetes, price] = await Promise.all([
+    quoteXlmFor(CETES.code, CETES.issuer, CETES.decimals),
+    readPrice(CETES.id),
+  ]);
+  return {
+    cetes,
+    usdc:
+      price === null ? null : collateralValue(cetes, price, CETES.decimals, TESTNET.usdcDecimals),
+  };
 }

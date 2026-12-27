@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { CopyButton } from "@/components/ui/CopyButton";
-import { CollateralFaucet, FundForm } from "@/features/desk";
+import { CetesQuote, CollateralFaucet, FundForm } from "@/features/desk";
 
 export const metadata: Metadata = { title: "Testnet guide" };
 
@@ -157,10 +157,20 @@ export default function TestnetGuide() {
             <strong className="text-ink">Collateral:</strong> tUSDY, tBENJI and tUSDM1 are
             Usance&apos;s own Testnet stand-ins. Get 1,000 of each below: if your wallet does not
             hold them yet, it adds them first, then Usance&apos;s faucet sends them and approves
-            your tBENJI holding. Test CETES trades against XLM on Stellar&apos;s Testnet exchange,
-            but that market is thin: 100 XLM buys a few hundredths of one CETES.
+            your tBENJI holding.
           </p>
           <CollateralFaucet />
+          <p className="text-ink-2">
+            <strong className="text-ink">CETES:</strong> Usance also accepts test CETES. Etherfuse
+            issues it, not Usance, so the faucet cannot send it. It trades against XLM on the
+            Stellar DEX, the order book built into the Stellar network, but on Testnet that market
+            has almost no sellers. <CetesQuote /> To borrow, use tUSDY, tBENJI or tUSDM1 from the
+            faucet: each has its own 7, 28 and 91-day markets. Developers can get test CETES from
+            Etherfuse&apos;s sandbox on-ramp, which needs a sandbox business account and its API.{" "}
+            <Out href="https://docs.etherfuse.com/guides/testing-onramps">
+              Read Etherfuse&apos;s guide
+            </Out>
+          </p>
         </Step>
         <Step n={5} title="Try a loan">
           <p className="text-ink-2">
