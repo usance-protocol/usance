@@ -1,0 +1,62 @@
+---
+title: Get started on Testnet
+description: A wallet, test XLM, test USDC and test collateral, in about five minutes.
+---
+
+Usance runs on Stellar Testnet. Every token here is a test token with no value. You need four things to try a loan: a wallet on Testnet, XLM for fees, USDC to lend or repay, and collateral to borrow against.
+
+## 1. Connect a wallet
+
+Open the [Desk](/desk) and choose **Connect wallet**. xBull, LOBSTR, Albedo, Hana, Varial, Ledger and MetaMask are offered. Switch the wallet to **Testnet** before signing anything; the Desk warns you if it is on another network.
+
+## 2. Get test XLM
+
+XLM pays the network fee for every action. Friendbot, Stellar's Testnet faucet, sends 10,000 test XLM to a new account. Paste your address on the [Testnet guide](/desk/testnet), or call Friendbot directly:
+
+```sh
+curl "https://friendbot.stellar.org?addr=G..."
+```
+
+Friendbot funds an account once. If yours already exists, it answers that the account is already funded.
+
+## 3. Get test USDC
+
+Usance lends **Blend's test USDC**, the same asset Blend's Testnet pool uses. Connect your wallet on [Blend's Testnet site](https://testnet.blend.capital) and use its faucet banner: it adds the asset to your wallet and sends 1,000 test USDC.
+
+Circle's Testnet USDC is a different asset with the same code. The Desk does not count it. Check the issuer in [Tokens](/docs/testnet/tokens) if a balance looks wrong.
+
+## 4. Get test collateral
+
+Borrowing needs collateral. On the [Testnet guide](/desk/testnet), **Get test collateral** sends 1,000 each of tUSDY, tBENJI and tUSDM1:
+
+1. If your wallet does not hold them yet, the Desk adds all three in one transaction, which you sign once.
+2. Usance's faucet sends the three assets and approves your tBENJI holding in the same transaction. tBENJI requires the issuer's approval, as the real BENJI does.
+3. The balances appear once the transaction is confirmed.
+
+The faucet grants once a day per address and per network. Test CETES is also accepted as collateral, but its Testnet market is thin: 100 test XLM buys a few hundredths of one CETES.
+
+### The faucet API
+
+The same faucet is open to scripts. The account must exist and already trust the three assets.
+
+```sh
+curl -X POST https://148.113.179.65/v1/faucet \
+  -H "content-type: application/json" \
+  -d '{"address":"G..."}'
+```
+
+| Status | Meaning                                                                             |
+| ------ | ----------------------------------------------------------------------------------- |
+| 200    | Sent. The body has the transaction hash and the amount of each asset, in base units |
+| 400    | The body is not a Stellar account address                                           |
+| 409    | The account does not exist, or does not trust every stand-in yet                    |
+| 429    | This address or network already received collateral in the last 24 hours            |
+| 502    | Testnet did not accept the transaction; try again shortly                           |
+
+## 5. Try a loan
+
+- Lend on [Lend USDC](/desk/lend): pick an auction and seal the lowest rate you accept.
+- Borrow on [Borrow USDC](/desk/borrow): lock collateral and seal the highest rate you would pay.
+- Follow every order, reveal and clearing on [Market activity](/desk/market).
+
+[How an auction works](/docs/concepts/auction) explains each step.

@@ -1,8 +1,8 @@
 # ADR: A Testnet faucet for the stand-in collateral
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-26
-- Decided by: (filled in by the maintainer)
+- Decided by: Signor1, 2026-12-26
 
 ## In plain words
 
@@ -52,3 +52,10 @@ Option 1.
 
 - Confirm on Testnet that a weight-1 signer with the low threshold at 1 can submit SetTrustLineFlags for the tBENJI issuer and is refused for a payment from it, before relying on it.
 - Choose whether the IP limit uses the address Caddy forwards; check the header Caddy sets on the OVH host.
+
+## Amended at build
+
+- **Its own database role, not the API's.** The API's role stays read-only (`default_transaction_read_only`). The faucet connects as `usance_faucet`, which owns only the `faucet` schema and its `grants` table (`deploy/ovh/initdb/11-faucet.sh`); reservations take a table lock so simultaneous requests from one address cannot both pass.
+- **The distributor sets itself up.** The API funds the distributor with Friendbot and opens its three trustlines on first start; `scripts/testnet/faucet.sh <distributor>` then approves its tBENJI holding, tops the float up to 1,000,000 of each and adds it to the tBENJI issuer as a weight-1 signer (master weight 2, thresholds 1, 2, 2). Which holdings need approval is read from each issuer's own flags, not written into the code.
+- **Real client addresses.** The API now trusts the proxy's forwarded address (`USANCE_API_TRUST_PROXY`); its port is bound to the host's loopback, so only the host's Caddy reaches it. The general per-minute limit therefore applies per visitor too, where before every visitor shared Caddy's address.
+- **Open items closed on Testnet (26 Dec 2026).** The distributor's payment from the tBENJI issuer was refused with `op_bad_auth`, while its approval in each grant succeeds. A new account went through Friendbot, one trustline transaction and the faucet, and received 1,000 of each; a second address from the same network was refused the same day. The grant table records the visitor's public address, not a container address.
