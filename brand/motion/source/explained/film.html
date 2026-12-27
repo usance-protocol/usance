@@ -250,7 +250,7 @@ ${face}
       const CLAIM = (w = 180) =>
         `<g><rect x="0" y="0" width="${w}" height="${w * 0.56}" fill="${C.i}"/><g transform="translate(${w * 0.08} ${w * 0.08})">${MARK(w * 0.16, C.g)}</g><text x="${w * 0.3}" y="${w * 0.17}" font-size="${w * 0.06}" fill="${C.g}" font-weight="600">CLAIM · USC1</text><text x="${w * 0.08}" y="${w * 0.37}" font-size="${w * 0.055}" fill="${C.i3}">REPAID AT MATURITY</text><rect x="${w * 0.08}" y="${w * 0.44}" width="${w * 0.84}" height="${w * 0.04}" fill="${C.gr}"/><rect x="${w * 0.08}" y="${w * 0.44}" width="${w * 0.6}" height="${w * 0.04}" fill="${C.g}"/><rect x="${w * 0.68}" y="${w * 0.44}" width="${w * 0.04}" height="${w * 0.04}" fill="${C.c}"/></g>`;
       const CAL = (w = 150) =>
-        `<g><rect x="0" y="0" width="${w}" height="${w}" fill="${C.paper}" stroke="${C.i}" stroke-width="4"/><rect x="0" y="0" width="${w}" height="${w * 0.26}" fill="${C.i}"/><rect x="${w * 0.2}" y="${-w * 0.08}" width="${w * 0.08}" height="${w * 0.18}" fill="${C.i}"/><rect x="${w * 0.72}" y="${-w * 0.08}" width="${w * 0.08}" height="${w * 0.18}" fill="${C.i}"/><text x="${w / 2}" y="${w * 0.19}" text-anchor="middle" font-size="${w * 0.11}" fill="${C.g}" font-weight="600">DAYS</text><text data-k="calnum" x="${w / 2}" y="${w * 0.78}" text-anchor="middle" font-size="${w * 0.4}" fill="${C.i}" style="font-family:'Mona Sans';font-weight:600;font-stretch:112%">90</text></g>`;
+        `<g><rect x="0" y="0" width="${w}" height="${w}" fill="${C.paper}" stroke="${C.i}" stroke-width="4"/><rect x="0" y="0" width="${w}" height="${w * 0.26}" fill="${C.i}"/><rect x="${w * 0.2}" y="${-w * 0.08}" width="${w * 0.08}" height="${w * 0.18}" fill="${C.i}"/><rect x="${w * 0.72}" y="${-w * 0.08}" width="${w * 0.08}" height="${w * 0.18}" fill="${C.i}"/><text x="${w / 2}" y="${w * 0.19}" text-anchor="middle" font-size="${w * 0.11}" fill="${C.g}" font-weight="600">DAYS</text><text data-k="calnum" x="${w / 2}" y="${w * 0.78}" text-anchor="middle" font-size="${w * 0.4}" fill="${C.i}" style="font-family:'Mona Sans';font-weight:600;font-stretch:112%">91</text></g>`;
       const BUBBLE = (w, h, inner, tailX = 40) =>
         `<g><rect x="0" y="0" width="${w}" height="${h}" fill="${C.paper}" stroke="${C.i}" stroke-width="4"/><path d="M${tailX} ${h - 2}L${tailX} ${h + 40}L${tailX + 40} ${h - 2}" fill="${C.paper}" stroke="${C.i}" stroke-width="4"/><rect x="${tailX + 2}" y="${h - 6}" width="36" height="8" fill="${C.paper}"/>${inner}</g>`;
       const floor = (y, w = 1920, col = C.s) =>
@@ -364,7 +364,7 @@ ${face}
             `${floor(900)}
 <g data-k="desk"><rect x="980" y="700" width="560" height="22" fill="${C.i}"/><rect x="1010" y="722" width="22" height="178" fill="${C.i}"/><rect x="1488" y="722" width="22" height="178" fill="${C.i}"/></g>
 <g transform="translate(1040 560)"><g data-k="b1">${TBILL(170, "T-BILL · TOKEN")}</g></g><g transform="translate(1180 590)"><g data-k="b2">${TBILL(170, "T-BILL · TOKEN")}</g></g><g transform="translate(1320 560)"><g data-k="b3">${TBILL(170, "T-BILL · TOKEN")}</g></g>
-<g transform="translate(1180 170)"><g data-k="bub">${BUBBLE(640, 250, `<g transform="translate(40 50)">${CAL(150)}</g><text x="230" y="95" font-size="22" fill="${C.i2}" font-weight="600">NEEDS</text><g transform="translate(230 120)">${COIN(80)}</g><text x="330" y="172" style="font-family:'Mona Sans';font-weight:600;font-stretch:112%" font-size="44" fill="${C.i}">for 90 days</text>`, 60)}</g></g>
+<g transform="translate(1180 170)"><g data-k="bub">${BUBBLE(640, 250, `<g transform="translate(40 50)">${CAL(150)}</g><text x="230" y="95" font-size="22" fill="${C.i2}" font-weight="600">NEEDS</text><g transform="translate(230 120)">${COIN(80)}</g><text x="330" y="172" style="font-family:'Mona Sans';font-weight:600;font-stretch:112%" font-size="44" fill="${C.i}">for 91 days</text>`, 60)}</g></g>
 <g data-k="pa">${person("pa", "A")}</g>`
           );
           const h = head(
@@ -407,7 +407,7 @@ ${face}
             el,
             `${floor(900)}
 <g data-k="safe" transform="translate(260 520)"><rect width="380" height="380" fill="${C.i}"/><rect x="22" y="22" width="336" height="336" fill="${C.gr}"/><g data-k="coins"></g><g data-k="door"><rect x="22" y="22" width="336" height="336" fill="${C.i}"/><rect x="250" y="160" width="60" height="60" fill="${C.i3}"/><rect x="270" y="180" width="20" height="20" fill="${C.i}"/></g></g>
-<g transform="translate(560 160)"><g data-k="bub">${BUBBLE(600, 250, `<text x="40" y="70" font-size="22" fill="${C.i2}" font-weight="600">WANTS</text><text x="40" y="140" style="font-family:'Mona Sans';font-weight:600;font-stretch:112%" font-size="50" fill="${C.i}">A steady return</text><text x="40" y="200" style="font-family:'Mona Sans';font-weight:600;font-stretch:112%" font-size="50" fill="${C.c}">for 90 days</text>`, 440)}</g></g>
+<g transform="translate(560 160)"><g data-k="bub">${BUBBLE(600, 250, `<text x="40" y="70" font-size="22" fill="${C.i2}" font-weight="600">WANTS</text><text x="40" y="140" style="font-family:'Mona Sans';font-weight:600;font-stretch:112%" font-size="50" fill="${C.i}">A steady return</text><text x="40" y="200" style="font-family:'Mona Sans';font-weight:600;font-stretch:112%" font-size="50" fill="${C.c}">for 91 days</text>`, 440)}</g></g>
 <g data-k="pb">${person("pb", "B")}</g>`
           );
           const coins = K(sv, "coins");
@@ -505,7 +505,7 @@ ${face}
             el,
             `<path data-k="sea" fill="${C.i}"/>
 <g data-k="road"><rect data-k="deck" x="0" y="700" width="0" height="36" fill="${C.i}"/><rect data-k="post" x="1640" y="564" width="14" height="136" fill="${C.i}"/><rect data-k="end" x="1640" y="700" width="36" height="36" fill="${C.c}"/>
-<g data-k="sign" transform="translate(1360 460)"><rect width="390" height="104" fill="${C.paper}" stroke="${C.i}" stroke-width="4"/><text x="24" y="42" font-size="20" fill="${C.i2}" font-weight="600">FIXED RATE</text><text x="24" y="84" font-size="28" fill="${C.i}" font-weight="600">MATURITY · DAY 90</text></g>
+<g data-k="sign" transform="translate(1360 460)"><rect width="390" height="104" fill="${C.paper}" stroke="${C.i}" stroke-width="4"/><text x="24" y="42" font-size="20" fill="${C.i2}" font-weight="600">FIXED RATE</text><text x="24" y="84" font-size="28" fill="${C.i}" font-weight="600">MATURITY · DAY 91</text></g>
 ${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => `<rect data-k="pil${i}" x="${120 + i * 200}" y="736" width="22" height="344" fill="${C.i2}"/>`).join("")}</g>
 <g data-k="pa">${person("pa", "A")}</g><g data-k="pb">${person("pb", "B")}</g>`
           );
@@ -665,7 +665,9 @@ ${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => `<rect data-k="pil${i}" x="${120 + i * 200
             el,
             `${floor(900)}
 <g data-k="pa">${person("pa", "A")}</g><g data-k="pb">${person("pb", "B")}</g>
-<g transform="translate(760 560)"><rect width="400" height="340" fill="${C.i}"/><text x="40" y="96" font-size="26" fill="${C.g}" font-weight="600">BIDDING CLOSED</text><text x="40" y="134" font-size="20" fill="${C.i3}">EVERY BID IS OPENED</text></g>
+<g transform="translate(760 560)"><rect width="400" height="340" fill="${C.i}"/><text x="40" y="96" font-size="26" fill="${C.g}" font-weight="600">BIDDING CLOSED</text><text x="40" y="134" font-size="20" fill="${C.i3}">RATES UNLOCK ON TIME</text></g>
+<g data-k="beacon" transform="translate(1480 150)"><rect x="-22" y="0" width="44" height="110" fill="${C.i2}"/><rect x="-60" y="-40" width="120" height="56" fill="${C.i}"/><rect x="-14" y="-28" width="28" height="28" fill="${C.c}"/><g data-k="rings"><rect data-k="r1" x="-90" y="-70" width="180" height="116" fill="none" stroke="${C.c}" stroke-width="4"/><rect data-k="r2" x="-130" y="-100" width="260" height="176" fill="none" stroke="${C.c2}" stroke-width="3"/></g><text x="150" y="-4" font-size="20" fill="${C.i2}" font-weight="600">TIME BEACON</text><text x="150" y="24" font-size="16" fill="${C.i3}">DRAND · PUBLIC</text></g>
+<g data-k="keeper" transform="translate(1440 290)"><rect width="250" height="56" fill="${C.paper}" stroke="${C.i}" stroke-width="4"/><text x="20" y="36" font-size="20" fill="${C.i}" font-weight="600">KEEPER OPENS IT</text></g>
 <g data-k="lid"><rect x="0" y="0" width="420" height="40" fill="${C.dk}"/></g>
 <g data-k="sa">${SLIP(340, "MR A · BORROW", "1,000,000 USDC", "at most 5.00 %")}</g>
 <g data-k="sb">${SLIP(340, "MR B · LEND", "1,000,000 USDC", "at least 4.50 %")}</g>
@@ -676,7 +678,7 @@ ${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => `<rect data-k="pil${i}" x="${120 + i * 200
           );
           const h = head(
             el,
-            `Bidding closes.<br><span class="grey">Every bid is opened.</span>`,
+            `Bidding closes.<br><span class="grey">Most bids open themselves.</span>`,
             120,
             110,
             1700
@@ -725,6 +727,11 @@ ${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => `<rect data-k="pil${i}" x="${120 + i * 200
           O(K(s.sv, "bond"), seg(lt, 4.3, 4.4));
           O(K(s.sv, "tray"), rise(lt, 3.6));
           O(K(s.sv, "lbl"), rise(lt, 4.9));
+          O(K(s.sv, "beacon"), rise(lt, 0.2));
+          const pulse = (lt % 1.6) / 1.6;
+          O(K(s.sv, "r1"), (1 - pulse) * seg(lt, 0.6, 0.9));
+          O(K(s.sv, "r2"), (1 - ((lt + 0.5) % 1.6) / 1.6) * seg(lt, 0.9, 1.2));
+          O(K(s.sv, "keeper"), rise(lt, 1.2));
         }
       );
 
@@ -969,11 +976,11 @@ ${q("A", 4, 130, 1, C.i)}${q("B", 4, 1790, -1, C.c)}`
             `${floor(820)}
 <rect x="120" y="780" width="1680" height="40" fill="${C.s2}"/><rect data-k="fill" x="120" y="780" width="0" height="40" fill="${C.i}"/><rect data-k="head" x="120" y="780" width="40" height="40" fill="${C.c}"/>
 ${Array.from({ length: 10 }, (_, i) => `<rect x="${120 + (i + 1) * 168 - 2}" y="830" width="4" height="22" fill="${C.i2}"/>`).join("")}
-<text x="120" y="890" font-size="22" fill="${C.i2}">DAY 0</text><text x="1800" y="890" text-anchor="end" font-size="22" fill="${C.i2}">MATURITY · DAY 90</text>
+<text x="120" y="890" font-size="22" fill="${C.i2}">DAY 0</text><text x="1800" y="890" text-anchor="end" font-size="22" fill="${C.i2}">MATURITY · DAY 91</text>
 <g data-k="cal" transform="translate(1600 300)">${CAL(200)}</g>
 <g data-k="pa">${person("pa", "A")}</g><g data-k="pb">${person("pb", "B")}</g>
-<g transform="translate(120 920)"><rect width="780" height="120" fill="${C.r}"/><text x="30" y="44" font-size="20" fill="${C.i2}" font-weight="600">MR A KNOWS HIS COST</text><text x="30" y="96" font-size="40" fill="${C.i}" style="font-family:'Mona Sans';font-weight:600;font-stretch:112%">4.82 % · 12,050 USDC</text></g>
-<g transform="translate(1020 920)"><rect width="780" height="120" fill="${C.r}"/><text x="30" y="44" font-size="20" fill="${C.i2}" font-weight="600">MR B KNOWS HIS RETURN</text><text x="30" y="96" font-size="40" fill="${C.c}" style="font-family:'Mona Sans';font-weight:600;font-stretch:112%">4.82 % · 12,050 USDC</text></g>`
+<g transform="translate(120 920)"><rect width="780" height="120" fill="${C.r}"/><text x="30" y="44" font-size="20" fill="${C.i2}" font-weight="600">MR A KNOWS HIS COST</text><text x="30" y="96" font-size="40" fill="${C.i}" style="font-family:'Mona Sans';font-weight:600;font-stretch:112%">4.82 % · 12,184 USDC</text></g>
+<g transform="translate(1020 920)"><rect width="780" height="120" fill="${C.r}"/><text x="30" y="44" font-size="20" fill="${C.i2}" font-weight="600">MR B KNOWS HIS RETURN</text><text x="30" y="96" font-size="40" fill="${C.c}" style="font-family:'Mona Sans';font-weight:600;font-stretch:112%">4.82 % · 12,184 USDC</text></g>`
           );
           const h = head(
             el,
@@ -989,7 +996,7 @@ ${Array.from({ length: 10 }, (_, i) => `<rect x="${120 + (i + 1) * 168 - 2}" y="
           const p = seg(lt, 0.6, dur - 0.5);
           K(s.sv, "fill").setAttribute("width", 1640 * p);
           K(s.sv, "head").setAttribute("x", 120 + 1640 * p);
-          K(s.sv, "calnum").textContent = Math.round(p * 90);
+          K(s.sv, "calnum").textContent = Math.round(p * 91);
           const x = 140 + 1600 * p;
           pose(s.sv, "pa", x + 20, 780, 0.62, {
             walk: p > 0 && p < 1 ? lt * 12 : 0,
@@ -1011,12 +1018,12 @@ ${Array.from({ length: 10 }, (_, i) => `<rect x="${120 + (i + 1) * 168 - 2}" y="
             `${floor(900)}
 <g transform="translate(780 520)">${VAULT(360)}</g>
 <g data-k="pa">${person("pa", "A")}</g><g data-k="pb">${person("pb", "B")}</g>
-<g data-k="bag"><rect width="170" height="130" fill="${C.c}"/><rect x="10" y="10" width="150" height="110" fill="none" stroke="${C.c3}" stroke-width="4"/><text x="85" y="58" text-anchor="middle" font-size="18" fill="#fff" font-weight="600">1,012,050</text><text x="85" y="88" text-anchor="middle" font-size="16" fill="${C.c3}" font-weight="600">USDC</text></g>
+<g data-k="bag"><rect width="170" height="130" fill="${C.c}"/><rect x="10" y="10" width="150" height="110" fill="none" stroke="${C.c3}" stroke-width="4"/><text x="85" y="58" text-anchor="middle" font-size="18" fill="#fff" font-weight="600">1,012,184</text><text x="85" y="88" text-anchor="middle" font-size="16" fill="${C.c3}" font-weight="600">USDC</text></g>
 <g data-k="bill">${TBILL(150, "T-BILLS")}</g>
 <g data-k="cl">${CLAIM(180)}</g>
-<g data-k="bag2"><rect width="170" height="130" fill="${C.c}"/><rect x="10" y="10" width="150" height="110" fill="none" stroke="${C.c3}" stroke-width="4"/><text x="85" y="58" text-anchor="middle" font-size="18" fill="#fff" font-weight="600">1,012,050</text><text x="85" y="88" text-anchor="middle" font-size="16" fill="${C.c3}" font-weight="600">USDC</text></g>
-<g data-k="noteA" transform="translate(120 300)"><text font-size="22" fill="${C.i2}" font-weight="600">MR A REPAYS</text><text y="50" font-size="34" fill="${C.i}" style="font-family:'Mona Sans';font-weight:560;font-stretch:108%">1,000,000 + 12,050 interest</text><text y="96" font-size="22" fill="${C.i2}" font-weight="600">AND GETS HIS COLLATERAL BACK</text></g>
-<g data-k="noteB" transform="translate(1800 300)"><text text-anchor="end" font-size="22" fill="${C.i2}" font-weight="600">MR B REDEEMS HIS CLAIMS</text><text text-anchor="end" y="50" font-size="34" fill="${C.c}" style="font-family:'Mona Sans';font-weight:560;font-stretch:108%">1,012,050 USDC</text><text text-anchor="end" y="96" font-size="22" fill="${C.i2}" font-weight="600">90 DAYS · ACTUAL/360 · EXAMPLE</text></g>`
+<g data-k="bag2"><rect width="170" height="130" fill="${C.c}"/><rect x="10" y="10" width="150" height="110" fill="none" stroke="${C.c3}" stroke-width="4"/><text x="85" y="58" text-anchor="middle" font-size="18" fill="#fff" font-weight="600">1,012,184</text><text x="85" y="88" text-anchor="middle" font-size="16" fill="${C.c3}" font-weight="600">USDC</text></g>
+<g data-k="noteA" transform="translate(120 300)"><text font-size="22" fill="${C.i2}" font-weight="600">MR A REPAYS</text><text y="50" font-size="34" fill="${C.i}" style="font-family:'Mona Sans';font-weight:560;font-stretch:108%">1,000,000 + 12,184 interest</text><text y="96" font-size="22" fill="${C.i2}" font-weight="600">AND GETS HIS COLLATERAL BACK</text></g>
+<g data-k="noteB" transform="translate(1800 300)"><text text-anchor="end" font-size="22" fill="${C.i2}" font-weight="600">MR B REDEEMS HIS CLAIMS</text><text text-anchor="end" y="50" font-size="34" fill="${C.c}" style="font-family:'Mona Sans';font-weight:560;font-stretch:108%">1,012,184 USDC</text><text text-anchor="end" y="96" font-size="22" fill="${C.i2}" font-weight="600">91 DAYS · ACTUAL/360 · EXAMPLE</text></g>`
           );
           const h = head(el, `At maturity.`, 120, 110, 1700);
           return { sv, h };
@@ -1062,6 +1069,57 @@ ${Array.from({ length: 10 }, (_, i) => `<rect x="${120 + (i + 1) * 168 - 2}" y="
           O(K(s.sv, "bag2"), seg(lt, 6.1, 6.3));
           O(K(s.sv, "noteA"), rise(lt, 1.6));
           O(K(s.sv, "noteB"), rise(lt, 6.4));
+        }
+      );
+
+      scene(
+        "vault",
+        9,
+        (el) => {
+          const slot = (i) =>
+            `<g data-k="slot${i}" transform="translate(${1180 + i * 210} 610)"><rect width="180" height="180" fill="${C.paper}" stroke="${C.i}" stroke-width="4"/><rect width="180" height="40" fill="${C.i}"/><text x="90" y="28" text-anchor="middle" font-size="18" fill="${C.g}" font-weight="600">AUCTION</text><text x="90" y="82" text-anchor="middle" font-size="36" fill="${C.i}" style="font-family:'Mona Sans';font-weight:600">DAY ${i + 1}</text></g>`;
+          const sv = stage(
+            el,
+            `${floor(900)}
+<g transform="translate(620 470)"><rect width="380" height="420" fill="${C.i}"/><rect x="30" y="30" width="320" height="44" fill="${C.gr}"/><text x="50" y="61" font-size="22" fill="${C.g}" font-weight="600">LEND VAULT</text><g transform="translate(110 110)">${MARK(160, C.g)}</g><text x="40" y="330" font-size="18" fill="${C.i3}" font-weight="600">EARNING IN BLEND</text><rect x="40" y="350" width="300" height="14" fill="${C.gr}"/><rect data-k="grow" x="40" y="350" width="0" height="14" fill="${C.c}"/><text data-k="apy" x="40" y="398" font-size="20" fill="${C.g}" font-weight="600">WHILE IT WAITS</text></g>
+<g data-k="pb">${person("pb", "B")}</g>
+<g data-k="cash">${COIN(90, "USDC")}</g>
+${[0, 1, 2].map(slot).join("")}
+<g data-k="e0">${ENV(130, C.c, "")}</g><g data-k="e1">${ENV(130, C.c, "")}</g><g data-k="e2">${ENV(130, C.c, "")}</g>
+<g data-k="cal" transform="translate(1180 560)"><text font-size="22" fill="${C.i2}" font-weight="600">SEALED OFFERS, ON THE CALENDAR</text></g>`
+          );
+          const h = head(
+            el,
+            `Between auctions,<br><span class="grey">waiting dollars keep earning.</span>`,
+            120,
+            110,
+            1700
+          );
+          return { sv, h };
+        },
+        (s, lt) => {
+          show(s.h, rise(lt, 0.1), 30, 8);
+          pose(s.sv, "pb", 330, 900, 0.9, {
+            ar: lerp(0, 80, oC(seg(lt, 0.8, 1.3))) * (1 - seg(lt, 2.4, 2.8)),
+            blink: blinkAt(lt, 2),
+          });
+          const a = ioC(seg(lt, 1.2, 2.6));
+          K(s.sv, "cash").setAttribute(
+            "transform",
+            `translate(${lerp(420, 760, a)} ${lerp(600, 640, a) - Math.sin(a * Math.PI) * 160}) scale(${lerp(1, 0.6, a)})`
+          );
+          O(K(s.sv, "cash"), seg(lt, 1.1, 1.2) * (1 - seg(lt, 2.5, 2.7)));
+          K(s.sv, "grow").setAttribute("width", 300 * ioC(seg(lt, 2.8, 6.0)));
+          O(K(s.sv, "cal"), rise(lt, 4.0));
+          for (let i = 0; i < 3; i++) {
+            O(K(s.sv, "slot" + i), rise(lt, 4.2 + i * 0.25));
+            const e = ioC(seg(lt, 5.0 + i * 0.6, 6.2 + i * 0.6));
+            K(s.sv, "e" + i).setAttribute(
+              "transform",
+              `translate(${lerp(900, 1205 + i * 210, e)} ${lerp(560, 702, e) - Math.sin(e * Math.PI) * 180}) scale(${lerp(0.5, 1, e)})`
+            );
+            O(K(s.sv, "e" + i), seg(lt, 4.9 + i * 0.6, 5.0 + i * 0.6));
+          }
         }
       );
 
@@ -1171,10 +1229,10 @@ ${Array.from({ length: 10 }, (_, i) => `<rect x="${120 + (i + 1) * 168 - 2}" y="
             el,
             `${floor(1000)}
 <g transform="translate(360 220)"><rect width="1200" height="520" fill="${C.i}"/><rect x="24" y="24" width="1152" height="472" fill="${C.dk}"/>
-<text x="60" y="84" font-size="20" fill="#A7A9B3" font-weight="600">90 DAY TERM RATE · ON CHAIN</text><text data-k="rv" x="60" y="170" font-size="84" fill="${C.g}" style="font-family:'Mona Sans';font-weight:600;font-stretch:112%">4.82 %</text>
+<text x="60" y="84" font-size="20" fill="#A7A9B3" font-weight="600">91 DAY TERM RATE · ON CHAIN</text><text data-k="rv" x="60" y="170" font-size="84" fill="${C.g}" style="font-family:'Mona Sans';font-weight:600;font-stretch:112%">4.82 %</text>
 <g transform="translate(-360 -190)"><path data-k="rp" d="${d}" fill="none" stroke="${C.g}" stroke-width="5" transform="translate(0 150)"/><rect data-k="rl" x="1140" y="${Y(4.82) + 141}" width="18" height="18" fill="${C.c}"/></g>
 <text x="60" y="460" font-size="18" fill="#A7A9B3">EACH STEP IS ONE AUCTION · SAMPLE</text>
-<g transform="translate(840 60)"><text font-size="20" fill="#A7A9B3" font-weight="600">READ IT</text><text y="44" font-size="22" fill="${C.g}">term_rate(90)</text><text y="78" font-size="22" fill="${C.c2}">→ 482 bp</text><text y="130" font-size="22" fill="${C.g}">GET /v1/rates/90</text><text y="164" font-size="22" fill="${C.c2}">→ "4.82"</text></g></g>
+<g transform="translate(840 60)"><text font-size="20" fill="#A7A9B3" font-weight="600">READ IT</text><text y="44" font-size="22" fill="${C.g}">term_rate(91)</text><text y="78" font-size="22" fill="${C.c2}">→ 482 bp</text><text y="130" font-size="22" fill="${C.g}">GET /v1/rates/91</text><text y="164" font-size="22" fill="${C.c2}">→ "4.82"</text></g></g>
 ${viewers}`
           );
           const h = head(el, `A term rate anyone can read.`, 120, 112, 1700);

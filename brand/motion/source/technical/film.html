@@ -154,7 +154,7 @@
         }
         if (title) {
           chapter++;
-          n = $("div", "abs mono", el, String(chapter).padStart(2, "0") + " / 16");
+          n = $("div", "abs mono", el, String(chapter).padStart(2, "0") + " / 17");
           place(n, 1680, 132, 140);
           n.style.cssText += "text-align:right;font-size:18px;color:#6B6E7A";
         }
@@ -270,7 +270,8 @@ ${box(770, 360, 380, 130, "Locker", "collateral · series · repay", 4.0, { tag:
 ${box(1320, 330, 380, 70, "Claim token · series 1", "", 6.6, { ty: 44, fs: 20 })}${box(1340, 410, 380, 70, "Claim token · series 2", "", 6.9, { ty: 44, fs: 20 })}${box(1360, 490, 380, 70, "Claim token · series n", "", 7.2, { ty: 44, fs: 20 })}
 ${box(770, 640, 380, 130, "Oracle guard", "prices every asset", 9.2, { tag: C.warn })}
 ${box(220, 640, 380, 130, "Rate feed", "publishes term rates", 11.6, { tag: C.c2 })}
-${box(1320, 700, 380, 130, "Timelock", "owns privileged changes", 14.2, { tag: C.loss })}
+${box(220, 820, 380, 130, "Lend vault", "waiting cash in Blend", 13.8, { tag: C.c2 })}
+${box(1320, 700, 380, 130, "Timelock", "owns privileged changes", 16.4, { tag: C.loss })}
 ${arrow(
   [
     [600, 425],
@@ -298,7 +299,7 @@ ${arrow(
     [410, 640],
   ],
   12.0
-)}${label(425, 575, "RATE RECORD", 12.2, C.g3, 14)}
+)}${label(425, 575, "CLEARED RATES", 12.2, C.g3, 14)}
 ${arrow(
   [
     [1510, 700],
@@ -334,7 +335,7 @@ ${arrow(
         `
 <rect data-t=".3" x="660" y="250" width="600" height="160" fill="${C.p}" stroke="${C.c2}" stroke-width="2"/>${label(960, 320, "STELLAR", 0.3, C.g, 22, "middle", 600)}${label(960, 356, "USANCE CONTRACTS · EVENTS", 0.3, C.g2, 16, "middle")}
 ${box(120, 560, 420, 150, "Indexer", "every event, kept for good", 2.4, { tag: C.c2 })}${box(120, 780, 420, 120, "Postgres", "event archive · tables", 4.4, { fill: C.bg })}
-${box(750, 560, 420, 150, "API", "read only · OpenAPI", 7.4, { tag: C.g })}${box(750, 780, 420, 120, "Apps · integrators", "", 8.6, { fill: C.bg })}
+${box(750, 560, 420, 150, "API", "history · faucet · OpenAPI", 7.4, { tag: C.g })}${box(750, 780, 420, 120, "Apps · integrators", "", 8.6, { fill: C.bg })}
 ${box(1380, 560, 420, 150, "Keeper", "calls what is due", 10.0, { tag: C.warn })}
 ${arrow(
   [
@@ -567,7 +568,7 @@ ${box(1300, 660, 500, 150, "Obligation opens", "repurchase price, due at maturit
         `
 <g data-t=".6"><rect x="120" y="270" width="1680" height="230" fill="${C.p}"/><text x="160" y="330" font-size="18" fill="${C.g2}" font-weight="600">SIMPLE INTEREST · ACTUAL/360</text>
 <text x="160" y="410" font-size="50" fill="${C.g}" style="font-family:'Mona Sans';font-weight:600;font-stretch:112%">interest = principal × r × days ⁄ 360</text>
-<text x="160" y="466" font-size="20" fill="${C.c2}">e.g. 1,000,000 × 4.82 % × 90 ⁄ 360 = 12,050 USDC · no interest index needed</text></g>
+<text x="160" y="466" font-size="20" fill="${C.c2}">e.g. 1,000,000 × 4.82 % × 91 ⁄ 360 = 12,184 USDC · no interest index needed</text></g>
 <g data-t="7.2"><rect x="120" y="560" width="820" height="380" fill="${C.p}"/><text x="160" y="616" font-size="18" fill="${C.loss}" font-weight="600">ROUNDS UP</text><text x="160" y="690" font-size="40" fill="${C.g}" style="font-family:'Mona Sans';font-weight:600">debt</text><text x="160" y="740" font-size="18" fill="${C.g2}">repurchase price · obligations</text><path d="M760 860V680M700 740L760 680L820 740" fill="none" stroke="${C.loss}" stroke-width="10"/></g>
 <g data-t="9.4"><rect x="980" y="560" width="820" height="380" fill="${C.p}"/><text x="1020" y="616" font-size="18" fill="${C.gain}" font-weight="600">ROUNDS DOWN</text><text x="1020" y="690" font-size="40" fill="${C.g}" style="font-family:'Mona Sans';font-weight:600">claims · refunds</text><text x="1020" y="740" font-size="18" fill="${C.g2}">what the protocol pays out</text><path d="M1620 680V860M1560 800L1620 860L1680 800" fill="none" stroke="${C.gain}" stroke-width="10"/></g>`
       );
@@ -705,9 +706,9 @@ ${bars}${label(120, 940, "CLEARED AUCTIONS IN THE LOOKBACK · WIDTH = VOLUME · 
         "Governance: slow by design",
         "Usance ADR 2026-12-21 timelock · README, Testnet governance transactions",
         `
-${box(120, 380, 360, 130, "Propose", "admin queues a change", 0.8, { tag: C.g })}
+${box(120, 380, 360, 130, "Propose", "proposer queues a change", 0.8, { tag: C.g })}
 <rect x="540" y="438" width="760" height="14" fill="${C.p2}"/><rect data-k="w" x="540" y="438" width="0" height="14" fill="${C.g}"/><rect data-k="wh" x="540" y="438" width="14" height="14" fill="${C.c}"/>
-${label(540, 420, "WAITS IN PUBLIC · 2 DAYS ON MAINNET", 2.4, C.g2, 17, "start", 600)}
+${label(540, 420, "WAITS IN PUBLIC · 2 DAYS ON THE LIVE NETWORK", 2.4, C.g2, 17, "start", 600)}
 ${box(1360, 380, 440, 130, "Execute", "only after the delay", 5.2, { tag: C.gain })}
 ${box(700, 640, 440, 130, "Guardian", "separate keys", 6.8, { tag: C.loss })}
 ${arrow(
@@ -740,7 +741,7 @@ ${box(1360, 640, 440, 130, "Pause", "the market, at once", 9.4, { tag: C.warn })
       scene(
         "t_pq",
         "Post-quantum ready",
-        "NIST FIPS 204 (ML-DSA) · OpenZeppelin Stellar smart accounts · Usance ADRs post-quantum accounts, hybrid admin",
+        "NIST FIPS 204 (ML-DSA) · OpenZeppelin Stellar smart accounts · Usance ADRs post-quantum accounts, hybrid control keys",
         `
 <g data-t="1.0"><rect x="120" y="300" width="760" height="300" fill="${C.p}"/><text x="150" y="350" font-size="18" fill="${C.g2}" font-weight="600">USER SMART ACCOUNT</text><text x="150" y="430" font-size="44" fill="${C.g}" style="font-family:'Mona Sans';font-weight:600">signs with ML-DSA</text><text x="150" y="490" font-size="20" fill="${C.c2}">lends and borrows · no contract change</text><text x="150" y="560" font-size="16" fill="${C.g3}">TESTED WITH REAL SIGNATURES</text></g>
 <g data-t="9.0"><rect x="1040" y="300" width="760" height="420" fill="${C.p}"/><text x="1070" y="350" font-size="18" fill="${C.g2}" font-weight="600">USANCE CONTROL KEYS · BOTH REQUIRED</text>
@@ -753,6 +754,15 @@ ${box(1360, 640, 440, 130, "Pause", "the market, at once", 9.4, { tag: C.warn })
             K(s.sv, "v").setAttribute("width", 710 * ioC(seg(lt, 14.0, 15.4)));
           },
         }
+      );
+
+      scene(
+        "t_desk",
+        "The Desk",
+        "usance-p.vercel.app/desk · Stellar Wallets Kit 2.8.0 · usance/apps/web · recorded on Stellar Testnet",
+        `<rect data-t=".3" x="324" y="244" width="1272" height="720" fill="${C.p}" stroke="${C.p2}" stroke-width="2"/>
+${label(960, 610, "THE LIVE DESK ON TESTNET", 0.3, C.g3, 18, "middle", 600)}`,
+        { len: 40 }
       );
 
       {
@@ -773,8 +783,8 @@ ${box(1360, 640, 440, 130, "Pause", "the market, at once", 9.4, { tag: C.warn })
           "",
           `<g data-t=".2"><g transform="translate(${x0} ${base - (xh * k) / 2 - M / 2})">${MARK(M, C.g)}</g>${GLYPHS.glyphs.map((g) => `<path d="${g.d}" fill="${C.g}" transform="translate(${x0 + M + gap * k - b[0] * k + g.x * k} ${base}) scale(${k})"/>`).join("")}</g>
 <g data-t="1.2"><rect x="880" y="508" width="14" height="14" fill="${C.c}"/><text x="906" y="522" font-size="22" fill="${C.g}" font-weight="600">LIVE ON TESTNET</text></g>
-${["CONTRACTS · usance/contracts", "API · /v1 · OpenAPI", "TERM RATE · term_rate(tenor)"].map((t, i) => `<g data-t="${2.4 + i * 0.5}"><rect x="${270 + i * 470}" y="620" width="440" height="100" fill="${C.p}"/><text x="${294 + i * 470}" y="678" font-size="19" fill="${C.g}" font-weight="600">${t}</text></g>`).join("")}
-${label(960, 800, "AUCTION · CBSIH55C74QVX7PF2LFAVSXTEATHKDY2QN42E743NHCIZZ4AZGZHYQHH", 3.6, C.g2, 17, "middle")}`,
+${["DESK · usance-p.vercel.app/desk", "API · /v1 · OpenAPI", "TERM RATE · term_rate(tenor)"].map((t, i) => `<g data-t="${2.4 + i * 0.5}"><rect x="${270 + i * 470}" y="620" width="440" height="100" fill="${C.p}"/><text x="${294 + i * 470}" y="678" font-size="19" fill="${C.g}" font-weight="600">${t}</text></g>`).join("")}
+${label(960, 800, "AUCTION · CD3GLZ3CVZRWWFF4GXASVITFDK3CTHARDCDQLWZN5STXJX43MZFSCX73", 3.6, C.g2, 17, "middle")}`,
           { tail: 2.8 }
         );
       }

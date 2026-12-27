@@ -9,19 +9,19 @@
   ],
   [
     "t_arch",
-    "On chain, Usance is a suite of Soroban smart contracts, written in Rust. The auction runs bidding and clearing. The locker holds collateral, opens each loan series, and mints its claim token. An oracle guard prices every asset. A rate feed publishes term rates. And a timelock owns every privileged change."
+    "On chain, Usance is a suite of Soroban smart contracts, written in Rust. The auction runs bidding and clearing. The locker holds collateral, opens each loan series, and mints its claim token. An oracle guard prices every asset. A rate feed publishes term rates. A lend vault keeps lenders' waiting cash in Blend. And a timelock owns every privileged change."
   ],
   [
     "t_off",
-    "Off chain, three services read the chain and act on it. An indexer archives every event in Postgres, because public R P C nodes keep events for about a week. A read only A P I serves that history. And a keeper calls the permissionless functions on time. None of them holds user funds, and anyone can run their own."
+    "Off chain, three services read the chain and act on it. An indexer archives every event in Postgres, because public R P C nodes keep events for about a week. An A P I serves that history, and runs the test net collateral faucet. And a keeper opens calendar auctions, reveals time locked bids, clears, settles, and starts liquidations, all through permissionless functions. None of them holds users' funds, and anyone can run their own."
   ],
   [
     "t_phases",
-    "Every auction moves through fixed phases, bounded by ledger timestamps. Announced. Commit. Reveal. Then cleared, or failed, if too little volume matched."
+    "Each market runs on a fixed calendar, and every auction moves through fixed phases, bounded by ledger timestamps. Announced. Commit. Reveal. Then cleared, or failed, if too little volume matched."
   ],
   [
     "t_commit",
-    "To commit, a bidder submits an amount, and a commitment. That is a sha two fifty six hash of the rate and a random salt, bound to the bidder, the auction, the contract, and the network, so a copied or replayed commitment is worthless. Amounts are public. Only the rate stays hidden."
+    "To commit, a bidder submits an amount, and a commitment. That is a sha two fifty six hash of the rate and a random salt, bound to the bidder, the auction, the contract, and the network, so a copied or replayed commitment is worthless. Amounts are public. Only the rate stays hidden. A bid may also carry its rate time locked to the drand beacon round that follows the close, so anyone can reveal it then."
   ],
   [
     "t_bond",
@@ -61,14 +61,18 @@
   ],
   [
     "t_gov",
-    "Governance is slow by design. Every privileged change waits in a public timelock, two days on mainnet, and a separate guardian can cancel it, or pause the market at once."
+    "Governance is slow by design. Every privileged change waits in a public timelock, two days on the live network, and a separate guardian can cancel it, or pause the market at once."
   ],
   [
     "t_pq",
     "Usance is ready for post quantum accounts. Smart accounts that sign with M L D S A, the N I S T standard, work with no contract change. Usance's own control keys need both an Ed twenty five five nineteen signature, and an M L D S A signature."
   ],
   [
+    "t_desk",
+    "People use all of this through the Desk. It connects any Stellar wallet through the Stellar Wallets Kit. Every order is previewed with the contracts' own arithmetic, rounding included, and every transaction is tracked step by step, from simulation and signature to its record in the indexer. Lending and borrowing each have their own flow, and the whole market is visible: activity, auction history, term rates, and liquidations."
+  ],
+  [
     "t_close",
-    "Usance is open source, and now live, on testnet. Read the contracts, query the A P I, and build on the rate."
+    "Usance is open source, and now live, on testnet. Get test funds from the faucet, read the contracts, query the A P I, and build on the rate."
   ]
 ]
