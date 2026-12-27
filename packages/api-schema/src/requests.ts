@@ -33,3 +33,9 @@ export const salesQuery = z.object({
   limit,
   cursor,
 });
+
+export const faucetBody = z.object({
+  address: z.string().refine((value) => StrKey.isValidEd25519PublicKey(value), {
+    message: "not a Stellar account address",
+  }),
+});

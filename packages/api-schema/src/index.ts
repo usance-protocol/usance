@@ -199,6 +199,11 @@ export const vaultLender = z.object({
 
 export const problem = z.object({ error: z.object({ code: z.string(), message: z.string() }) });
 
+export const faucetGrant = z.object({
+  hash: z.string(),
+  assets: z.array(z.object({ code: z.string(), amount: integer })),
+});
+
 export function page<T extends z.ZodType>(item: T) {
   return z.object({ items: z.array(item), next: z.string().nullable() });
 }
@@ -208,6 +213,7 @@ export type AuctionSummary = z.infer<typeof auctionSummary>;
 export type AuctionDetail = z.infer<typeof auctionDetail>;
 export type Order = z.infer<typeof order>;
 export type Rate = z.infer<typeof rate>;
+export type FaucetGrant = z.infer<typeof faucetGrant>;
 export type Sale = z.infer<typeof sale>;
 export type Series = z.infer<typeof series>;
 export type Account = z.infer<typeof account>;

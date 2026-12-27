@@ -16,6 +16,7 @@ import {
   auctionDetail,
   auctionSummary,
   calendar,
+  faucetGrant,
   market,
   page,
   problem,
@@ -30,6 +31,7 @@ import {
 import {
   addressParam,
   auctionsQuery,
+  faucetBody,
   idParam,
   pageQuery,
   salesQuery,
@@ -37,12 +39,16 @@ import {
   queuedQuery,
   vaultClaimsQuery,
 } from "@usance/api-schema/requests";
+import type { Faucet } from "../ports/faucet.js";
 import type { Reads } from "../ports/reads.js";
 
 export interface HttpOptions {
   origins: string[];
   requestsPerMinute: number;
   logLevel: "silent" | "info" | "warn" | "error";
+  trustProxy?: boolean;
+  faucet?: Faucet | null;
+  faucetPerMinute?: number;
 }
 
 const failure = (code: string, message: string) => ({ error: { code, message } });
@@ -52,18 +58,19 @@ export async function buildApp(reads: Reads, options: HttpOptions): Promise<Fast
     logger: { level: options.logLevel },
     bodyLimit: 1_024,
     connectionTimeout: 10_000,
-    requestTimeout: 10_000,
+    requestTimeout: 30_000,
+    trustProxy: options.trustProxy ?? false,
   });
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
 
-  await app.register(cors, { origin: options.origins, methods: ["GET"] });
+  await app.register(cors, { origin: options.origins, methods: ["GET", "POST"] });
   await app.register(rateLimit, { max: options.requestsPerMinute, timeWindow: "1 minute" });
   await app.register(swagger, {
     openapi: {
       info: {
         title: "Usance API",
-        description: "Read-only history of the Usance market.",
+        description: "History of the Usance market, and the Testnet collateral faucet.",
         version: "1.0.0",
       },
     },
@@ -186,6 +193,36 @@ export async function buildApp(reads: Reads, options: HttpOptions): Promise<Fast
       schema: { params: addressParam, response: { 200: vaultLender } },
     },
     async (request) => reads.vaultLender(request.params.address)
+  );
+
+  api.post(
+    "/v1/faucet",
+    {
+      schema: {
+        body: faucetBody,
+        response: { 200: faucetGrant, 409: problem, 429: problem, 502: problem, 503: problem },
+      },
+      config: { rateLimit: { max: options.faucetPerMinute ?? 6, timeWindow: "1 minute" } },
+    },
+    async (request, reply) => {
+      const faucet = options.faucet ?? null;
+      if (faucet === null) {
+        return reply.code(503).send(failure("faucet_off", "the faucet is not running here"));
+      }
+      let grant;
+      try {
+        grant = await faucet.grant(request.body.address, request.ip);
+      } catch (error) {
+        request.log.error({ err: error }, "faucet grant failed");
+        return reply
+          .code(502)
+          .send(failure("chain_failed", "Testnet did not accept the grant; try again shortly"));
+      }
+      if (grant.kind === "refused") {
+        return reply.code(grant.status).send(failure(grant.code, grant.message));
+      }
+      return { hash: grant.hash, assets: grant.assets };
+    }
   );
 
   api.get("/health", { schema: { hide: true } }, async (_request, reply) => {
