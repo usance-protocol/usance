@@ -7,7 +7,7 @@ import { NAV_WITH_INSTITUTIONS } from "./nav";
 
 const SOCIAL: { brand: Brand; href: string; label: string }[] = [
   { brand: "github", href: "https://github.com/usance-protocol/usance", label: "GitHub" },
-  { brand: "youtube", href: "https://youtu.be/qqXx-rpBMJA", label: "YouTube" },
+  { brand: "youtube", href: "https://youtu.be/YZh8cNmQJ3A", label: "YouTube" },
 ];
 
 export function Footer() {
