@@ -1,41 +1,161 @@
-# Usance
+<div align="center">
 
-A repo auction market on Stellar. Borrowers lock tokenized collateral and borrow USDC for a fixed term at a fixed rate; the rate is set by a sealed-bid auction in which every matched borrower and lender gets the same rate.
+<pre>
+██    ██ ███████  █████  ███    ██  ██████ ███████
+██    ██ ██      ██   ██ ████   ██ ██      ██
+██    ██ ███████ ███████ ██ ██  ██ ██      █████
+██    ██      ██ ██   ██ ██  ██ ██ ██      ██
+ ██████  ███████ ██   ██ ██   ████  ██████ ███████
+</pre>
+
+<strong>Fixed-rate, fixed-term repo auctions on Stellar.</strong><br>
+Borrow USDC against tokenized treasuries at one rate, set by a sealed-bid auction.
+
+</div>
+
+[![CI](https://github.com/usance-protocol/usance/actions/workflows/ci.yml/badge.svg)](https://github.com/usance-protocol/usance/actions/workflows/ci.yml)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](./LICENSE)
+[![Network: Stellar Testnet](https://img.shields.io/badge/Network-Stellar%20Testnet-2F5BFF)](https://stellar.expert/explorer/testnet)
+[![Not audited](https://img.shields.io/badge/Audit-not%20yet-B42F18)](./SECURITY.md)
+
+[![Stellar Soroban](https://img.shields.io/badge/Stellar-Soroban%20SDK%2030.1-000000?logo=stellar&logoColor=white)](https://developers.stellar.org/docs/build/smart-contracts/overview)
+[![Rust](https://img.shields.io/badge/Rust-1.91-000000?logo=rust&logoColor=white)](https://www.rust-lang.org)
+[![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)](https://nextjs.org)
+[![Node.js](https://img.shields.io/badge/Node.js-26-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org)
+
+Usance is a fixed-rate, fixed-term lending market on Stellar, built as a repo: a borrower hands over tokenized collateral, receives USDC, and buys the collateral back at a fixed price on a fixed date. The rate is not quoted by anyone. It comes out of a sealed-bid auction in which every matched lender and borrower gets the same rate.
 
 In trade finance, usance is the agreed time allowed to pay a bill.
 
-> **Status: in development, Stellar Testnet only, not audited.** Nothing here is ready for real funds.
+> **Status: Stellar Testnet only, not audited.** Every token is a test token; nothing here uses real money.
 
-## What is built so far
+## What Usance does
 
-| Part                                                                                                                                                                                                                                 | State                                                                                                                                                                                        |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Repository, tooling and standards                                                                                                                                                                                                    | Done                                                                                                                                                                                         |
-| Contract libraries: interest maths, order tree, clearing rule                                                                                                                                                                        | Done, tested                                                                                                                                                                                 |
-| Auction contract: commit, reveal, clear, settle, refund                                                                                                                                                                              | Done, tested; on Testnet                                                                                                                                                                     |
-| Sealed rates for future slots, automatic reveal by drand timelock                                                                                                                                                                    | Done, tested; checked against drand's own `tle`                                                                                                                                              |
-| Daily 7-day auctions, calendars up to 183 days ahead                                                                                                                                                                                 | Done, tested                                                                                                                                                                                 |
-| Lend vault: lender cash earns in Blend between auctions, BLND passed through per lender                                                                                                                                              | Done, tested against Blend's Testnet code; not audited                                                                                                                                       |
-| Testnet stand-ins for USDY, USDM1 and BENJI, priced by a Testnet-only value feed                                                                                                                                                     | Done, tested                                                                                                                                                                                 |
-| Claim token, locker: repay, collateral, liquidation, redemption                                                                                                                                                                      | Done, tested; on Testnet                                                                                                                                                                     |
-| Oracle guard: median of independent sources                                                                                                                                                                                          | Done, tested; on Testnet                                                                                                                                                                     |
-| Rate feed                                                                                                                                                                                                                            | Done, tested; on Testnet                                                                                                                                                                     |
-| Post-quantum accounts: ML-DSA wallets work with no contract change                                                                                                                                                                   | Tested with real signatures                                                                                                                                                                  |
-| Hybrid admin: ML-DSA verifier for OpenZeppelin smart accounts                                                                                                                                                                        | Done, tested; on Testnet, not audited                                                                                                                                                        |
-| Timelock: admin changes wait, guardian can cancel                                                                                                                                                                                    | Done, tested; on Testnet, not audited                                                                                                                                                        |
-| TypeScript SDK: generated contract clients, sealed-bid hashing, timelock-sealed rates                                                                                                                                                | Done, tested                                                                                                                                                                                 |
-| Indexer: permanent event archive in Postgres, tables folded from it                                                                                                                                                                  | Running on the OVH server, following Testnet                                                                                                                                                 |
-| Keeper: clears, settles, refunds, records rates, liquidates, pays rent, reveals sealed rates, runs the vault                                                                                                                         | Running on the OVH server against Testnet                                                                                                                                                    |
-| API: read-only history of auctions, rates, accounts, sales and vault positions                                                                                                                                                       | Running at https://148.113.179.65/v1                                                                                                                                                         |
-| Brand kit and design system ([`brand/`](brand/), [design system](docs/design-system.md))                                                                                                                                             | Done; ADR accepted                                                                                                                                                                           |
-| Web app: landing, How it works, Institutions, Security, Auctions, Rates, Liquidations, Accounts, What is live (with live contract state), Brand kit, legal drafts and the Desk (wallets, orders, loans, vault, tracked transactions) | In progress; landing, institutions, how it works and What is live read Testnet; the auction, rate, liquidation and account pages read the history API; the Desk signs with the user's wallet |
-| Whitepaper at `/whitepaper`; docs site at `/docs` (Fumadocs, static search)                                                                                                                                                          | Whitepaper Draft 0.2 published; concept and security pages written                                                                                                                           |
+Lending protocols on Stellar today offer floating rates: the cost of a loan, and the return on a deposit, can change at any moment. Usance offers the other kind of loan, the one treasuries and money markets run on: a known rate for a known term.
 
-This table is updated in the same change that moves a row.
+- **Borrowers** hold tokenized real-world assets and want USDC for a set period without selling them. They lock the asset as collateral and owe a fixed amount at maturity.
+- **Lenders** hold USDC and want a set return for a set period. They receive claim tokens that redeem for principal plus interest at maturity, and can hold or transfer them meanwhile.
+- **Auctions** set the rate. Orders are sealed, so no one can see a rate and bid around it. After bidding closes the rates are revealed, and the contract clears the single rate at which the most lending and borrowing match. Everyone matched, on both sides, gets that rate.
+- **Safeguards** protect lenders. Collateral is held by a contract, priced through an oracle guard, and kept above a maintenance margin. A loan that falls below it, or is not repaid in time, has its collateral sold in a falling-price auction, and the proceeds repay the lenders.
+- **A public term rate** comes out of the auctions. The rate feed records every cleared auction and publishes a term rate for each length that any contract or app can read.
+
+On Testnet, 13 markets run: CETES, tUSDY, tBENJI and tUSDM1 as collateral, each for 7 days (an auction every day) and for 28 and 91 days (an auction every week), plus a 1-day tUSDM1 market used for testing. Every market lends Blend's test USDC.
+
+**Try it:** the **[Desk](https://usance-p.vercel.app/desk)** connects a Stellar wallet, lends and borrows in the live Testnet auctions, and shows the whole market. The **[Testnet guide](https://usance-p.vercel.app/desk/testnet)** hands out test XLM, USDC and collateral.
+
+**Read:** the **[docs](https://usance-p.vercel.app/docs)** (every [contract](https://usance-p.vercel.app/docs/testnet/contracts) and [token](https://usance-p.vercel.app/docs/testnet/tokens) on Testnet), the **[whitepaper](https://usance-p.vercel.app/whitepaper)** and the history **[API](https://148.113.179.65/openapi.json)**.
+
+**Watch:** [how Usance works](https://youtu.be/YZh8cNmQJ3A) and the [technical overview](https://youtu.be/0-WVjHsLt0w).
+
+## How a loan works
+
+1. **Commit.** Lenders and borrowers send sealed orders: an amount and a hidden rate. Borrowers lock collateral against the auction's rate cap, and every order posts a small reveal bond.
+2. **Reveal.** After bidding closes, each rate is revealed. An order sealed to the drand time beacon is revealed by the keeper, so its owner need not return.
+3. **Clear.** The contract finds the single rate where lending and borrowing meet, and fills orders at that rate.
+4. **Settle.** Borrowers receive USDC. Lenders receive SEP-41 claim tokens.
+5. **Repay.** Borrowers repay before the repurchase window closes and take their collateral back. A loan below its maintenance margin, or not repaid, is closed by a falling-price sale of its collateral.
+
+Each cleared auction is recorded by the rate feed, which publishes a public term rate for 7, 28 and 91 days.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph WEB["Web · Next.js on Vercel"]
+        SITE["Site, docs, whitepaper"]
+        DESK["Desk<br/>Stellar Wallets Kit"]
+    end
+    subgraph CHAIN["Stellar Testnet · Soroban"]
+        AUC["Auction"]
+        LOCK["Locker<br/>claim tokens"]
+        ORA["Oracle guard"]
+        FEED["Rate feed"]
+        VAULT["Lend vault"]
+        TL["Timelock<br/>guardian"]
+        BLEND["Blend pool"]
+    end
+    subgraph SVC["Services · OVH, Docker"]
+        IDX["Indexer"]
+        PG[("Postgres")]
+        API["API<br/>history, faucet"]
+        KEEP["Keeper"]
+    end
+    DESK -- "signed by the user's wallet" --> AUC
+    DESK --> LOCK
+    DESK --> VAULT
+    DESK --> API
+    SITE --> API
+    AUC --> LOCK
+    LOCK --> ORA
+    FEED -- "reads cleared auctions" --> AUC
+    VAULT --> BLEND
+    VAULT --> AUC
+    TL -. "owns" .-> AUC
+    IDX -- "events" --> PG
+    API --> PG
+    KEEP -- "opens, reveals, clears, settles, liquidates" --> AUC
+    KEEP --> LOCK
+    KEEP -- "records rates" --> FEED
+    CHAIN -. "events" .-> IDX
+```
+
+The contracts are written in Rust with the Soroban SDK. The indexer keeps every contract event in Postgres, because public RPC nodes keep events for about a week. The API serves that history and runs the Testnet collateral faucet. The keeper calls the permissionless functions on time. None of the services holds users' funds. See [`docs/architecture.md`](docs/architecture.md).
+
+## What works today
+
+Everything below is implemented, tested and running on Stellar Testnet. None of it has been independently audited.
+
+### Contracts (Soroban, Rust)
+
+| Contract            | What it does                                                                                                                                                                                                                                                                               |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Auction             | Takes sealed orders with a reveal bond, reveals them, clears one uniform rate, settles fills and refunds the rest. Runs one-off auctions and fixed calendars per market.                                                                                                                   |
+| Locker              | Holds collateral, opens a loan series for each cleared auction and mints its SEP-41 claim token. Handles repayment, adding and withdrawing collateral, redemption at maturity, and falling-price collateral sales.                                                                         |
+| Oracle guard        | Prices each token from its configured sources (SEP-40 and Chainlink feeds), requires a quorum, drops stale or diverging readings and bounds the price with a cap or a band. On Testnet, USDC uses two sources with a quorum of two; CETES uses one; the stand-ins use the test value feed. |
+| Rate feed           | Records each cleared auction and publishes a volume-weighted term rate per loan length.                                                                                                                                                                                                    |
+| Lend vault          | Keeps lenders' waiting USDC in Blend's Testnet pool, queues their sealed offers for coming auctions and passes Blend's BLND rewards through to each lender.                                                                                                                                |
+| Timelock            | Owns every contract. Each privileged change waits 120 ledgers on Testnet, and a guardian can cancel it or pause at once.                                                                                                                                                                   |
+| Governance accounts | The proposer, backup and guardian are smart accounts that need both an Ed25519 and an ML-DSA-65 signature for every action.                                                                                                                                                                |
+| Test value feed     | Prices the Testnet stand-ins. It refuses to run on any other network.                                                                                                                                                                                                                      |
+
+### Sealed bids
+
+- A commitment is a SHA-256 hash of the rate and a salt, bound to the owner, the auction, the contract and the network, so a copied or replayed commitment is worthless.
+- An order can carry its rate time-locked to the drand quicknet round at the close; the keeper reveals it then, so the owner need not return. This is checked against drand's own `tle` tool.
+- Wallets that sign with ML-DSA work with no contract change; a test takes one through a whole loan.
+
+### Services (TypeScript, on an OVH server in Docker)
+
+| Service | What it does                                                                                                                                                                                                           |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Indexer | Archives every contract event in Postgres and folds the tables the API serves.                                                                                                                                         |
+| API     | Serves auctions, orders, rates, sales, accounts and vault positions at [`https://148.113.179.65/v1`](https://148.113.179.65/openapi.json), and runs the Testnet collateral faucet (`POST /v1/faucet`).                 |
+| Keeper  | Opens calendar auctions, reveals time-locked orders, clears, settles, refunds, records rates, starts and restarts collateral sales, runs the vault and extends contract storage, all through permissionless functions. |
+
+None of the services holds users' funds. The database is backed up every night, encrypted, and test-restored every week.
+
+### Web app (Next.js, on Vercel)
+
+- **Desk:** connects xBull, LOBSTR, Albedo, Hana, Varial, Ledger and MetaMask through the Stellar Wallets Kit. Separate Lend and Borrow flows place sealed orders with a live preview computed from the contracts' own arithmetic. It manages loans (repay, add or withdraw collateral), redeems claims, runs the lend vault, buys collateral from open sales, and adds missing assets to the wallet. Every transaction shows seven tracked steps, from preparation to its record in the indexer. Market pages show live activity, auction history, term rates and liquidations.
+- **Testnet guide:** test XLM from Friendbot, test USDC from Blend, and 1,000 each of tUSDY, tBENJI and tUSDM1 from the faucet, once a day.
+- **Site:** how it works, institutions, security, the public auction, rate and liquidation record, and What is live, all reading Testnet or the API.
+- **Docs and whitepaper:** concepts, security, and every Testnet contract and token.
+
+### Proven end to end on Testnet
+
+Test runs drive the real contracts with the Desk's own code, and check every balance to the unit:
+
+- Sealed lending and borrowing orders, cancellation, automatic reveal by the keeper, clearing and settlement.
+- Adding and withdrawing collateral, partial and full repayment with the collateral returned.
+- Vault deposit, queued and cancelled offers, withdrawal and the BLND claim.
+- Buying collateral from an open sale.
+- A new account taking test collateral from the faucet.
 
 ## On Testnet
 
-Deployed on 25 Dec 2026 by `scripts/testnet/deploy.sh`, `deploy-vault.sh`, `stand-ins.sh`, `rate-feed.sh` and `markets.sh`, built with Stellar CLI 30.1.0, and every instance and code entry extended 120 days ahead. Every change by the admin goes through the timelock, which waits 120 ledgers (about ten minutes) on Testnet and two days on the live network; the guardian can cancel it meanwhile. Usance's Testnet USDC is Blend's test USDC, which Blend's faucet hands out ([decision](docs/adr/ADR-2026-12-25-testnet-blend-pool.md)). Testers get 1,000 each of the tUSDY, tBENJI and tUSDM1 stand-ins from the Desk's Testnet guide, once a day, through the API's faucet ([decision](docs/adr/ADR-2026-12-26-testnet-faucet.md)); the docs list every contract and token under [Testnet](apps/web/content/docs/testnet). Twelve markets run: CETES, tUSDY, tBENJI and tUSDM1, each for 7 days (an auction every day) and 28 and 91 days (every week). A redeployment gives new IDs, and these tables change with it.
+Deployed on 25 Dec 2026 by `scripts/testnet/deploy.sh`, `deploy-vault.sh`, `stand-ins.sh`, `rate-feed.sh` and `markets.sh`, built with Stellar CLI 30.1.0, and every instance and code entry extended 120 days ahead. Every change by the admin goes through the timelock, which waits 120 ledgers (about ten minutes) on Testnet and two days on the live network; the guardian can cancel it meanwhile. Usance's Testnet USDC is Blend's test USDC, which Blend's faucet hands out ([decision](docs/adr/ADR-2026-12-25-testnet-blend-pool.md)). Testers get 1,000 each of the tUSDY, tBENJI and tUSDM1 stand-ins from the Desk's Testnet guide, once a day, through the API's faucet ([decision](docs/adr/ADR-2026-12-26-testnet-faucet.md)); the docs list every contract and token under [Testnet](apps/web/content/docs/testnet). Thirteen markets run: CETES, tUSDY, tBENJI and tUSDM1, each for 7 days (an auction every day) and 28 and 91 days (every week), and a 1-day tUSDM1 market for testing. A redeployment gives new IDs, and these tables change with it.
 
 | Contract                                         | ID                                                                                                                                                                      |
 | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -71,7 +191,22 @@ Governance on Testnet, each proposal and cancellation signed with an Ed25519 and
 - The vault's cap is raised after the delay: [`28d953f5a444…`](https://stellar.expert/explorer/testnet/tx/28d953f5a444392cb355175b54bf9167fcb37e9d9b409afdd29446a61c5a7618)
 - Guardian pauses at once: [`5b85d3d16da2…`](https://stellar.expert/explorer/testnet/tx/5b85d3d16da2ca95ab2acccca8b294886830c09cb1fd0e3ee57dc80bb3e13a6a)
 
-## Requirements
+## Repository layout
+
+```
+apps/web/    the site, the docs, the whitepaper and the Desk (Next.js)
+contracts/   Soroban contracts and pure Rust libraries (Cargo workspace)
+packages/    the TypeScript SDK (contract clients, sealed-bid hashing) and the indexed store
+services/    the indexer, the keeper and the API
+deploy/ovh/  Docker images and compose for running the services
+brand/       logo, tokens, fonts, films and the YouTube kit
+docs/        product requirements, architecture, standards and decision records
+scripts/     preflight, checks and the Testnet scripts
+```
+
+## Running it locally
+
+### Prerequisites
 
 | Tool        | Version                                                                   |
 | ----------- | ------------------------------------------------------------------------- |
@@ -82,35 +217,31 @@ Governance on Testnet, each proposal and cancellation signed with an Ed25519 and
 | PostgreSQL  | 18, for the indexer and its tests                                         |
 | Docker      | for the keeper's local-network test in the full preflight                 |
 
-## Run it
+### Commands
 
 ```bash
-npm install -g pnpm   # once
-pnpm install     # tooling and git hooks
-pnpm test        # contract tests
-pnpm -r test     # TypeScript tests (the indexer's need Postgres, see CONTRIBUTING)
-pnpm build       # compile contracts to Wasm
-./scripts/preflight.sh
+npm install -g pnpm   # once; it switches to the pinned version
+pnpm install          # tooling and git hooks
+pnpm test             # contract tests
+pnpm -r test          # TypeScript tests (the indexer's need Postgres, see CONTRIBUTING)
+pnpm build            # compile contracts to Wasm
+pnpm --filter @usance/web dev   # the web app on http://localhost:3000
+./scripts/preflight.sh          # every gate, as CI runs it
 ```
 
-## Layout
+[`CONTRIBUTING.md`](CONTRIBUTING.md) covers the Testnet end-to-end runs, the services and the deploy.
 
-```
-contracts/   Soroban contracts and pure Rust libraries (Cargo workspace)
-packages/    the TypeScript SDK (contract clients, the sealed-bid hash) and the store (the indexed tables)
-services/    the indexer, the keeper and the read-only API
-deploy/ovh/  Docker images and compose for running them on the server
-docs/        product requirements, architecture, standards, decision records
-scripts/     preflight, checks and the Testnet scripts
-```
+## Documentation
 
-The apps are added as they are built. See [`docs/architecture.md`](docs/architecture.md).
+- [Docs](https://usance-p.vercel.app/docs): concepts, security, and the Testnet contracts and tokens
+- [Whitepaper](https://usance-p.vercel.app/whitepaper): every mechanism, with formulas and assumptions
+- [Product requirements](docs/prd/repo-auction-market.md), [architecture](docs/architecture.md), [engineering standards](docs/engineering-standards.md)
+- [Decision records](docs/adr/), each accepted by a maintainer before code is written
+- [Security policy](SECURITY.md)
 
 ## How this is built
 
-The design is in [`docs/prd/repo-auction-market.md`](docs/prd/repo-auction-market.md); every mechanism names the production system it follows. Decisions are recorded in [`docs/adr/`](docs/adr/) and accepted by a maintainer before code is written.
-
-AI coding tools are used under the rules in [`AGENTS.md`](AGENTS.md). Every change is reviewed, run and committed by a person.
+The design is in [`docs/prd/repo-auction-market.md`](docs/prd/repo-auction-market.md); every mechanism names the production system it follows. AI coding tools are used under the rules in [`AGENTS.md`](AGENTS.md). Every change is reviewed, run and committed by a person.
 
 ## Licence
 
