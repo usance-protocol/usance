@@ -1,0 +1,288 @@
+1
+00:00:00,000 --> 00:00:05,090
+In April this year, the biggest lending market in crypto ran out
+
+2
+00:00:05,090 --> 00:00:06,000
+of dollars.
+
+3
+00:00:06,000 --> 00:00:09,700
+For five days, lenders couldn't take their money out, and
+
+4
+00:00:09,700 --> 00:00:13,000
+borrowers paid 14%.
+
+5
+00:00:13,000 --> 00:00:17,000
+Nobody chose that rate, it just happened to them.
+
+6
+00:00:17,000 --> 00:00:20,000
+Here is what that looked like.
+
+7
+00:00:20,000 --> 00:00:26,270
+After the KelpDAO exploit on the 18th of April, more than
+
+8
+00:00:26,270 --> 00:00:30,000
+$6 billion left Aave within hours.
+
+9
+00:00:30,000 --> 00:00:38,000
+The USDC, USDT and ETH pools all hit 100% utilization.
+
+10
+00:00:38,000 --> 00:00:41,000
+Spark's head of strategy put it plainly.
+
+11
+00:00:41,000 --> 00:00:45,890
+Users couldn't withdraw, so they borrowed against their own
+
+12
+00:00:45,890 --> 00:00:48,000
+stuck deposits instead.
+
+13
+00:00:48,000 --> 00:00:52,000
+On a floating-rate pool, the rate is a curve.
+
+14
+00:00:52,000 --> 00:00:59,020
+Push utilization from 92% to 100%, and the borrowing
+
+15
+00:00:59,020 --> 00:01:03,000
+rate jumps from 4% to 14%.
+
+16
+00:01:03,000 --> 00:01:08,330
+Circle's chief economist then proposed raising that ceiling as
+
+17
+00:01:08,330 --> 00:01:10,000
+high as 50%.
+
+18
+00:01:10,000 --> 00:01:13,960
+This matters because the assets coming on-chain are fixed
+
+19
+00:01:13,960 --> 00:01:16,000
+income assets.
+
+20
+00:01:16,000 --> 00:01:21,000
+Treasury bills, government bonds, money market funds.
+
+21
+00:01:21,000 --> 00:01:28,000
+In the United States, fixed income is a $51 trillion market.
+
+22
+00:01:28,000 --> 00:01:32,000
+Floating-rate loans are about $1.6 trillion.
+
+23
+00:01:32,000 --> 00:01:37,500
+A treasurer can't borrow against a bond at a rate that changes
+
+24
+00:01:37,500 --> 00:01:39,000
+every block.
+
+25
+00:01:39,000 --> 00:01:44,120
+CoinDesk said it directly in October, fixed-rate lending is the
+
+26
+00:01:44,120 --> 00:01:49,000
+clearest growth lever for real-world assets on-chain.
+
+27
+00:01:49,000 --> 00:01:52,000
+And Stellar already holds the collateral.
+
+28
+00:01:52,000 --> 00:01:57,520
+More than $5 billion of tokenized assets, more than a tenth of
+
+29
+00:01:57,520 --> 00:01:59,000
+the world's total,
+
+30
+00:01:59,000 --> 00:02:06,000
+from issuers like Spiko, Franklin Templeton, Ondo, and Etherfuse.
+
+31
+00:02:06,000 --> 00:02:09,860
+But borrowing against them still means a rate that floats with
+
+32
+00:02:09,860 --> 00:02:12,000
+every deposit and withdrawal.
+
+33
+00:02:12,000 --> 00:02:18,800
+So we built Usance. A fixed rate for a fixed term, set by an
+
+34
+00:02:18,800 --> 00:02:21,000
+auction on Stellar.
+
+35
+00:02:21,000 --> 00:02:23,000
+It is a repo market.
+
+36
+00:02:23,000 --> 00:02:27,000
+A borrower locks tokenized collateral and receives USDC.
+
+37
+00:02:27,000 --> 00:02:32,120
+A lender supplies USDC and receives claim tokens that pay back
+
+38
+00:02:32,120 --> 00:02:35,000
+with interest after maturity.
+
+39
+00:02:35,000 --> 00:02:38,000
+The rate comes from a sealed-bid auction.
+
+40
+00:02:38,000 --> 00:02:40,000
+Everyone submits a hidden rate.
+
+41
+00:02:40,000 --> 00:02:46,570
+When bidding closes, the rates open, often by themselves,
+
+42
+00:02:46,570 --> 00:02:50,000
+through a public time beacon.
+
+43
+00:02:50,000 --> 00:02:54,600
+The contract finds the single rate where lending and borrowing
+
+44
+00:02:54,600 --> 00:02:59,000
+meet, and everyone matched gets the same rate.
+
+45
+00:02:59,000 --> 00:03:03,500
+Then nothing floats until the loan ends, and every auction
+
+46
+00:03:03,500 --> 00:03:05,000
+publishes its rate.
+
+47
+00:03:05,000 --> 00:03:10,000
+So Stellar gets a public term rate anyone can build on.
+
+48
+00:03:10,000 --> 00:03:13,000
+It is built the way institutions need it built.
+
+49
+00:03:13,000 --> 00:03:18,640
+Prices pass through an oracle guard that needs a quorum and
+
+50
+00:03:18,640 --> 00:03:21,000
+drops stale sources.
+
+51
+00:03:21,000 --> 00:03:25,750
+Every change waits in a public timelock with a guardian who
+
+52
+00:03:25,750 --> 00:03:27,000
+can stop it.
+
+53
+00:03:27,000 --> 00:03:32,040
+Our own control keys need both a classical and a post-quantum
+
+54
+00:03:32,040 --> 00:03:33,000
+signature.
+
+55
+00:03:33,000 --> 00:03:38,320
+A loan that falls below its margin is closed by a falling-price sale
+
+56
+00:03:38,320 --> 00:03:41,000
+that repays the lenders.
+
+57
+00:03:41,000 --> 00:03:47,870
+And an indexer, an API, and a keeper run all of it around the
+
+58
+00:03:47,870 --> 00:03:49,000
+clock.
+
+59
+00:03:49,000 --> 00:03:50,000
+Here it is live on Stellar Testnet. Connect a wallet such as
+
+60
+00:03:50,000 --> 00:03:59,000
+LOBSTR or xBull, get test funds and collateral from the faucet,
+
+61
+00:03:59,000 --> 00:04:03,000
+pick an auction, enter an amount and a rate.
+
+62
+00:04:03,000 --> 00:04:07,420
+And the preview shows exactly what you will lock and what comes
+
+63
+00:04:07,420 --> 00:04:11,000
+back, using the contract's own maths.
+
+64
+00:04:11,000 --> 00:04:16,830
+Every transaction is tracked step by step, and the whole market
+
+65
+00:04:16,830 --> 00:04:18,000
+is visible.
+
+66
+00:04:18,000 --> 00:04:24,000
+Activity, auction history, term rates and liquidations.
+
+67
+00:04:24,000 --> 00:04:29,000
+Usance is open source and live on Stellar Testnet today.
+
+68
+00:04:29,000 --> 00:04:35,030
+Thirteen markets with lending, borrowing, reveals, repayment,
+
+69
+00:04:35,030 --> 00:04:40,000
+the vault and collateral sales proven end-to-end on-chain.
+
+70
+00:04:40,000 --> 00:04:45,000
+It isn't audited yet and that's what comes next.
+
+71
+00:04:45,000 --> 00:04:50,000
+Usance. A fixed rate for a fixed term.
+
+72
+00:04:50,000 --> 00:04:55,000
+I'm Emmanuel, the founder of Usance. Thank you.
+

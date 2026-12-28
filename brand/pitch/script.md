@@ -4,8 +4,7 @@ About 4 minutes 30 seconds. You speak; the screen carries the evidence. Facts an
 
 **Layouts**
 
-- **FULL:** you fill the frame.
-- **CORNER:** you shrink to a rounded frame in the lower right (about 26% of the width, 48 px from the edges) while the screen shows the evidence. The change is a 0.6 s ease, never a cut.
+- **CORNER:** you sit in a square-cornered frame in the lower right (500 by 281 px, about 26% of the width, 48 px from the edges) for the whole film, while the screen carries the evidence.
 
 **Recording**
 
@@ -16,13 +15,13 @@ About 4 minutes 30 seconds. You speak; the screen carries the evidence. Facts an
 
 ---
 
-## 1. Hook (0:00 to 0:20) · FULL
+## 1. Hook (0:00 to 0:20) · CORNER
 
 **You say:**
 
 > In April this year, the biggest lending market in crypto ran out of dollars. For five days, lenders couldn't take their money out, and borrowers paid fourteen percent. Nobody chose that rate. It just happened to them.
 
-**Screen:** you, full frame. At "fourteen percent", a large "14%" fades in beside you, with "Aave USDC, April 2026" under it in small type.
+**Screen:** you in the corner. The headline "The biggest lending market in crypto ran out of dollars." fills the frame, then three figures land in turn: 100% utilization, 5 days at the ceiling, 14% the maximum borrow rate. "Nobody chose that rate." closes it.
 
 ## 2. The problem, in the records (0:20 to 1:10) · CORNER
 
@@ -63,13 +62,13 @@ About 4 minutes 30 seconds. You speak; the screen carries the evidence. Facts an
 
 **Screen:** a counter climbing to $4.1B at 30 September 2026, "more than 6× a year earlier", then on to "$5B+, early November 2026"; then the issuers' names in a row; then "12.7% of all tokenized RWAs" and "42% of tokenized non-US government debt". Each figure carries "Stellar Development Foundation, Q3 2026 report" in small type.
 
-## 5. The turn (2:05 to 2:15) · FULL
+## 5. The turn (2:05 to 2:15) · CORNER
 
 **You say:**
 
 > So we built Usance. One fixed rate, for a fixed term, set by an auction, on Stellar.
 
-**Screen:** you, full frame; the Usance mark and "One fixed rate. One fixed term." fade in beside you.
+**Screen:** you in the corner. The Usance mark, then "One fixed rate. One fixed term." in large type, then "Set by an auction · on Stellar".
 
 ## 6. How it works (2:15 to 3:05) · CORNER
 
@@ -91,7 +90,7 @@ About 4 minutes 30 seconds. You speak; the screen carries the evidence. Facts an
 
 **Screen:** the contract suite diagram from the technical film, each part lighting up as you name it: oracle guard, timelock and guardian, Ed25519 plus ML-DSA, liquidation, indexer, API, keeper.
 
-## 8. Demo (3:35 to 4:10) · CORNER (smaller, 20%)
+## 8. Demo (3:35 to 4:10) · CORNER
 
 **You say:**
 
@@ -99,7 +98,7 @@ About 4 minutes 30 seconds. You speak; the screen carries the evidence. Facts an
 
 **Screen:** a fresh recording of the Desk: connect, the Testnet guide faucet, Lend, an order with the live preview, the seven-step tracker, Market activity, an auction's record. Large and crisp; your corner frame shrinks to make room.
 
-## 9. Where we are (4:10 to 4:25) · FULL
+## 9. Where we are (4:10 to 4:25) · CORNER
 
 **You say:**
 
@@ -107,7 +106,7 @@ About 4 minutes 30 seconds. You speak; the screen carries the evidence. Facts an
 >
 > Usance. A fixed rate, for a fixed term.
 
-**Screen:** you, full frame. Beside you: "Live on Stellar Testnet · 13 markets · open source", then the links usance-p.vercel.app and github.com/usance-protocol/usance, then the lockup.
+**Screen:** you in the corner. The lockup, "Live on Stellar Testnet · 13 markets · open source", the six steps proven on chain, "Not audited yet", the links usance-p.vercel.app and github.com/usance-protocol/usance, then "A fixed rate, for a fixed term."
 
 ---
 
