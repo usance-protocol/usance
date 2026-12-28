@@ -92,7 +92,7 @@ export function TxPanel({
           <span className="sr-only">, this transaction in the block explorer</span>
         </a>
       ) : null}
-      <div className="flex flex-col gap-2 sm:flex-row">
+      <div className="grid gap-2 sm:grid-flow-col sm:grid-cols-[minmax(0,1fr)] sm:auto-cols-max">
         {state.status === "idle" ? (
           <Button size="lg" full onClick={onStart} disabled={blocker !== null}>
             {blocker ?? idleLabel}

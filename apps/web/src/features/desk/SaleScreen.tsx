@@ -231,8 +231,9 @@ export function SaleScreen({ seriesId, saleId }: { seriesId: number; saleId: num
               </span>
             </div>
             <p className="text-small text-ink-2">
-              The price falls in steps; your order sets the current price as your limit, so it never
-              pays more.
+              The price falls one step every {series.params.liquidation.step} seconds. When you
+              confirm, the Desk checks the sale again at that moment, so your wallet signs the
+              current price; you never pay more than the price shown when you confirm.
             </p>
           </div>
           <dl className="flex flex-col border-t border-rule pt-2">

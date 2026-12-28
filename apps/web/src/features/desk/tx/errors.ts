@@ -82,8 +82,8 @@ export function explain(error: unknown, table: ErrorTable | null): string {
   if (/network|passphrase/i.test(text) && /mismatch|wrong|different/i.test(text)) {
     return "Your wallet is on another network. Switch it to Stellar Testnet and try again.";
   }
-  if (/scecInvalidAction/.test(text)) {
-    return "What your wallet approved no longer matched when the transaction ran, so nothing moved. Try again.";
+  if (/scecInvalidAction|Error\(Auth, InvalidAction\)/.test(text)) {
+    return "The figures changed after you reviewed them, so the network refused the transaction and nothing moved. On a collateral sale this happens when the price steps down. Start again to review the current figures.";
   }
   if (/txBadSeq|bad_seq/i.test(text)) {
     return "Another transaction from this account went first. Try again.";
