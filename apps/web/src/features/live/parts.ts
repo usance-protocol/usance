@@ -131,6 +131,12 @@ export const LEDGER: LedgerGroup[] = [
           "Sealed lending and borrowing orders with a live preview, reveals, collateral changes, repayment, redemption, the lend vault and collateral sales, all signed from your wallet.",
       },
       {
+        name: "Browser notifications",
+        state: "live",
+        detail:
+          "Switched on from the Desk, they tell you when your rate is revealed, an auction clears, a repayment deadline nears, claims can be redeemed or a sale starts on your collateral, while a Desk tab is open.",
+      },
+      {
         name: "Auction, rate and liquidation pages",
         state: "live",
         detail:
