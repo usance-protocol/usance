@@ -1,6 +1,6 @@
 # YouTube upload kit
 
-The two films live on YouTube, not in this repository. The video files stay on the machine that rendered them (`brand/motion/usance-explained-1080p.mp4` and `brand/motion/usance-technical-1080p.mp4`, ignored by git) and can be rendered again from `brand/motion/source/`.
+The films live on YouTube, not in this repository. The video files stay on the machine that rendered them (`brand/motion/usance-explained-1080p.mp4` and `brand/motion/usance-technical-1080p.mp4`, ignored by git) and can be rendered again from `brand/motion/source/`.
 
 For each upload: the video file, the thumbnail and the captions file below, then the title, description and settings as written here. Chapters work from the description: YouTube needs the first at 0:00, at least three, and each at least ten seconds long.
 
@@ -110,6 +110,58 @@ NIST FIPS 204 (ML-DSA)
 Stellar Wallets Kit
 
 The plain-language version: https://youtu.be/lwnTRb4XL7Q
+```
+
+## 3. The Usance pitch
+
+Published: https://youtu.be/TJd7nxrwE2A
+
+- File: `brand/pitch/usance-pitch-1080p.mp4` (4:58, 1920 by 1080, 30 fps), ignored by git; built from `brand/pitch/source/film.html` and the founder's recording
+- Thumbnail: `usance-pitch-thumbnail.png` (1280 by 720)
+- Captions: `usance-pitch.en.srt`, English
+- Category: Science & Technology. Audience: not made for kids.
+
+Title:
+
+```
+Usance: fixed-rate lending for real-world assets on Stellar
+```
+
+Description:
+
+```
+In April 2026, Aave's USDC pool hit 100% utilization. For five days lenders couldn't withdraw and borrowers paid the 14% maximum rate. Nobody chose that rate.
+
+Usance is a repo market on Stellar: one fixed rate, for a fixed term, set by a sealed-bid auction. Borrowers lock tokenized collateral and receive USDC. Lenders supply USDC and receive claim tokens that repay with interest after maturity. Every auction publishes its clearing rate, so Stellar gets a public term rate anyone can build on.
+
+In this pitch: the April 2026 records, why fixed income needs fixed rates on chain, why Stellar, how the auction works, what is built for institutions (oracle guard, timelock with a guardian, post-quantum control keys, falling-price collateral sales), and a demo of the Desk on Stellar Testnet.
+
+Try it on Stellar Testnet: https://usance-p.vercel.app/desk
+Get test funds: https://usance-p.vercel.app/desk/testnet
+Source code: https://github.com/usance-protocol/usance
+
+Usance is live on Stellar Testnet. It is not audited, and nothing on Testnet uses real funds.
+
+Sources shown in the film: CoinDesk (20 Apr and 21 Oct 2026), crypto.news (23 Apr 2026), monetsupply.eth on X (19 Apr 2026), Stellar Development Foundation, "Q3 2026: The rail, put to work" (16 Nov 2026).
+
+Chapters
+0:00 The biggest lending market ran out of dollars
+0:17 What happened, in the records
+1:10 Why real-world assets need fixed rates
+1:49 Why Stellar
+2:12 Usance, and how it works
+3:10 Built for institutions
+3:49 Demo on Stellar Testnet
+4:24 Where Usance is today
+
+How Usance works, in three minutes: https://youtu.be/lwnTRb4XL7Q
+Technical overview: https://youtu.be/NlsW-DfJMis
+```
+
+Tags:
+
+```
+Usance, Stellar, Soroban, fixed-rate lending, repo market, real-world assets, tokenized treasuries, USDC, DeFi, sealed-bid auction, term rate
 ```
 
 ## After upload

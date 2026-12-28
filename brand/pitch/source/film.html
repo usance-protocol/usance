@@ -142,7 +142,6 @@
         `<svg width="${s}" height="${s}" viewBox="0 0 48 48"><path d="M0 0H48V48H0V21H33V15H0Z" fill="${ink}"/><rect x="33" y="15" width="6" height="6" fill="${acc}"/></svg>`;
 
       const CORNER = { x: 1920 - 48 - 500, y: 1080 - 48 - 281, w: 500, h: 281 };
-      const SMALL = { x: 1920 - 40 - 384, y: 1080 - 40 - 216, w: 384, h: 216 };
 
       const scenes = [];
       const panels = [];
@@ -155,7 +154,7 @@
         );
         if (tone !== "none") {
           const fill = $("div", "fill", el);
-          const box = layout === "SMALL" ? SMALL : CORNER;
+          const box = CORNER;
           fill.style.clipPath = `path(evenodd, "M0 0H1920V1080H0Z M${box.x} ${box.y}H${box.x + box.w}V${box.y + box.h}H${box.x}Z")`;
           const edge = $("div", "abs", el);
           place(edge, box.x - 2, box.y - 2, box.w + 4, box.h + 4);
@@ -165,8 +164,8 @@
         const voice = DUR[id] || 0;
         const dur = Math.max(opts.len || 4, voice + (opts.tail ?? 1.0));
         const start = cursor;
-        if (PREVIEW && layout !== "FULL") {
-          const box = layout === "SMALL" ? SMALL : CORNER;
+        if (PREVIEW) {
+          const box = CORNER;
           const p = $(
             "div",
             "abs",
@@ -209,19 +208,48 @@
 
       scene(
         "p1",
-        "FULL",
-        "none",
+        "CORNER",
+        "dark",
         (el) => {
-          const c = $(
+          const kick = $("div", "abs mono", el, "April 2026 · Aave v3, USDC pool");
+          place(kick, 96, 120, 1180);
+          kick.style.cssText += `;font-size:22px;color:${C.i3}`;
+          const head = $(
             "div",
-            "abs callout",
+            "abs h",
             el,
-            `<div style="font-size:170px;font-weight:600;font-stretch:116%;letter-spacing:-.04em;line-height:.9;color:${C.g}">14%</div><div class="mono" style="font-size:20px;color:${C.c2};margin-top:14px">Aave USDC borrow rate · April 2026</div>`
+            `The biggest lending market in crypto <span style="color:${C.c2}">ran out of dollars.</span>`
           );
-          place(c, 96, 560);
-          return { c };
+          place(head, 96, 190, 1180);
+          head.style.fontSize = "92px";
+          const stats = $("div", "abs", el);
+          place(stats, 96, 560, 1180);
+          stats.style.cssText += ";display:flex;gap:64px";
+          stats.innerHTML = [
+            ["100%", "utilization: no dollars left to withdraw"],
+            ["5 days", "pinned at the ceiling"],
+            ["14%", "the maximum borrow rate"],
+          ]
+            .map(
+              ([v, t], i) =>
+                `<div data-s style="width:${[340, 400, 300][i]}px"><div style="white-space:nowrap;font-size:104px;font-weight:600;font-stretch:116%;letter-spacing:-.04em;line-height:1;color:${i === 2 ? C.loss : C.g}">${v}</div><div style="font-size:24px;line-height:1.3;color:${C.i3};margin-top:16px">${t}</div></div>`
+            )
+            .join("");
+          const end = $("div", "abs", el, "Nobody chose that rate.");
+          place(end, 96, 860, 1180);
+          end.style.cssText += `;font-size:44px;font-weight:600;font-stretch:112%;letter-spacing:-.02em;color:${C.g}`;
+          const src = source(el, "CoinDesk, Peter Gaffney, 21 Oct 2026");
+          return { kick, head, stats, end, src };
         },
-        (s, lt, d) => show(s.c, oE(seg(lt, d * 0.66, d * 0.66 + 0.8)))
+        (s, lt, d) => {
+          show(s.kick, seg(lt, 0.2, 0.8), 0);
+          show(s.head, oE(seg(lt, 0.4, 1.4)));
+          [...s.stats.querySelectorAll("[data-s]")].forEach((e, i) =>
+            show(e, oE(seg(lt, d * (0.3 + i * 0.12), d * (0.3 + i * 0.12) + 0.7)))
+          );
+          show(s.end, oE(seg(lt, d * 0.72, d * 0.72 + 0.7)));
+          show(s.src, seg(lt, 0.4, 1.0), 0);
+        }
       );
 
       scene(
@@ -415,19 +443,34 @@ ${["0%", "50%", "92%", "100%"].map((t, k) => `<text x="${[90, 550, 937, 1150][k]
 
       scene(
         "p5",
-        "FULL",
-        "none",
+        "CORNER",
+        "dark",
         (el) => {
-          const c = $(
+          const mark = $(
             "div",
-            "abs callout",
+            "abs",
             el,
-            `<div style="display:flex;align-items:center;gap:28px">${MARK(96, C.g)}<div style="font-size:56px;font-weight:600;font-stretch:116%;letter-spacing:-.03em;line-height:1">One fixed rate.<br><span style="color:${C.c2}">One fixed term.</span></div></div>`
+            `<div style="display:flex;align-items:center;gap:32px">${MARK(120, C.g)}<div style="font-size:80px;font-weight:600;font-stretch:116%;letter-spacing:-.035em">usance</div></div>`
           );
-          place(c, 96, 700);
-          return { c };
+          place(mark, 96, 160);
+          const line = $(
+            "div",
+            "abs h",
+            el,
+            `One fixed rate.<br><span style="color:${C.c2}">One fixed term.</span>`
+          );
+          place(line, 96, 400, 1200);
+          line.style.fontSize = "128px";
+          const sub = $("div", "abs mono", el, "Set by an auction · on Stellar");
+          place(sub, 96, 740, 1200);
+          sub.style.cssText += `;font-size:26px;color:${C.i3}`;
+          return { mark, line, sub };
         },
-        (s, lt) => show(s.c, oE(seg(lt, 0.8, 1.6))),
+        (s, lt, d) => {
+          show(s.mark, oE(seg(lt, 0.3, 1.1)));
+          show(s.line, oE(seg(lt, d * 0.3, d * 0.3 + 0.8)));
+          show(s.sub, oE(seg(lt, d * 0.6, d * 0.6 + 0.7)), 0);
+        },
         { tail: 1.2 }
       );
 
@@ -504,14 +547,14 @@ ${["0%", "50%", "92%", "100%"].map((t, k) => `<text x="${[90, 550, 937, 1150][k]
 
       scene(
         "p8",
-        "SMALL",
+        "CORNER",
         "light",
         (el) => {
-          mediaPanel(el, 64, 64, 1408, 792, "DESK, RECORDED ON STELLAR TESTNET");
+          mediaPanel(el, 64, 64, 1276, 718, "DESK, RECORDED ON STELLAR TESTNET");
           const t = $("div", "abs mono", el, "Live on Stellar Testnet · usance-p.vercel.app/desk");
-          place(t, 64, 890, 1408);
+          place(t, 64, 812, 1276);
           t.style.cssText += `;font-size:22px;color:${C.i2}`;
-          return { t, panels: [{ kind: "desk", x: 64, y: 64, w: 1408, h: 792 }] };
+          return { t, panels: [{ kind: "desk", x: 64, y: 64, w: 1276, h: 718 }] };
         },
         (s, lt) => show(s.t, seg(lt, 0.3, 0.9), 0),
         { len: 24 }
@@ -519,22 +562,66 @@ ${["0%", "50%", "92%", "100%"].map((t, k) => `<text x="${[90, 550, 937, 1150][k]
 
       scene(
         "p9",
-        "FULL",
-        "none",
+        "CORNER",
+        "dark",
         (el) => {
-          const c = $(
+          const lock = $(
             "div",
-            "abs callout",
+            "abs",
             el,
-            `<div style="display:flex;align-items:center;gap:24px">${MARK(72, C.g)}<div style="font-size:48px;font-weight:600;font-stretch:116%;letter-spacing:-.03em">usance</div></div>
-<div class="mono" style="font-size:22px;margin-top:22px;color:${C.g}">Live on Stellar Testnet · 13 markets · open source</div>
-<div style="font-size:26px;margin-top:18px;color:${C.c2}">usance-p.vercel.app</div>
-<div style="font-size:26px;margin-top:6px;color:${C.c2}">github.com/usance-protocol/usance</div>`
+            `<div style="display:flex;align-items:center;gap:28px">${MARK(96, C.g)}<div style="font-size:72px;font-weight:600;font-stretch:116%;letter-spacing:-.035em">usance</div></div>`
           );
-          place(c, 96, 600);
-          return { c };
+          place(lock, 96, 110);
+          const status = $(
+            "div",
+            "abs mono",
+            el,
+            "Live on Stellar Testnet · 13 markets · open source"
+          );
+          place(status, 96, 270, 1200);
+          status.style.cssText += `;font-size:26px;color:${C.g}`;
+          const proven = $("div", "abs", el);
+          place(proven, 96, 350, 1200);
+          proven.innerHTML =
+            `<div class="mono" style="font-size:20px;color:${C.i3}">Proven end to end on chain</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px 32px;margin-top:22px">` +
+            ["Lending", "Borrowing", "Reveals", "Repayment", "The lend vault", "Collateral sales"]
+              .map(
+                (t) =>
+                  `<div data-p style="display:flex;gap:16px;align-items:center;font-size:34px;font-weight:600"><span style="width:16px;height:16px;background:${C.c};display:inline-block"></span>${t}</div>`
+              )
+              .join("") +
+            `</div>`;
+          const next = $(
+            "div",
+            "abs",
+            el,
+            `Not audited yet. <span style="color:${C.i3}">The audit is what comes next.</span>`
+          );
+          place(next, 96, 610, 1200);
+          next.style.cssText += `;font-size:32px;font-weight:600;color:${C.g}`;
+          const links = $(
+            "div",
+            "abs",
+            el,
+            `<div style="font-size:30px;color:${C.c2}">usance-p.vercel.app</div><div style="font-size:30px;color:${C.c2};margin-top:10px">github.com/usance-protocol/usance</div>`
+          );
+          place(links, 96, 720, 1200);
+          const tag = $("div", "abs h", el, "A fixed rate, for a fixed term.");
+          place(tag, 96, 880, 1240);
+          tag.style.fontSize = "60px";
+          return { lock, status, proven, next, links, tag };
         },
-        (s, lt) => show(s.c, oE(seg(lt, 0.6, 1.4))),
+        (s, lt, d) => {
+          show(s.lock, oE(seg(lt, 0.2, 1.0)));
+          show(s.status, oE(seg(lt, 0.8, 1.5)), 0);
+          [...s.proven.querySelectorAll("[data-p]")].forEach((e, i) =>
+            show(e, oE(seg(lt, d * 0.18 + i * 0.5, d * 0.18 + i * 0.5 + 0.6)), 12)
+          );
+          show(s.proven.firstChild, seg(lt, d * 0.16, d * 0.16 + 0.5), 0);
+          show(s.next, oE(seg(lt, d * 0.45, d * 0.45 + 0.7)));
+          show(s.links, oE(seg(lt, d * 0.6, d * 0.6 + 0.7)));
+          show(s.tag, oE(seg(lt, d * 0.8, d * 0.8 + 0.8)));
+        },
         { tail: 2.5 }
       );
 
