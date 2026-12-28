@@ -780,7 +780,7 @@ const EVENTS: Record<string, { text: string; Icon: LucideIcon; kind: Kind; tone:
   Committed: { text: "Sealed order placed", Icon: Lock, kind: "orders", tone: "accent" },
   CommitCancelled: { text: "Order cancelled", Icon: XCircle, kind: "orders", tone: "plain" },
   Revealed: { text: "Order revealed", Icon: Eye, kind: "orders", tone: "accent" },
-  Voided: { text: "Order voided", Icon: Ban, kind: "orders", tone: "bad" },
+  Voided: { text: "Order set aside: collateral short", Icon: Ban, kind: "orders", tone: "warn" },
   AuctionCleared: { text: "Auction cleared", Icon: CircleCheck, kind: "outcomes", tone: "good" },
   AuctionFailed: { text: "Auction did not clear", Icon: XCircle, kind: "outcomes", tone: "bad" },
   AuctionCancelled: { text: "Auction cancelled", Icon: Ban, kind: "outcomes", tone: "plain" },

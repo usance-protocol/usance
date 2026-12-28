@@ -8,7 +8,7 @@ const STATUS: Record<string, { label: string; tone: Tone }> = {
   Committed: { label: "Sealed", tone: "plain" },
   Cancelled: { label: "Cancelled", tone: "plain" },
   Revealed: { label: "Revealed", tone: "accent" },
-  Voided: { label: "Not revealed", tone: "bad" },
+  Voided: { label: "Set aside", tone: "warn" },
   Refunded: { label: "Refunded", tone: "plain" },
   Settled: { label: "Settled", tone: "good" },
 };
@@ -24,7 +24,7 @@ const EVENTS: Record<string, string> = {
   AuctionCancelled: "Cancelled",
   Settled: "Order settled",
   Refunded: "Order refunded",
-  Voided: "Unrevealed order voided",
+  Voided: "Order set aside: collateral short at its rate",
 };
 
 function owner(address: string) {
