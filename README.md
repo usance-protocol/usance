@@ -206,9 +206,46 @@ docs/        product requirements, architecture, standards and decision records
 scripts/     preflight, checks and the Testnet scripts
 ```
 
-## Running it locally
+## How to run
 
-### Prerequisites
+**Without installing anything:** open the [Desk](https://usance-p.vercel.app/desk), get test XLM, USDC and collateral from the [Testnet guide](https://usance-p.vercel.app/desk/testnet), and lend or borrow in a live Testnet auction. Each day's 7-day auctions take orders until 14:00 UTC, reveal until 18:00 UTC and clear at 18:00 UTC.
+
+**The web app on your machine,** against the live Testnet contracts and the hosted API:
+
+```bash
+git clone https://github.com/usance-protocol/usance && cd usance
+npm install -g pnpm && pnpm install
+cp apps/web/.env.example apps/web/.env.local
+pnpm --filter @usance/web dev   # http://localhost:3000
+```
+
+| Variable                         | Value in `.env.example`               | What it is                                        |
+| -------------------------------- | ------------------------------------- | ------------------------------------------------- |
+| `USANCE_SITE_URL`                | `http://localhost:3000`               | The site's own address, for links and metadata    |
+| `USANCE_RPC_URL`                 | `https://soroban-testnet.stellar.org` | Stellar RPC used on the server                    |
+| `NEXT_PUBLIC_USANCE_API_URL`     | `https://148.113.179.65`              | The history API and faucet                        |
+| `NEXT_PUBLIC_USANCE_RPC_URL`     | `https://soroban-testnet.stellar.org` | Stellar RPC used by the Desk in the browser       |
+| `NEXT_PUBLIC_USANCE_HORIZON_URL` | `https://horizon-testnet.stellar.org` | Horizon, for the CETES quote on the Testnet guide |
+
+None of them is a secret. The hosted API only accepts browser requests from `http://localhost:3000` and the live site, so keep the port.
+
+**Check a real loan on chain.** Auction 19 (tUSDM1, 7 days) ran on Testnet from start to finish:
+
+| Step                                | Transaction                                                                                                                                                                                                                                                    |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Opened from the market's calendar   | [`4f8b5654a2c9…`](https://stellar.expert/explorer/testnet/tx/4f8b5654a2c95526b0669a9e76ae35d0c7f9f5c5048aef3a45c1c22adc405e12)                                                                                                                                 |
+| Sealed lending and borrowing orders | [`8402c205d203…`](https://stellar.expert/explorer/testnet/tx/8402c205d20349f6c979c57ccbb51c667fc532c400e3b20e7e7f03d5b695dfd0), [`ad42e611b20b…`](https://stellar.expert/explorer/testnet/tx/ad42e611b20be56db7b379224f9bede0084e0fc99662ba5c1a9233836ec62f1b) |
+| Both rates revealed by the keeper   | [`071fe6081c36…`](https://stellar.expert/explorer/testnet/tx/071fe6081c362b38acf1f6724a134040c822aaaa1ee2d9573028efe3f0c06fd9), [`6dad37c532bd…`](https://stellar.expert/explorer/testnet/tx/6dad37c532bd2a00300af79461e82094bf883fe8c5956168e60fbd51b42b2b6b) |
+| Cleared at 5.00%                    | [`8d029dd30060…`](https://stellar.expert/explorer/testnet/tx/8d029dd30060ec676386df6962c9c0f09a7a7f31cd951f9aade03a75f51a63e7)                                                                                                                                 |
+| Both orders settled                 | [`714fa028516d…`](https://stellar.expert/explorer/testnet/tx/714fa028516dbe1613ff2ff008613984543d71473cc9e417a16a323cc2236e2e), [`5ab67d1c569b…`](https://stellar.expert/explorer/testnet/tx/5ab67d1c569bf407817bf21892bfef045812ace82f46e0c63372c7e99246ea27) |
+
+Every order and step of it is also on the [auction's page](https://usance-p.vercel.app/desk/history/19).
+
+**What is a stand-in.** tUSDY, tBENJI and tUSDM1 are Testnet tokens we issue to stand in for Ondo's USDY, Franklin Templeton's BENJI and the Marshall Islands' USDM1, and they are priced by a test value feed set by the deployer's key. CETES is Etherfuse's real test token, priced by Reflector.
+
+### Everything else
+
+#### Prerequisites
 
 | Tool        | Version                                                                   |
 | ----------- | ------------------------------------------------------------------------- |
@@ -219,7 +256,7 @@ scripts/     preflight, checks and the Testnet scripts
 | PostgreSQL  | 18, for the indexer and its tests                                         |
 | Docker      | for the keeper's local-network test in the full preflight                 |
 
-### Commands
+#### Commands
 
 ```bash
 npm install -g pnpm   # once; it switches to the pinned version
