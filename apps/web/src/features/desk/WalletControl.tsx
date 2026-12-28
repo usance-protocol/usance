@@ -10,6 +10,7 @@ import { CopyButton } from "@/components/ui/CopyButton";
 import { notify } from "@/components/ui/Toaster";
 import { TESTNET } from "@/config/testnet";
 import { AssetMark } from "@/features/market";
+import { NotifySetting } from "./notify/NotifyControls";
 import { useWallet } from "./wallet/useWallet";
 import { fixedPoint, shortAddress } from "@/lib/format";
 import { deskKeys, readBalances, type Holding } from "./data";
@@ -140,6 +141,7 @@ export function WalletControl() {
               </div>
             ))}
           </dl>
+          <NotifySetting address={address} />
           <div className="flex flex-col gap-1 border-t border-rule p-2">
             <Link
               href="/desk/testnet"
