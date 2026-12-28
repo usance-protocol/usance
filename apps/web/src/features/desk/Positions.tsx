@@ -10,6 +10,7 @@ import { TESTNET, tokenOf } from "@/config/testnet";
 import { AssetMark, Countdown } from "@/features/market";
 import { fixedPoint, formatInteger, utcDay, utcTime } from "@/lib/format";
 import { phaseOf, type Phase } from "@/lib/phase";
+import { NotifyCard } from "./notify/NotifyControls";
 import { OrderAction } from "./OrderAction";
 import { RedeemAction } from "./RedeemAction";
 import {
@@ -48,7 +49,7 @@ const ORDER_STATUS: Record<string, string> = {
   Revealed: "Revealed",
   Settled: "Settled",
   Refunded: "Refunded",
-  Voided: "Not revealed",
+  Voided: "Set aside",
   Cancelled: "Cancelled",
 };
 
@@ -586,6 +587,7 @@ function Connected({ address }: { address: string }) {
 
   return (
     <div className="flex flex-col gap-6 sm:gap-8">
+      <NotifyCard address={address} />
       <Stats>
         <Stat
           label="USDC in wallet"

@@ -28,6 +28,7 @@ import { shortAddress } from "@/lib/format";
 import { useResume } from "./tx/useResume";
 import { ICON } from "./ui";
 import { useDeskTour } from "./useDeskTour";
+import { useDeskNotifications } from "./notify/useDeskNotifications";
 import { useWallet } from "./wallet/useWallet";
 import { WalletControl } from "./WalletControl";
 
@@ -305,6 +306,7 @@ export function DeskShell({ children }: { children: ReactNode }) {
   const wallet = useWallet();
   const [open, setOpen] = useState(false);
   useResume(wallet.address);
+  useDeskNotifications(wallet.address);
   return (
     <div className="flex min-h-dvh bg-ground">
       <div className="lg:w-[17rem] lg:shrink-0 lg:border-r lg:border-rule lg:bg-sunken">

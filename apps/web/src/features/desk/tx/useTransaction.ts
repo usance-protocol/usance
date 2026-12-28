@@ -8,6 +8,7 @@ import { simulationText } from "./failure";
 import { upsertLog } from "./log";
 import { sendSigned, waitConfirmed, waitRecorded } from "./network";
 import { IDLE, logged, reduce, toasted, type TxEvent, type TxState } from "./steps";
+import { noticeIfHidden } from "../notify/browser";
 import { showTxToast } from "./TxToast";
 
 export interface TxSpec<T> {
@@ -77,6 +78,16 @@ export function useTransaction<T>(address: string | null, spec: TxSpec<T>) {
       error: next.error,
     });
     if (toasted(next)) showTxToast(current.id, spec.label, next);
+    if (event.type === "done" || event.type === "fail")
+      noticeIfHidden(address, {
+        key: `tx:${current.id}`,
+        title: spec.label,
+        body:
+          event.type === "done"
+            ? "Confirmed on Stellar Testnet and recorded."
+            : "It did not go through. Open the Desk to see why.",
+        href: "/desk/activity",
+      });
   }
 
   function fail(error: unknown) {

@@ -1,0 +1,48 @@
+---
+title: Desk notifications
+description: Notices from your browser when your orders, loans and claims change, while a Desk tab is open.
+---
+
+An auction runs on a clock: orders close at 14:00 UTC, rates are revealed until 18:00 UTC, and the auction clears at 18:00 UTC. A loan then has a deadline to repay, and a lender has claims to redeem once the repayment window closes. Desk notifications tell you when any of this happens to your account, so you do not have to keep checking.
+
+## Turn them on
+
+1. Connect your wallet on the [Desk](/desk).
+2. Choose **Turn on** on the card at the top of Positions, or switch on **Browser notifications** in the account menu.
+3. Allow notifications when your browser asks.
+
+The choice is kept in this browser for the connected account. Switch it off from the same place at any time. If you blocked notifications for this site, the Desk says so; allow them in your browser's site settings, then turn them on again.
+
+## What you are told
+
+| Event                                     | When                                                                                                                                                    |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rate revealed                             | Your sealed rate was opened, by the keeper or by you                                                                                                    |
+| Reveal your rate                          | Reveals opened for an order you chose to reveal yourself, and again one hour before they close if it is still sealed; missing the window loses the bond |
+| Matched, or not matched                   | The auction cleared: your order was matched in full, in part, or not at all, with the clearing rate                                                     |
+| Did not clear                             | The auction failed or was cancelled, and everything came back to you                                                                                    |
+| Order set aside                           | At your revealed rate, your collateral was below what the loan needs, so the order left the auction; nothing is lost                                    |
+| Bond kept                                 | Your order was never revealed, so its bond was kept and the rest came back to you                                                                       |
+| Repay within 24 hours, then one hour left | Your loan's repayment window is about to close; after it, the collateral can be sold                                                                    |
+| Claims ready to redeem                    | The repayment window closed and you can redeem                                                                                                          |
+| Collateral on sale                        | A sale started on your loan's collateral                                                                                                                |
+| Transaction finished                      | A transaction you sent confirmed or failed while the tab was in the background                                                                          |
+
+Each notice names the auction or loan and opens the matching Desk page when you click it. Notices carry no amounts and no addresses, because they can appear on a locked or shared screen. When the Desk tab is in view, the same events appear as notices on the page instead.
+
+## How it works
+
+- Every 60 seconds the Desk reads your orders, the auctions they are in, your loans and claims, and open sales from the history API and the chain, the same data Positions shows.
+- It compares that reading with the previous one and raises a notice only for what changed or for a deadline it just passed. Opening the Desk after a gap does not replay old events.
+- Each notice is shown once. Two open Desk tabs share one record of what was shown.
+- Everything runs in your browser. Nothing is sent to a server, and nothing new is stored outside this browser.
+- A small service worker, registered only when you turn notices on, shows them and opens the Desk when one is clicked.
+
+## Limits
+
+- A Desk tab must be open, in the foreground or the background. With every Desk tab closed, nothing checks.
+- Browsers check a background tab about once a minute, so a notice can arrive up to a minute late.
+- Phones may stop checking a background tab altogether.
+- On iPhone and iPad, Safari shows web notifications only for a site added to the Home Screen.
+
+The decision behind this feature is recorded in [ADR-2026-12-28-desk-notifications](https://github.com/usance-protocol/usance/blob/main/docs/adr/ADR-2026-12-28-desk-notifications.md).
