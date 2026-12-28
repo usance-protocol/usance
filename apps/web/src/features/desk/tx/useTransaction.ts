@@ -38,6 +38,20 @@ function simulationProblem(
   return rpc.Api.isSimulationError(simulation) ? simulationText(simulation) : null;
 }
 
+export async function recheck<T>(
+  spec: TxSpec<T>,
+  address: string,
+  nowSeconds: number
+): Promise<contract.AssembledTransaction<T>> {
+  const tx = await spec.build(address, nowSeconds);
+  await tx.simulate({ restore: false });
+  const problem = simulationProblem(tx.simulation);
+  if (problem !== null) throw new Error(problem);
+  const refused = spec.refusal?.(tx.result) ?? null;
+  if (refused !== null) throw new Error(refused);
+  return tx;
+}
+
 export function useTransaction<T>(address: string | null, spec: TxSpec<T>) {
   const [state, dispatch] = useReducer(reduce, IDLE);
   const latest = useRef<TxState>(IDLE);
@@ -97,7 +111,7 @@ export function useTransaction<T>(address: string | null, spec: TxSpec<T>) {
 
   const submit = useMutation({
     mutationFn: async () => {
-      const tx = assembled.current;
+      let tx = assembled.current;
       if (tx === null || address === null) throw new Error("Prepare the transaction first.");
       go({ type: "advance", step: "sign" });
       spec.beforeSign?.(address, Math.floor((run.current?.at ?? 0) / 1000));
@@ -112,11 +126,9 @@ export function useTransaction<T>(address: string | null, spec: TxSpec<T>) {
         if (problem !== null) throw new Error(problem);
       } else if (spec.priceStep !== undefined) {
         await pause(waitForStep(spec.priceStep, Math.floor(Date.now() / 1000)));
-        await tx.simulate({ restore: false });
-        const problem = simulationProblem(tx.simulation);
-        if (problem !== null) throw new Error(problem);
-        const refused = spec.refusal?.(tx.result) ?? null;
-        if (refused !== null) throw new Error(refused);
+        tx = await recheck(spec, address, Math.floor(Date.now() / 1000));
+        assembled.current = tx;
+        setFee(tx.built === undefined ? null : BigInt(tx.built.fee));
       }
       await tx.sign();
       if (tx.signed === undefined) throw new Error("the wallet returned no signed transaction");

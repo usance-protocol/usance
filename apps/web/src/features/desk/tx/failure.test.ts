@@ -24,6 +24,9 @@ function contractEvent(code: number) {
   };
 }
 
+const AUTH_CHANGED =
+  "The figures changed after you reviewed them, so the network refused the transaction and nothing moved. On a collateral sale this happens when the price steps down. Start again to review the current figures.";
+
 describe("failureText", () => {
   it("names the failed operation from a real Testnet result", () => {
     expect(failureText(RESULT, [])).toBe(
@@ -37,9 +40,11 @@ describe("failureText", () => {
   it("explains the authorization mismatch from the real diagnostic event", () => {
     const text = failureText(RESULT, [AUTH_EVENT]);
     expect(text).toContain("(sceAuth scecInvalidAction)");
-    expect(explain(new Error(text), null)).toBe(
-      "What your wallet approved no longer matched when the transaction ran, so nothing moved. Try again."
-    );
+    expect(explain(new Error(text), null)).toBe(AUTH_CHANGED);
+  });
+
+  it("explains the authorization mismatch a re-check reports before anything is sent", () => {
+    expect(explain(new Error("HostError: Error(Auth, InvalidAction)"), null)).toBe(AUTH_CHANGED);
   });
 
   it("carries a contract error code through to the contract's own wording", () => {

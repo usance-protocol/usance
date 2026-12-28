@@ -1,4 +1,4 @@
-import { Keypair, TransactionBuilder } from "@stellar/stellar-sdk";
+import { Keypair, rpc, TransactionBuilder } from "@stellar/stellar-sdk";
 import { commitment, lendVault, locker, sealRate, newSalt } from "@usance/sdk";
 import { describe, expect, it } from "vitest";
 import { BROWSER_RPC_URL } from "@/config/api";
@@ -11,7 +11,7 @@ import { addTrustlines } from "@/features/desk/wallet/trustline";
 import { missingStandIns, requestStandIns, STAND_INS } from "@/features/desk/faucet";
 import { waitConfirmed } from "@/features/desk/tx/network";
 import { salePriceAt } from "@/lib/salePrice";
-import { waitForStep } from "@/features/desk/tx/useTransaction";
+import { recheck, waitForStep } from "@/features/desk/tx/useTransaction";
 import { historyApi } from "@/lib/history";
 import { fund, PASSPHRASE, refused, run, state, UNIT } from "./harness";
 
@@ -198,6 +198,58 @@ describe("the Desk's loan and vault actions on Stellar Testnet", () => {
       held(before.collateral[token]) + expected.collateral
     );
     expect(held(before.usdc) - held(after.usdc)).toBe(expected.paid);
+  });
+
+  it("checks a purchase again after the sale price steps down, so the wallet signs the current price", async () => {
+    const s = state();
+    await fund(s);
+    const me = Keypair.fromSecret(s.borrower).publicKey();
+    const sales = await historyApi.sales();
+    const sale = sales.find((item) => item.open && item.borrower !== me && BigInt(item.lot) > UNIT);
+    if (sale === undefined) throw new Error("no collateral sale is open on Testnet right now");
+    const series = await historyApi.series(sale.seriesId);
+    if (series === null) throw new Error(`series ${sale.seriesId} is missing`);
+    const step = { started: Number(sale.started), step: Number(series.params.liquidation.step) };
+    const priceAt = (at: number) =>
+      salePriceAt(
+        { top: BigInt(sale.top), started: Number(sale.started) },
+        {
+          cutBps: series.params.liquidation.cut_bps,
+          step: BigInt(series.params.liquidation.step),
+          tail: BigInt(series.params.liquidation.tail),
+          cuspBps: series.params.liquidation.cusp_bps,
+        },
+        at
+      );
+    await new Promise((done) => setTimeout(done, waitForStep(step, now())));
+    const reviewed = priceAt(now());
+    expect(reviewed.needsRestart).toBe(false);
+    const spec = {
+      label: "buy",
+      invalidate: [],
+      ...build.buy(sale.seriesId, sale.saleId, UNIT / BigInt(2), reviewed.value),
+    };
+    const stale = await spec.build(me, now());
+    await stale.simulate({ restore: false });
+    expect(stale.simulation !== undefined && !rpc.Api.isSimulationError(stale.simulation)).toBe(
+      true
+    );
+    const left = step.step - ((now() - step.started) % step.step);
+    await new Promise((done) => setTimeout(done, (left + 3) * 1000));
+    expect(priceAt(now()).value).toBeLessThan(reviewed.value);
+
+    await stale.simulate({ restore: false });
+    expect(
+      stale.simulation !== undefined && rpc.Api.isSimulationError(stale.simulation)
+        ? stale.simulation.error
+        : ""
+    ).toContain("Error(Auth, InvalidAction)");
+
+    const fresh = await recheck(spec, me, now());
+    expect(fresh.simulation !== undefined && !rpc.Api.isSimulationError(fresh.simulation)).toBe(
+      true
+    );
+    expect(fresh.built?.toXDR()).not.toBe(stale.built?.toXDR());
   });
 
   it("adds an asset to a new wallet the way the Desk's Add button does", async () => {
