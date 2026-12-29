@@ -12,6 +12,7 @@ import { fixedPoint, formatInteger, utcDay, utcTime } from "@/lib/format";
 import { phaseOf, type Phase } from "@/lib/phase";
 import { NotifyCard } from "./notify/NotifyControls";
 import { OrderAction } from "./OrderAction";
+import { orderNote } from "./orderNote";
 import { RedeemAction } from "./RedeemAction";
 import {
   deskKeys,
@@ -296,11 +297,7 @@ function OrdersPanel({
                     {fixedPoint(BigInt(order.amount), usdc.decimals ?? 7, 2)} USDC
                   </span>
                   <span className="text-ink-2">
-                    {order.rateTick !== null
-                      ? `at ${(order.rateTick / 100).toFixed(2)}%`
-                      : secret?.automatic
-                        ? "Sealed, reveals automatically"
-                        : "Sealed"}
+                    {orderNote(order, auction === undefined ? 0 : Number(auction.commitEnd), now)}
                   </span>
                   <span className="text-ink-2">{ORDER_STATUS[order.status] ?? order.status}</span>
                   {phase !== null &&
