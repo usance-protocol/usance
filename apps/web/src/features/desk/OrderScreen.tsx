@@ -617,14 +617,14 @@ function OrderForm({
             onConfirm={tx.confirm}
             onReset={restart}
             doneAction={
-              <div className="flex w-full flex-col gap-2 sm:flex-row">
+              <>
                 <ButtonLink href="/desk" size="lg" full>
                   <LayoutDashboard className="size-4" {...ICON} /> See it in your positions
                 </ButtonLink>
                 <Button size="lg" tone="outline" onClick={restart}>
                   <Plus className="size-4" {...ICON} /> Another order
                 </Button>
-              </div>
+              </>
             }
           />
         )}

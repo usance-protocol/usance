@@ -43,7 +43,7 @@ type Look = {
 };
 
 function frame({ tone = "primary", size = "lg", full = false, className = "" }: Look) {
-  return `group relative inline-flex shrink-0 items-center overflow-hidden font-medium tracking-[-0.005em] transition-colors disabled:pointer-events-none disabled:opacity-60 ${full ? "w-full justify-center" : ""} ${SIZES[size]} ${TONES[tone].base} ${className}`;
+  return `group relative inline-flex items-center overflow-hidden font-medium tracking-[-0.005em] transition-colors disabled:pointer-events-none disabled:opacity-60 ${full ? "w-full min-w-0 justify-center" : "shrink-0"} ${SIZES[size]} ${TONES[tone].base} ${className}`;
 }
 
 function Inside({ tone = "primary", arrow = false, children }: Look & { children: ReactNode }) {
