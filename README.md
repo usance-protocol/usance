@@ -50,6 +50,12 @@ On Testnet, 13 markets run: CETES, tUSDY, tBENJI and tUSDM1 as collateral, each 
 
 **Watch:** [the Usance pitch](https://youtu.be/TJd7nxrwE2A), [how Usance works](https://youtu.be/lwnTRb4XL7Q) and the [technical overview](https://youtu.be/NlsW-DfJMis).
 
+## Who it's for
+
+- **Holders of tokenized real-world assets** (treasury funds, T-bills, money market funds) who need USDC for a set period without selling, and want to know the cost of that loan before they take it.
+- **USDC holders** who want a set return for a set term, instead of a rate that moves with every deposit and withdrawal in a pool.
+- **Builders on Stellar** who need a term rate to price anything else: the rate feed publishes one from real cleared auctions, and any contract or app can read it.
+
 ## How a loan works
 
 1. **Commit.** Lenders and borrowers send sealed orders: an amount and a hidden rate. Borrowers lock collateral against the auction's rate cap, and every order posts a small reveal bond.
@@ -205,6 +211,16 @@ brand/       logo, tokens, fonts, films and the YouTube kit
 docs/        product requirements, architecture, standards and decision records
 scripts/     preflight, checks and the Testnet scripts
 ```
+
+## What is finished, and what is not
+
+- **Finished and running on Testnet:** everything under [What works today](#what-works-today). Each item in [Proven end to end on Testnet](#proven-end-to-end-on-testnet) is checked by a test run against the deployed contracts.
+- **Mocked for Testnet:** tUSDY, tBENJI and tUSDM1 are stand-ins we issue for Ondo's USDY, Franklin Templeton's BENJI and the Marshall Islands' USDM1, and a test value feed set by the deployer's key prices them. It refuses to run on any other network. USDC is Blend's test USDC. CETES is Etherfuse's real test token, priced by Reflector, but its Testnet market is too thin to fund a loan, so the faucet cannot hand it out.
+- **Not done yet:**
+  - An independent security audit, which comes before Stellar's live network.
+  - Mobile wallets through WalletConnect, which need a project ID we have not set up.
+  - Notifications while every Desk tab is closed; today they work only while a Desk tab is open.
+  - A domain name for the API, which is served from the server's IP address.
 
 ## How to run
 
