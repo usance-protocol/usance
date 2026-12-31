@@ -29,6 +29,18 @@ Deployed on 25 December 2026. The timelock owns the auction, locker, oracle guar
 
 Each governance account needs both an Ed25519 and an ML-DSA-65 signature for every action. See [Timelock and guardian](/docs/security/governance) and [Post-quantum accounts](/docs/security/post-quantum-accounts).
 
+## Agent lender accounts
+
+OpenZeppelin's smart account and policy contracts, built by `scripts/testnet/agent-policies.sh` from the commit Usance pins and deployed unchanged. Each agent lender account is its own contract, made from the account code by its owner. See [Usance for AI agents](/docs/testnet/agents).
+
+| Contract or code       | Address                                                                                                                                                                 | What it does                                                           |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Agent account code     | `d22b66a35c616a3420455e0e3fd503a53dd5c3e4131684f4c0adc69ad203bec2`                                                                                                      | OpenZeppelin's smart account, the code every agent lender account runs |
+| Spending limit policy  | [`CAFWDREHTSURLZYMMBTDNWWOQPDKZ24Y7ZA3A2M4SMRSLF25EISGJH3U`](https://stellar.expert/explorer/testnet/contract/CAFWDREHTSURLZYMMBTDNWWOQPDKZ24Y7ZA3A2M4SMRSLF25EISGJH3U) | Caps the USDC an agent can move per period, shared by every account    |
+| Recipient guard policy | [`CBUMABMC4GUT66CJUSEVNLCFSSP23ZFQVEOBBZ72JXG5HUGTN5AISAAT`](https://stellar.expert/explorer/testnet/contract/CBUMABMC4GUT66CJUSEVNLCFSSP23ZFQVEOBBZ72JXG5HUGTN5AISAAT) | Lets an agent's USDC go only to the auction and the Lend vault         |
+
+The agent's Ed25519 signature is checked by the same Ed25519 verifier as governance.
+
 ## Outside Usance
 
 | Contract                | Address                                                                                                                                                                 | Why Usance uses it                         |

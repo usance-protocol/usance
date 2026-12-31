@@ -200,6 +200,13 @@ export async function readVaultValue(address: string): Promise<bigint> {
   return call.result.unwrap();
 }
 
+export async function readVaultEmissions(): Promise<{ claimed: bigint; paid: bigint }> {
+  const client = new lendVault.Client({ ...options, contractId: TESTNET.contracts.lendVault });
+  const call = await patiently(() => client.emissions());
+  const [claimed, paid] = call.result;
+  return { claimed, paid };
+}
+
 export async function readCalendars() {
   const calendars = await historyApi.calendars();
   return calendars.filter(

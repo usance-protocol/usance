@@ -40,6 +40,8 @@ Lending protocols on Stellar today offer floating rates: the cost of a loan, and
 - **Lenders** hold USDC and want a set return for a set period. They receive claim tokens that redeem for principal plus interest once the 24-hour repurchase window after maturity closes, and can hold or transfer them meanwhile.
 - **Auctions** set the rate. Orders are sealed, so no one can see a rate and bid around it. After bidding closes the rates are revealed, and the contract clears the single rate at which the most lending and borrowing match. Everyone matched, on both sides, gets that rate.
 - **Safeguards** protect lenders. Collateral is held by a contract, priced through an oracle guard, and kept above a maintenance margin. A loan that falls below it, or is not repaid in time, has its collateral sold in a falling-price auction, and the proceeds repay the lenders.
+- **AI agents** can lend too. Usance's agent tools let an agent such as Claude read the markets and place sealed lend orders, and an agent lender account lets it lend a treasury's USDC on its own, within limits the owner sets and the network enforces.
+- **USDC from other chains** reaches the Desk through Circle's CCTP: a lender on Ethereum, Base, Arbitrum and ten other chains moves USDC to their Stellar address from the Bring USDC page.
 - **A public term rate** comes out of the auctions. The rate feed records every cleared auction and publishes a term rate for each length that any contract or app can read.
 
 On Testnet, 13 markets run: CETES, tUSDY, tBENJI and tUSDM1 as collateral, each for 7 days (an auction every day) and for 28 and 91 days (an auction every week), plus a 1-day tUSDM1 market used for testing. Every market lends Blend's test USDC.
@@ -54,6 +56,7 @@ On Testnet, 13 markets run: CETES, tUSDY, tBENJI and tUSDM1 as collateral, each 
 
 - **Holders of tokenized real-world assets** (treasury funds, T-bills, money market funds) who need USDC for a set period without selling, and want to know the cost of that loan before they take it.
 - **USDC holders** who want a set return for a set term, instead of a rate that moves with every deposit and withdrawal in a pool.
+- **Teams that run AI agents** and want them to put idle USDC to work at a fixed rate without handing them the money: the agent's key can only lend through Usance, up to a limit, until a date.
 - **Builders on Stellar** who need a term rate to price anything else: the rate feed publishes one from real cleared auctions, and any contract or app can read it.
 
 ## How a loan works
@@ -143,6 +146,11 @@ Everything below is implemented, tested and running on Stellar Testnet. None of 
 
 None of the services holds users' funds. The database is backed up every night, encrypted, and test-restored every week.
 
+### Agents (TypeScript, `packages/agent-tools`)
+
+- **Usance agent tools:** a Model Context Protocol server (`usance-agent-tools`) that an agent runs on its own machine. It serves the 2026-07-28 protocol and older 2025 clients. Read tools: markets, term rates, auctions taking orders, one auction, an account's orders, claims, loans and vault position, and a lend preview from the contracts' own arithmetic. Action tools: prepare a sealed lend order (its rate time-locked and revealed by the keeper, so the agent never has to come back), cancel an order, redeem claims, deposit in the Lend vault, and send a transaction its owner signed. There are no borrowing tools. Contract addresses come from the API and can be pinned, and an owner's limits (lowest rate, longest term, largest order) are checked before anything reaches the chain.
+- **Agent lender account:** OpenZeppelin's smart account with its spending-limit and recipient-guard policies, deployed as OpenZeppelin publishes them. `usance-agent-account` creates one and grants an agent key four rules, each with an end date: the auction, the claims locker, the Lend vault, and USDC capped at a limit per period and payable only to the auction and the vault. The owner keeps the account's own rule and can withdraw, change the limits or remove the agent at any time. With the account set, the agent tools sign as the agent through it and send the transaction themselves. Details: [Usance for AI agents](https://usance-p.vercel.app/docs/testnet/agents).
+
 ### Web app (Next.js, on Vercel)
 
 - **Desk:** connects xBull, LOBSTR, Albedo, Hana, Varial, Ledger and MetaMask through the Stellar Wallets Kit (Freighter connects through Varial). Separate Lend and Borrow flows place sealed orders with a live preview computed from the contracts' own arithmetic. It manages loans (repay, add or withdraw collateral), redeems claims, runs the lend vault, buys collateral from open sales, and adds missing assets to the wallet. Every transaction shows seven tracked steps, from preparation to its record in the indexer. Market pages show live activity, auction history, term rates and liquidations.
@@ -150,7 +158,7 @@ None of the services holds users' funds. The database is backed up every night, 
 - **Bring USDC (coming soon on Testnet):** a Desk page that moves USDC from thirteen Testnet chains (Ethereum, Base, Arbitrum, OP, Arc, Avalanche, Polygon, Unichain, World Chain, Ink, Monad, Sei and Linea) to the user's Stellar address with Circle's CCTP: connect an Ethereum wallet, pick the chain and amount, see Circle's live fee and what arrives, add Circle's USDC trustline, approve and burn, wait for Circle's attestation, then sign the Stellar mint through Circle's `CctpForwarder`. The user pays the fees on both chains; no Usance server is involved. The transfer itself works on Testnet today ([proven below](#proven-end-to-end-on-testnet), from Arc and from Base). What is coming soon is lending what arrives: CCTP delivers Circle's test USDC, while Usance's Testnet markets lend Blend's test USDC, because the Lend vault earns in Blend's Testnet pool and that pool only takes Blend's token. So the page keeps its burn step closed on Testnet, and it opens on its own once the markets' USDC is the one CCTP mints, as on Stellar's live network. Every step before the burn works today, and a transfer started elsewhere can be finished from the page. Details: [Bring USDC from another chain](https://usance-p.vercel.app/docs/testnet/bring-usdc).
 - **Testnet guide:** test XLM from Friendbot, test USDC from Blend, and 1,000 each of tUSDY, tBENJI and tUSDM1 from the faucet, once every 24 hours per address and per IP address.
 - **Site:** how it works, institutions, security, the public auction, rate and liquidation record, and What is live, all reading Testnet or the API.
-- **Docs and whitepaper:** concepts, security, and every Testnet contract and token.
+- **Docs and whitepaper:** concepts, security, agents, bringing USDC from another chain, and every Testnet contract and token.
 
 ### Proven end to end on Testnet
 
@@ -161,6 +169,8 @@ Test runs drive the real contracts with the Desk's own code, and check every bal
 - Vault deposit, queued and cancelled offers, withdrawal and the BLND claim.
 - Buying collateral from an open sale.
 - A new account taking test collateral from the faucet.
+- An AI agent lending through the agent tools (`USANCE_AGENT_E2E=1`): it found auction 39, committed a sealed order [`7799a5320bf8…`](https://stellar.expert/explorer/testnet/tx/7799a5320bf8521429e2412630c11e4a8871ea83f2b9230251081e0ac864ec73)), saw Usance's API record it, cancelled it [`041ad70ab85b…`](https://stellar.expert/explorer/testnet/tx/041ad70ab85bce9fa4a61ab4776cd8f5f4c91ca33a2431311052d7a9920029ef)), and committed a second one [`13caaebc5711…`](https://stellar.expert/explorer/testnet/tx/13caaebc5711ceecfbf31cd521431899ad06560ed3208467493bd3cf6620df9b)) left for the keeper to reveal.
+- An agent lender account on its limits (`USANCE_AGENT_ACCOUNT_E2E=1`): account [`CACXN36Z…ELLA`](https://stellar.expert/explorer/testnet/contract/CACXN36ZTLDYZ74XGEYAWS2MFZQLOMYAGYZDESQD4ZYTB4OZ3Q4OELLA) created [`583515fcdd94…`](https://stellar.expert/explorer/testnet/tx/583515fcdd94bdfcc73374279f9decdaf67a297d3556fc45b430567824aa9434)), funded with 100 USDC, and given an agent key with a 30 USDC daily limit [`d100d8fc0e6a…`](https://stellar.expert/explorer/testnet/tx/d100d8fc0e6ae5cf1649b328c0c2b488155875ccc843039d416ded876b01e674)). The agent lent 10 USDC through `usance_prepare_lend_order`, signed as the account [`958535f98910…`](https://stellar.expert/explorer/testnet/tx/958535f989108b7948827e48d9439852ea1575ff49303f6b570ff291cf1ca40b)). The account itself refused, each with OpenZeppelin's error code: USDC sent to anyone but the auction or vault (#3245), 31 USDC over the limit (#3221), a second order past the daily limit (#3221), changing the account's rules (#3002), and moving a token the agent has no rule for (#3002).
 - Bringing USDC to Stellar with Circle's CCTP, through the Desk's own transfer code (`pnpm --filter @usance/web e2e:testnet bridge`), to [`GDNDOQ…PAQQ`](https://stellar.expert/explorer/testnet/account/GDNDOQ5ZNNHKOSGHAFJCQ7NPHB3UYEDOTWCXR4QBH5EUTPLNMSINPAQQ), which received exactly what was burned (Circle's standard transfer fee to Stellar is 0):
 
   | Route                   | Approve                                                                                                                | Burn (Circle `TokenMessengerV2`)                                                                                       | Delivered on Stellar (`CctpForwarder.mint_and_forward`)                                                                    | Amount    |
@@ -199,6 +209,14 @@ Deployed by `scripts/testnet/deploy.sh`, `deploy-vault.sh`, `stand-ins.sh`, `rat
 
 Each claim token is created by the locker when its auction clears.
 
+Agent lender accounts, built by `scripts/testnet/agent-policies.sh` from OpenZeppelin's pinned commit and extended 120 days ahead:
+
+| Contract or code                                | ID                                                                                                                                                                      |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Agent account code (OpenZeppelin smart account) | `d22b66a35c616a3420455e0e3fd503a53dd5c3e4131684f4c0adc69ad203bec2`                                                                                                      |
+| Spending limit policy                           | [`CAFWDREHTSURLZYMMBTDNWWOQPDKZ24Y7ZA3A2M4SMRSLF25EISGJH3U`](https://stellar.expert/explorer/testnet/contract/CAFWDREHTSURLZYMMBTDNWWOQPDKZ24Y7ZA3A2M4SMRSLF25EISGJH3U) |
+| Recipient guard policy                          | [`CBUMABMC4GUT66CJUSEVNLCFSSP23ZFQVEOBBZ72JXG5HUGTN5AISAAT`](https://stellar.expert/explorer/testnet/contract/CBUMABMC4GUT66CJUSEVNLCFSSP23ZFQVEOBBZ72JXG5HUGTN5AISAAT) |
+
 Governance on Testnet, each proposal and cancellation signed with an Ed25519 and an ML-DSA key:
 
 - Admin queues setting the auction's locker: [`4cbce5981414…`](https://stellar.expert/explorer/testnet/tx/4cbce59814144679c9cec05b61c9dbc576df5f226d9e9a9bfddadf35a61d7739)
@@ -213,7 +231,7 @@ Governance on Testnet, each proposal and cancellation signed with an Ed25519 and
 ```
 apps/web/    the site, the docs, the whitepaper and the Desk (Next.js)
 contracts/   Soroban contracts and pure Rust libraries (Cargo workspace)
-packages/    the TypeScript SDK (contract clients, sealed-bid hashing) and the indexed store
+packages/    the TypeScript SDK (contract clients, sealed-bid hashing, loan arithmetic), the agent tools and the indexed store
 services/    the indexer, the keeper and the API
 deploy/ovh/  Docker images and compose for running the services
 brand/       logo, tokens, fonts, films and the YouTube kit
@@ -230,7 +248,8 @@ scripts/     preflight, checks and the Testnet scripts
   - Mobile wallets through WalletConnect, which need a project ID we have not set up.
   - Notifications while every Desk tab is closed; today they work only while a Desk tab is open.
   - A domain name for the API, which is served from the server's IP address.
-  - Lending USDC brought by CCTP on Testnet: the Bring USDC page is built, but its burn step is closed until the markets use Circle's USDC. Its Testnet run (`pnpm --filter @usance/web e2e:testnet bridge`) needs a Base Sepolia account holding test ETH and Circle's test USDC.
+  - Lending USDC brought by CCTP on Testnet: the transfer works and is proven above, but the Bring USDC page keeps its burn step closed until the markets lend Circle's USDC, which CCTP delivers, rather than Blend's test USDC.
+  - An audit of the smart-account client tooling: OpenZeppelin's account contracts are its own, but the agent signing in `packages/agent-tools` is ours and unaudited, so agent accounts should stay on Testnet and at small amounts.
 
 ## How to run
 
@@ -294,11 +313,30 @@ pnpm --filter @usance/web dev   # the web app on http://localhost:3000
 ./scripts/preflight.sh          # every gate, as CI runs it
 ```
 
+**Give an AI agent the Usance tools.** Build them once, then add the server to the agent's MCP settings (Claude Desktop shown):
+
+```bash
+pnpm --filter @usance/agent-tools build
+```
+
+```json
+{
+  "mcpServers": {
+    "usance": {
+      "command": "node",
+      "args": ["/ABSOLUTE/PATH/TO/usance/packages/agent-tools/dist/main.js"]
+    }
+  }
+}
+```
+
+With no other settings the action tools return unsigned transactions for a person to sign. For an agent lender account, create and grant it with `USANCE_OWNER_SECRET=… node packages/agent-tools/dist/account-cli.js create`, then `grant --account C… --agent G… --limit 500`, and give the server `USANCE_AGENT_ACCOUNT` and `USANCE_AGENT_SECRET` in its `env`. Every setting is in [Usance for AI agents](https://usance-p.vercel.app/docs/testnet/agents).
+
 [`CONTRIBUTING.md`](CONTRIBUTING.md) covers the Testnet end-to-end runs, the services and the deploy.
 
 ## Documentation
 
-- [Docs](https://usance-p.vercel.app/docs): concepts, security, and the Testnet contracts and tokens
+- [Docs](https://usance-p.vercel.app/docs): concepts, security, agents, bringing USDC, and the Testnet contracts and tokens
 - [Whitepaper](https://usance-p.vercel.app/whitepaper): every mechanism, with formulas and assumptions
 - [Product requirements](docs/prd/repo-auction-market.md), [architecture](docs/architecture.md), [engineering standards](docs/engineering-standards.md)
 - [Decision records](docs/adr/), each accepted by a maintainer before code is written

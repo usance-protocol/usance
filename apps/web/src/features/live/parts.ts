@@ -93,6 +93,31 @@ export const LEDGER: LedgerGroup[] = [
         detail:
           "POST /v1/faucet on the same API sends 1,000 each of tUSDY, tBENJI and tUSDM1 to a new tester, once every 24 hours per address and per IP address.",
       },
+      {
+        name: "Agent tools",
+        state: "live",
+        detail:
+          "A Model Context Protocol server an AI agent runs on its own machine. It reads markets, rates and accounts, previews a lend order and prepares sealed lend orders the keeper reveals. It cannot borrow.",
+      },
+      {
+        name: "Agent lender accounts",
+        state: "live",
+        detail:
+          "OpenZeppelin's smart account, deployed unchanged. Its owner lets an agent's key lend through Usance only, up to a USDC limit per period, paid only to the auction and the Lend vault, until a set date.",
+      },
+      {
+        name: "Agent spending limit policy",
+        state: "live",
+        detail: "OpenZeppelin's policy that caps the USDC an agent can move per period.",
+        address: "CAFWDREHTSURLZYMMBTDNWWOQPDKZ24Y7ZA3A2M4SMRSLF25EISGJH3U",
+      },
+      {
+        name: "Agent recipient guard policy",
+        state: "live",
+        detail:
+          "OpenZeppelin's policy that lets an agent's USDC go only to the auction and the Lend vault.",
+        address: "CBUMABMC4GUT66CJUSEVNLCFSSP23ZFQVEOBBZ72JXG5HUGTN5AISAAT",
+      },
     ],
   },
   {
@@ -135,6 +160,12 @@ export const LEDGER: LedgerGroup[] = [
         state: "live",
         detail:
           "Switched on from the Desk, they tell you when your rate is revealed, an auction clears, a repayment deadline nears, claims can be redeemed or a sale starts on your collateral, while a Desk tab is open.",
+      },
+      {
+        name: "Bring USDC from another chain",
+        state: "built",
+        detail:
+          "Moves USDC from thirteen chains to your Stellar address with Circle's CCTP, proven from Arc and Base. Its burn step stays closed on Testnet until the markets lend Circle's USDC instead of Blend's test USDC.",
       },
       {
         name: "Auction, rate and liquidation pages",
