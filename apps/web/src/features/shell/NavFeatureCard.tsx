@@ -9,7 +9,7 @@ function Art({ art }: { art: NavFeature["art"] }) {
     return (
       <span className="relative block aspect-video overflow-hidden bg-graphite">
         <Image
-          src="https://i.ytimg.com/vi/lwnTRb4XL7Q/mqdefault.jpg"
+          src="https://i.ytimg.com/vi/zIJgMmz6_nE/mqdefault.jpg"
           alt=""
           fill
           sizes="240px"

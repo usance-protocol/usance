@@ -41,10 +41,10 @@ export function LandingJsonLd({ site }: { site: string }) {
       name: "How Usance works: one fixed rate, one fixed term",
       description:
         "Mr A borrows and Mr B lends at one fixed rate, set by a sealed-bid auction on Stellar.",
-      thumbnailUrl: "https://i.ytimg.com/vi/lwnTRb4XL7Q/maxresdefault.jpg",
-      uploadDate: "2026-12-27",
-      duration: "PT3M",
-      embedUrl: "https://www.youtube-nocookie.com/embed/lwnTRb4XL7Q",
+      thumbnailUrl: "https://i.ytimg.com/vi/zIJgMmz6_nE/maxresdefault.jpg",
+      uploadDate: "2026-12-31",
+      duration: "PT3M35S",
+      embedUrl: "https://www.youtube-nocookie.com/embed/zIJgMmz6_nE",
     },
   ];
   return <JsonLdScript data={data} />;
