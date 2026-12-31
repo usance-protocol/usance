@@ -1,84 +1,122 @@
+import { readFileSync } from "node:fs";
 import { Keypair, TransactionBuilder } from "@stellar/stellar-sdk";
 import { createPublicClient, createWalletClient, erc20Abi, http } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { describe, expect, it } from "vitest";
-import { CIRCLE, DEFAULT_SOURCE } from "@/features/desk/bridge/config";
-import { maxFeeFor, stellarUnits } from "@/features/desk/bridge/encode";
+import { TESTNET } from "@/config/testnet";
+import { CIRCLE, DEFAULT_SOURCE, chainByKey } from "@/features/desk/bridge/config";
+import { isStellarRecipient, maxFeeFor, stellarUnits } from "@/features/desk/bridge/encode";
 import { burnWith } from "@/features/desk/bridge/evm";
 import { readAttestation, readStandardFeeBps } from "@/features/desk/bridge/iris";
 import { readTransfer } from "@/features/desk/bridge/message";
 import { mintSpec } from "@/features/desk/bridge/mint";
-import { readHolding } from "@/features/desk/data";
+import { held, readHolding } from "@/features/desk/data";
 import { addTrustlines } from "@/features/desk/wallet/trustline";
 import { PASSPHRASE, run } from "./harness";
 
-const KEY = process.env.BRIDGE_EVM_KEY;
+const KEY_FILE = process.env.BRIDGE_EVM_KEY_FILE;
+const SOURCE = chainByKey(process.env.BRIDGE_SOURCE ?? DEFAULT_SOURCE.key);
+const RECIPIENT = process.env.BRIDGE_RECIPIENT;
 const AMOUNT = BigInt(process.env.BRIDGE_AMOUNT ?? "1000000");
+const RESUME = process.env.BRIDGE_BURN_HASH;
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-function privateKey(value: string): `0x${string}` {
-  if (!/^0x[0-9a-fA-F]{64}$/.test(value))
-    throw new Error("BRIDGE_EVM_KEY must be a 0x-prefixed 32-byte key");
+function privateKey(path: string): `0x${string}` {
+  const value = readFileSync(path, "utf8").trim();
+  if (!/^0x[0-9a-fA-F]{64}$/.test(value)) {
+    throw new Error("the key file must hold a 0x-prefixed 32-byte key");
+  }
   return `0x${value.slice(2)}`;
 }
 
-describe.skipIf(KEY === undefined)("Bring USDC from Base Sepolia to Stellar Testnet", () => {
-  it("burns on Base Sepolia, waits for Circle, and delivers through the forwarder", async () => {
-    const account = privateKeyToAccount(privateKey(KEY ?? ""));
-    const transport = http();
-    const reader = createPublicClient({ chain: DEFAULT_SOURCE.chain, transport });
-    const writer = createWalletClient({ account, chain: DEFAULT_SOURCE.chain, transport });
-    const held = await reader.readContract({
-      address: DEFAULT_SOURCE.usdc,
-      abi: erc20Abi,
-      functionName: "balanceOf",
-      args: [account.address],
-    });
-    expect(held >= AMOUNT, `the Base Sepolia account holds ${held} USDC units`).toBe(true);
+async function funded(): Promise<Keypair> {
+  const signer = Keypair.random();
+  const answer = await fetch(`https://friendbot.stellar.org?addr=${signer.publicKey()}`);
+  if (!answer.ok) throw new Error("friendbot refused");
+  return signer;
+}
 
-    const stellar = Keypair.random();
-    const friendbot = await fetch(`https://friendbot.stellar.org?addr=${stellar.publicKey()}`);
-    expect(friendbot.ok).toBe(true);
-    await addTrustlines(stellar.publicKey(), [CIRCLE.usdc], async (xdr) => {
-      const tx = TransactionBuilder.fromXDR(xdr, PASSPHRASE);
-      tx.sign(stellar);
-      return tx.toXDR();
-    });
-    expect(await readHolding(CIRCLE.usdc.contract, stellar.publicKey())).toBe(BigInt(0));
-
-    const maxFee = maxFeeFor(AMOUNT, await readStandardFeeBps(DEFAULT_SOURCE.domain));
-    const burnHash = await burnWith(
-      { writer, reader },
-      {
-        source: DEFAULT_SOURCE,
-        owner: account.address,
-        amount: AMOUNT,
-        maxFee,
-        stellarRecipient: stellar.publicKey(),
-        onStep: (step) => console.info(`base sepolia: ${step}`),
+describe.skipIf(KEY_FILE === undefined)("Bring USDC from another chain to Stellar Testnet", () => {
+  it(
+    "burns on the source chain, waits for Circle, and delivers through the forwarder",
+    async () => {
+      if (SOURCE === undefined)
+        throw new Error(`unknown BRIDGE_SOURCE ${process.env.BRIDGE_SOURCE}`);
+      const account = privateKeyToAccount(privateKey(KEY_FILE ?? ""));
+      const transport = http();
+      const reader = createPublicClient({ chain: SOURCE.chain, transport });
+      const writer = createWalletClient({ account, chain: SOURCE.chain, transport });
+      const balance = await reader.readContract({
+        address: SOURCE.usdc,
+        abi: erc20Abi,
+        functionName: "balanceOf",
+        args: [account.address],
+      });
+      if (RESUME === undefined) {
+        expect(balance >= AMOUNT, `${account.address} holds ${balance} USDC units`).toBe(true);
       }
-    );
-    console.info(`burn ${burnHash}`);
 
-    let ready = await readAttestation(DEFAULT_SOURCE.domain, burnHash);
-    const deadline = Date.now() + 40 * 60_000;
-    while (ready.state !== "ready" && Date.now() < deadline) {
-      await pause(15_000);
-      ready = await readAttestation(DEFAULT_SOURCE.domain, burnHash);
-    }
-    if (ready.state !== "ready") throw new Error("Circle did not attest within 40 minutes");
+      const submitter = await funded();
+      let recipient: string;
+      if (RECIPIENT === undefined) {
+        recipient = submitter.publicKey();
+        await addTrustlines(recipient, [CIRCLE.usdc], async (xdr) => {
+          const tx = TransactionBuilder.fromXDR(xdr, PASSPHRASE);
+          tx.sign(submitter);
+          return tx.toXDR();
+        });
+      } else {
+        if (!isStellarRecipient(RECIPIENT))
+          throw new Error("BRIDGE_RECIPIENT is not a Stellar address");
+        recipient = RECIPIENT;
+      }
+      const before = await readHolding(CIRCLE.usdc.contract, recipient);
+      expect(before, `${recipient} needs a trustline to Circle's USDC`).not.toBe("no-trustline");
 
-    const transfer = readTransfer(ready.message);
-    expect(transfer.recipient).toBe(stellar.publicKey());
-    expect(transfer.amount).toBe(AMOUNT);
+      const maxFee = maxFeeFor(AMOUNT, await readStandardFeeBps(SOURCE.domain));
+      if (RESUME !== undefined && !/^0x[0-9a-fA-F]{64}$/.test(RESUME)) {
+        throw new Error("BRIDGE_BURN_HASH must be a 0x-prefixed transaction hash");
+      }
+      const burnHash =
+        RESUME !== undefined
+          ? RESUME
+          : await burnWith(
+              { writer, reader },
+              {
+                source: SOURCE,
+                owner: account.address,
+                amount: AMOUNT,
+                maxFee,
+                stellarRecipient: recipient,
+                onStep: (step) => console.info(`${SOURCE.name}: ${step}`),
+              }
+            );
+      const explorer = SOURCE.chain.blockExplorers?.default.url ?? "";
+      console.info(`burn on ${SOURCE.name}: ${explorer}/tx/${burnHash}`);
 
-    const minted = await run(
-      stellar,
-      await mintSpec(ready.message, ready.attestation).build(stellar.publicKey(), 0)
-    );
-    console.info(`mint ${minted.hash}`);
-    expect(await readHolding(CIRCLE.usdc.contract, stellar.publicKey())).toBe(
-      stellarUnits(transfer.amount - transfer.fee)
-    );
-  });
+      let ready = await readAttestation(SOURCE.domain, burnHash);
+      const deadline = Date.now() + 40 * 60_000;
+      while (ready.state !== "ready" && Date.now() < deadline) {
+        await pause(10_000);
+        ready = await readAttestation(SOURCE.domain, burnHash);
+      }
+      if (ready.state !== "ready") throw new Error("Circle did not attest within 40 minutes");
+
+      const transfer = readTransfer(ready.message);
+      expect(transfer.recipient).toBe(recipient);
+      expect(transfer.amount).toBe(AMOUNT);
+
+      const minted = await run(
+        submitter,
+        await mintSpec(ready.message, ready.attestation).build(submitter.publicKey(), 0)
+      );
+      console.info(`mint on Stellar: ${TESTNET.explorer}/tx/${minted.hash}`);
+      const after = await readHolding(CIRCLE.usdc.contract, recipient);
+      expect(held(after) - held(before)).toBe(stellarUnits(transfer.amount - transfer.fee));
+      console.info(
+        `delivered ${stellarUnits(transfer.amount - transfer.fee)} units of USDC to ${recipient}`
+      );
+    },
+    45 * 60_000
+  );
 });

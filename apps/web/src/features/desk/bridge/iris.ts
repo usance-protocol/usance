@@ -7,8 +7,8 @@ const Messages = z.object({
   messages: z.array(
     z.object({
       status: z.string(),
-      message: z.string(),
-      attestation: z.string(),
+      message: z.string().nullable(),
+      attestation: z.string().nullable(),
     })
   ),
 });
@@ -39,13 +39,10 @@ export async function readAttestation(
   if (response.status === 404) return { state: "waiting" };
   if (!response.ok) throw new Error(`Circle's attestation service answered ${response.status}.`);
   const first = Messages.parse(await response.json()).messages[0];
-  if (
-    first === undefined ||
-    first.status !== "complete" ||
-    !HEX.test(first.message) ||
-    !HEX.test(first.attestation)
-  ) {
+  if (first === undefined || first.status !== "complete") return { state: "waiting" };
+  const { message, attestation } = first;
+  if (message === null || attestation === null || !HEX.test(message) || !HEX.test(attestation)) {
     return { state: "waiting" };
   }
-  return { state: "ready", message: first.message, attestation: first.attestation };
+  return { state: "ready", message, attestation };
 }
