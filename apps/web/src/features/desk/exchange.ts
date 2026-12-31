@@ -1,8 +1,7 @@
 import { z } from "zod";
 import { BROWSER_HORIZON_URL } from "@/config/api";
 import { TESTNET } from "@/config/testnet";
-import { parseUnits } from "./amount";
-import { marginRequirement } from "./preview";
+import { parseUnits, marginRequirement } from "@usance/sdk";
 
 export const QUOTE_XLM = 1000;
 

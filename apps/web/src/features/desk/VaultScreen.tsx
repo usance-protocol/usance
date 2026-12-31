@@ -7,6 +7,9 @@ import {
   lendVault as vaultContract,
   newSalt,
   sealRate,
+  parseRate,
+  parseUnits,
+  unitsText,
 } from "@usance/sdk";
 import { useState } from "react";
 import { Wallet } from "lucide-react";
@@ -16,7 +19,6 @@ import { AssetMark } from "@/features/market";
 import { fixedPoint, utcTime } from "@/lib/format";
 import { ActionSheet } from "./ActionSheet";
 import { build, refusalOf } from "./actions";
-import { parseRate, parseUnits, unitsText } from "./amount";
 import { deskKeys, held, readBalances, readCalendars, readHistory, readVaultValue } from "./data";
 import { saveSecret, toHex } from "./secrets";
 import { TxPanel } from "./tx/TxPanel";

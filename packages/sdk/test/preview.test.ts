@@ -10,7 +10,7 @@ import {
   repurchasePrice,
   salePrice,
   servicingFee,
-} from "./preview";
+} from "../src/preview.js";
 
 const terms = {
   termDays: 91,

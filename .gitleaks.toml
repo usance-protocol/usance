@@ -1,0 +1,7 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Stellar account (G...) and contract (C...) addresses are public identifiers, never secrets"
+regexTarget = "secret"
+regexes = ['''^[CG][A-Z2-7]{55}$''']

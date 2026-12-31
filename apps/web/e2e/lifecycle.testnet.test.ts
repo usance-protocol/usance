@@ -1,11 +1,10 @@
 import { Keypair, rpc, TransactionBuilder } from "@stellar/stellar-sdk";
-import { commitment, lendVault, locker, sealRate, newSalt } from "@usance/sdk";
+import { commitment, lendVault, locker, sealRate, newSalt, purchase } from "@usance/sdk";
 import { describe, expect, it } from "vitest";
 import { BROWSER_RPC_URL } from "@/config/api";
 import { TESTNET } from "@/config/testnet";
 import { build } from "@/features/desk/actions";
 import { held, readBalances, readCalendars, readLoans, readVaultValue } from "@/features/desk/data";
-import { purchase } from "@/features/desk/preview";
 import { nextSlot } from "@/features/desk/slots";
 import { addTrustlines } from "@/features/desk/wallet/trustline";
 import { missingStandIns, requestStandIns, STAND_INS } from "@/features/desk/faucet";

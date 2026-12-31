@@ -16,7 +16,7 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { TESTNET } from "@/config/testnet";
 import { fixedPoint, shortAddress } from "@/lib/format";
-import { unitsText } from "../amount";
+import { unitsText } from "@usance/sdk";
 import { AddAsset } from "../AddAsset";
 import { Field, MaxButton } from "../fields";
 import { TxPanel } from "../tx/TxPanel";

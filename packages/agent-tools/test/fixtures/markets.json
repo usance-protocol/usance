@@ -1,0 +1,394 @@
+{
+  "items": [
+    {
+      "purchase": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+      "collateral": "CBTWVCZPMCWF4GKC67TVT2MTBHSUVFMDSOA5QKJSGMXIBOVOEBISFRZN",
+      "termDays": 7,
+      "terms": {
+        "purchase_token": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+        "collateral_token": "CBTWVCZPMCWF4GKC67TVT2MTBHSUVFMDSOA5QKJSGMXIBOVOEBISFRZN",
+        "term_days": 7,
+        "rate_cap_ticks": 5000,
+        "min_funding": "1000000000",
+        "min_order": "100000000",
+        "bond_bps": 50,
+        "initial_margin_bps": 10500,
+        "maintenance_margin_bps": 10250,
+        "servicing_fee_bps": 30,
+        "repurchase_window": "86400",
+        "liquidation": {
+          "buf_bps": 12000,
+          "cut_bps": 9900,
+          "step": "60",
+          "tail": "3600",
+          "cusp_bps": 6000,
+          "penalty_bps": 500,
+          "starter_share_bps": 2000,
+          "dust": "100000000",
+          "cap": "1000000000000"
+        }
+      },
+      "paused": false
+    },
+    {
+      "purchase": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+      "collateral": "CBTWVCZPMCWF4GKC67TVT2MTBHSUVFMDSOA5QKJSGMXIBOVOEBISFRZN",
+      "termDays": 28,
+      "terms": {
+        "purchase_token": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+        "collateral_token": "CBTWVCZPMCWF4GKC67TVT2MTBHSUVFMDSOA5QKJSGMXIBOVOEBISFRZN",
+        "term_days": 28,
+        "rate_cap_ticks": 5000,
+        "min_funding": "1000000000",
+        "min_order": "100000000",
+        "bond_bps": 50,
+        "initial_margin_bps": 10500,
+        "maintenance_margin_bps": 10250,
+        "servicing_fee_bps": 30,
+        "repurchase_window": "86400",
+        "liquidation": {
+          "buf_bps": 12000,
+          "cut_bps": 9900,
+          "step": "60",
+          "tail": "3600",
+          "cusp_bps": 6000,
+          "penalty_bps": 500,
+          "starter_share_bps": 2000,
+          "dust": "100000000",
+          "cap": "1000000000000"
+        }
+      },
+      "paused": false
+    },
+    {
+      "purchase": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+      "collateral": "CBTWVCZPMCWF4GKC67TVT2MTBHSUVFMDSOA5QKJSGMXIBOVOEBISFRZN",
+      "termDays": 91,
+      "terms": {
+        "purchase_token": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+        "collateral_token": "CBTWVCZPMCWF4GKC67TVT2MTBHSUVFMDSOA5QKJSGMXIBOVOEBISFRZN",
+        "term_days": 91,
+        "rate_cap_ticks": 5000,
+        "min_funding": "1000000000",
+        "min_order": "100000000",
+        "bond_bps": 50,
+        "initial_margin_bps": 10500,
+        "maintenance_margin_bps": 10250,
+        "servicing_fee_bps": 30,
+        "repurchase_window": "86400",
+        "liquidation": {
+          "buf_bps": 12000,
+          "cut_bps": 9900,
+          "step": "60",
+          "tail": "3600",
+          "cusp_bps": 6000,
+          "penalty_bps": 500,
+          "starter_share_bps": 2000,
+          "dust": "100000000",
+          "cap": "1000000000000"
+        }
+      },
+      "paused": false
+    },
+    {
+      "purchase": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+      "collateral": "CC72F57YTPX76HAA64JQOEGHQAPSADQWSY5DWVBR66JINPFDLNCQYHIC",
+      "termDays": 7,
+      "terms": {
+        "purchase_token": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+        "collateral_token": "CC72F57YTPX76HAA64JQOEGHQAPSADQWSY5DWVBR66JINPFDLNCQYHIC",
+        "term_days": 7,
+        "rate_cap_ticks": 5000,
+        "min_funding": "1000000000",
+        "min_order": "100000000",
+        "bond_bps": 50,
+        "initial_margin_bps": 12000,
+        "maintenance_margin_bps": 11000,
+        "servicing_fee_bps": 30,
+        "repurchase_window": "86400",
+        "liquidation": {
+          "buf_bps": 12000,
+          "cut_bps": 9900,
+          "step": "60",
+          "tail": "3600",
+          "cusp_bps": 6000,
+          "penalty_bps": 500,
+          "starter_share_bps": 2000,
+          "dust": "100000000",
+          "cap": "1000000000000"
+        }
+      },
+      "paused": false
+    },
+    {
+      "purchase": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+      "collateral": "CC72F57YTPX76HAA64JQOEGHQAPSADQWSY5DWVBR66JINPFDLNCQYHIC",
+      "termDays": 28,
+      "terms": {
+        "purchase_token": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+        "collateral_token": "CC72F57YTPX76HAA64JQOEGHQAPSADQWSY5DWVBR66JINPFDLNCQYHIC",
+        "term_days": 28,
+        "rate_cap_ticks": 5000,
+        "min_funding": "1000000000",
+        "min_order": "100000000",
+        "bond_bps": 50,
+        "initial_margin_bps": 12000,
+        "maintenance_margin_bps": 11000,
+        "servicing_fee_bps": 30,
+        "repurchase_window": "86400",
+        "liquidation": {
+          "buf_bps": 12000,
+          "cut_bps": 9900,
+          "step": "60",
+          "tail": "3600",
+          "cusp_bps": 6000,
+          "penalty_bps": 500,
+          "starter_share_bps": 2000,
+          "dust": "100000000",
+          "cap": "1000000000000"
+        }
+      },
+      "paused": false
+    },
+    {
+      "purchase": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+      "collateral": "CC72F57YTPX76HAA64JQOEGHQAPSADQWSY5DWVBR66JINPFDLNCQYHIC",
+      "termDays": 91,
+      "terms": {
+        "purchase_token": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+        "collateral_token": "CC72F57YTPX76HAA64JQOEGHQAPSADQWSY5DWVBR66JINPFDLNCQYHIC",
+        "term_days": 91,
+        "rate_cap_ticks": 5000,
+        "min_funding": "1000000000",
+        "min_order": "100000000",
+        "bond_bps": 50,
+        "initial_margin_bps": 12000,
+        "maintenance_margin_bps": 11000,
+        "servicing_fee_bps": 30,
+        "repurchase_window": "86400",
+        "liquidation": {
+          "buf_bps": 12000,
+          "cut_bps": 9900,
+          "step": "60",
+          "tail": "3600",
+          "cusp_bps": 6000,
+          "penalty_bps": 500,
+          "starter_share_bps": 2000,
+          "dust": "100000000",
+          "cap": "1000000000000"
+        }
+      },
+      "paused": false
+    },
+    {
+      "purchase": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+      "collateral": "CCJ7LX2BTTWI35YHCAGIBUSTWK36MUHS3KW4KO6Z4OG3M6CDC3ZVUJ4A",
+      "termDays": 7,
+      "terms": {
+        "purchase_token": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+        "collateral_token": "CCJ7LX2BTTWI35YHCAGIBUSTWK36MUHS3KW4KO6Z4OG3M6CDC3ZVUJ4A",
+        "term_days": 7,
+        "rate_cap_ticks": 5000,
+        "min_funding": "1000000000",
+        "min_order": "100000000",
+        "bond_bps": 50,
+        "initial_margin_bps": 10500,
+        "maintenance_margin_bps": 10250,
+        "servicing_fee_bps": 30,
+        "repurchase_window": "86400",
+        "liquidation": {
+          "buf_bps": 12000,
+          "cut_bps": 9900,
+          "step": "60",
+          "tail": "3600",
+          "cusp_bps": 6000,
+          "penalty_bps": 500,
+          "starter_share_bps": 2000,
+          "dust": "100000000",
+          "cap": "1000000000000"
+        }
+      },
+      "paused": false
+    },
+    {
+      "purchase": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+      "collateral": "CCJ7LX2BTTWI35YHCAGIBUSTWK36MUHS3KW4KO6Z4OG3M6CDC3ZVUJ4A",
+      "termDays": 28,
+      "terms": {
+        "purchase_token": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+        "collateral_token": "CCJ7LX2BTTWI35YHCAGIBUSTWK36MUHS3KW4KO6Z4OG3M6CDC3ZVUJ4A",
+        "term_days": 28,
+        "rate_cap_ticks": 5000,
+        "min_funding": "1000000000",
+        "min_order": "100000000",
+        "bond_bps": 50,
+        "initial_margin_bps": 10500,
+        "maintenance_margin_bps": 10250,
+        "servicing_fee_bps": 30,
+        "repurchase_window": "86400",
+        "liquidation": {
+          "buf_bps": 12000,
+          "cut_bps": 9900,
+          "step": "60",
+          "tail": "3600",
+          "cusp_bps": 6000,
+          "penalty_bps": 500,
+          "starter_share_bps": 2000,
+          "dust": "100000000",
+          "cap": "1000000000000"
+        }
+      },
+      "paused": false
+    },
+    {
+      "purchase": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+      "collateral": "CCJ7LX2BTTWI35YHCAGIBUSTWK36MUHS3KW4KO6Z4OG3M6CDC3ZVUJ4A",
+      "termDays": 91,
+      "terms": {
+        "purchase_token": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+        "collateral_token": "CCJ7LX2BTTWI35YHCAGIBUSTWK36MUHS3KW4KO6Z4OG3M6CDC3ZVUJ4A",
+        "term_days": 91,
+        "rate_cap_ticks": 5000,
+        "min_funding": "1000000000",
+        "min_order": "100000000",
+        "bond_bps": 50,
+        "initial_margin_bps": 10500,
+        "maintenance_margin_bps": 10250,
+        "servicing_fee_bps": 30,
+        "repurchase_window": "86400",
+        "liquidation": {
+          "buf_bps": 12000,
+          "cut_bps": 9900,
+          "step": "60",
+          "tail": "3600",
+          "cusp_bps": 6000,
+          "penalty_bps": 500,
+          "starter_share_bps": 2000,
+          "dust": "100000000",
+          "cap": "1000000000000"
+        }
+      },
+      "paused": false
+    },
+    {
+      "purchase": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+      "collateral": "CDJZQAJLMHN7SQO7KKEXQTG7OIY72DUV6ZTC2WECUB4G6HIYNTTPXIWB",
+      "termDays": 1,
+      "terms": {
+        "purchase_token": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+        "collateral_token": "CDJZQAJLMHN7SQO7KKEXQTG7OIY72DUV6ZTC2WECUB4G6HIYNTTPXIWB",
+        "term_days": 1,
+        "rate_cap_ticks": 5000,
+        "min_funding": "10000000",
+        "min_order": "5000000",
+        "bond_bps": 50,
+        "initial_margin_bps": 12000,
+        "maintenance_margin_bps": 11000,
+        "servicing_fee_bps": 30,
+        "repurchase_window": "1800",
+        "liquidation": {
+          "buf_bps": 12000,
+          "cut_bps": 9900,
+          "step": "60",
+          "tail": "3600",
+          "cusp_bps": 6000,
+          "penalty_bps": 500,
+          "starter_share_bps": 2000,
+          "dust": "100000",
+          "cap": "10000000000"
+        }
+      },
+      "paused": false
+    },
+    {
+      "purchase": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+      "collateral": "CDJZQAJLMHN7SQO7KKEXQTG7OIY72DUV6ZTC2WECUB4G6HIYNTTPXIWB",
+      "termDays": 7,
+      "terms": {
+        "purchase_token": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+        "collateral_token": "CDJZQAJLMHN7SQO7KKEXQTG7OIY72DUV6ZTC2WECUB4G6HIYNTTPXIWB",
+        "term_days": 7,
+        "rate_cap_ticks": 5000,
+        "min_funding": "1000000000",
+        "min_order": "100000000",
+        "bond_bps": 50,
+        "initial_margin_bps": 10500,
+        "maintenance_margin_bps": 10250,
+        "servicing_fee_bps": 30,
+        "repurchase_window": "86400",
+        "liquidation": {
+          "buf_bps": 12000,
+          "cut_bps": 9900,
+          "step": "60",
+          "tail": "3600",
+          "cusp_bps": 6000,
+          "penalty_bps": 500,
+          "starter_share_bps": 2000,
+          "dust": "100000000",
+          "cap": "1000000000000"
+        }
+      },
+      "paused": false
+    },
+    {
+      "purchase": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+      "collateral": "CDJZQAJLMHN7SQO7KKEXQTG7OIY72DUV6ZTC2WECUB4G6HIYNTTPXIWB",
+      "termDays": 28,
+      "terms": {
+        "purchase_token": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+        "collateral_token": "CDJZQAJLMHN7SQO7KKEXQTG7OIY72DUV6ZTC2WECUB4G6HIYNTTPXIWB",
+        "term_days": 28,
+        "rate_cap_ticks": 5000,
+        "min_funding": "1000000000",
+        "min_order": "100000000",
+        "bond_bps": 50,
+        "initial_margin_bps": 10500,
+        "maintenance_margin_bps": 10250,
+        "servicing_fee_bps": 30,
+        "repurchase_window": "86400",
+        "liquidation": {
+          "buf_bps": 12000,
+          "cut_bps": 9900,
+          "step": "60",
+          "tail": "3600",
+          "cusp_bps": 6000,
+          "penalty_bps": 500,
+          "starter_share_bps": 2000,
+          "dust": "100000000",
+          "cap": "1000000000000"
+        }
+      },
+      "paused": false
+    },
+    {
+      "purchase": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+      "collateral": "CDJZQAJLMHN7SQO7KKEXQTG7OIY72DUV6ZTC2WECUB4G6HIYNTTPXIWB",
+      "termDays": 91,
+      "terms": {
+        "purchase_token": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+        "collateral_token": "CDJZQAJLMHN7SQO7KKEXQTG7OIY72DUV6ZTC2WECUB4G6HIYNTTPXIWB",
+        "term_days": 91,
+        "rate_cap_ticks": 5000,
+        "min_funding": "1000000000",
+        "min_order": "100000000",
+        "bond_bps": 50,
+        "initial_margin_bps": 10500,
+        "maintenance_margin_bps": 10250,
+        "servicing_fee_bps": 30,
+        "repurchase_window": "86400",
+        "liquidation": {
+          "buf_bps": 12000,
+          "cut_bps": 9900,
+          "step": "60",
+          "tail": "3600",
+          "cusp_bps": 6000,
+          "penalty_bps": 500,
+          "starter_share_bps": 2000,
+          "dust": "100000000",
+          "cap": "1000000000000"
+        }
+      },
+      "paused": false
+    }
+  ]
+}
