@@ -55,12 +55,32 @@ This is the layout Blend v2 uses (`contract.rs`, `storage.rs`, `events.rs`, doma
 packages/sdk/
 ├── src/generated/<contract>/   clients generated from each contract's Wasm, committed, never edited
 ├── src/commitment.ts           the sealed-bid hash, checked against a vector from the auction contract
+├── src/preview.ts, amount.ts   a lend or borrow order's outcome and USDC amounts, shared by the Desk and the agent tools
 ├── src/index.ts                one export per contract client, plus the helpers
 └── scripts/generate.mjs        regenerates the clients
 ```
 
 - The clients are committed so the web app builds without Rust. CI and the full preflight regenerate them and fail if they differ.
 - Rules that decide money stay in the contracts. The SDK reproduces a contract's computation only where a client must produce the same bytes, and then a shared test vector pins both sides.
+
+## Agent tools: one package, two entry points
+
+```
+packages/agent-tools/src/
+├── main.ts         the MCP server: serveStdio, a fresh server per connection, 2026-07-28 and 2025 clients
+├── server.ts       registers each tool; results as text and structuredContent
+├── tools.ts        the tools, their limits and summaries
+├── api.ts          Usance's API, parsed with its published schema
+├── chain.ts        builds and sends the auction, locker and vault calls
+├── account.ts      signs as the agent through an OpenZeppelin smart account
+├── agent.ts        finds the agent's rules on the account
+├── setup.ts        creates an account and grants or revokes an agent
+└── account-cli.ts  usance-agent-account, run with the owner's key
+```
+
+- Contract addresses come from the API's status and can be pinned; a mismatch stops the tools.
+- An owner's limits (lowest rate, longest term, largest order) are checked in `tools.ts` before a transaction is built; the account's limits are checked on chain by OpenZeppelin's policies.
+- The account and policy contracts are OpenZeppelin's, deployed unchanged by `scripts/testnet/agent-policies.sh` ([ADR](adr/ADR-2026-12-31-agent-account-from-openzeppelin.md)).
 
 ## Services: ports and adapters
 

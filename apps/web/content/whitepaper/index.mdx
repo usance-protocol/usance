@@ -190,7 +190,7 @@ A lender may queue sealed offers for future calendar slots, up to 26 at a time. 
 
 After the auction any account may collect the order. The vault derives the outcome from the auction's own records, returns unfilled cash and the bond to the lender's Blend balance, and records the lender's claim tokens. Once the repurchase window after maturity closes, any account may redeem the lender's claims through the locker, with the proceeds returned to Blend; alternatively the lender may withdraw its claim tokens. BLND emissions paid by Blend to the vault are distributed to lenders by a cumulative per-b-token index, settled for a lender before any change to its balance. Claiming emissions from Blend is attempted on each balance change but never causes a withdrawal to fail.
 
-Withdrawal, collection, redemption, claim-token withdrawal and emission claims cannot be paused. The vault inherits the risks of the Blend pool: a loss in the pool reduces vault balances, and when the pool is fully utilised, withdrawals wait for its borrowers to repay. On Testnet the vault uses Blend's Testnet v2.1 pool.
+Withdrawal, collection, redemption, claim-token withdrawal and emission claims cannot be paused. The vault inherits the risks of the Blend pool: a loss in the pool reduces vault balances, and when the pool is fully utilised, withdrawals wait for its borrowers to repay. On Testnet the vault uses Blend's Testnet v2.1 pool, which pays no BLND emissions to USDC suppliers, so the emission index stays at zero there.
 
 ## 10. Timelock-encrypted commitments
 
@@ -222,6 +222,10 @@ The keeper opens scheduled auctions, clears and settles them, records reference 
 
 The indexer archives every contract event in a relational database, since Stellar RPC nodes retain events for approximately seven days. A read-only API serves the indexed history.
 
+The agent tools are a Model Context Protocol server [13] that an AI agent runs on its own machine. They read markets, rates, auctions and accounts from the API, compute a lend order's outcome with the same integer arithmetic as the contracts, and build sealed lend orders whose rates are timelock-encrypted (section 10), so an agent commits once and never has to return to reveal. They offer no borrowing. By default they return unsigned transactions for the owner to sign. An agent lender account lets an agent sign for itself within limits enforced on chain: it is OpenZeppelin's smart account [14], deployed unchanged, whose owner grants the agent's key context rules for the auction, the locker and the lend vault only, and a USDC rule bounded by a spending-limit policy per period and a recipient-guard policy that allows transfers only to the auction and the lend vault. Each agent rule carries an expiry, and only the owner's rule can change the account.
+
+USDC held on other chains reaches Stellar through Circle's Cross-Chain Transfer Protocol [15]: the USDC is burned at its source and minted on Stellar by Circle's forwarder contract to the holder's own address. Usance holds no funds in this flow. On Testnet the markets lend Blend's test USDC, a different token from the USDC that CCTP mints, so USDC brought this way cannot yet be lent there.
+
 ## 14. Security considerations
 
 **Bid privacy.** Rates are hidden until reveal by a salted hash commitment. Amounts are public by design. A participant can learn the aggregate state of the book only after the reveal window.
@@ -239,6 +243,8 @@ The indexer archives every contract event in a relational database, since Stella
 **Issuer controls.** Tokenized treasuries may be frozen or clawed back by their issuers. The locker accounts for the collateral it actually holds, so the effect of a clawback is shared in proportion among the borrowers of that collateral.
 
 **Dependencies.** The lend vault depends on the correctness and liquidity of the Blend pool it uses. Timelock-encrypted reveal depends on the drand network and on the `tlock-js` implementation; if drand ceased operation, orders would be revealed manually.
+
+**Agent keys.** An agent's key can do whatever its rules allow until they expire or the owner removes them; the spending limit and recipient guard bound the loss from a stolen key to one period's limit, paid only into Usance contracts in the account's own name. The account contracts are OpenZeppelin's; the client code that signs as the agent is Usance's and has not been audited.
 
 An internal review of the contracts, including the lend vault and the timelock-reveal changes, is published in the repository. No independent audit has been performed.
 
@@ -271,3 +277,9 @@ The protocol is deployed only on Stellar Testnet, where all tokens, including US
 [11] N. Gailly, K. Melissaris, Y. Romailler. "tlock: Practical Timelock Encryption from Threshold BLS." IACR Cryptology ePrint Archive, 2023/189.
 
 [12] National Institute of Standards and Technology. _Module-Lattice-Based Digital Signature Standard_, FIPS 204, 2024.
+
+[13] Model Context Protocol. _Specification_, revision 2026-07-28. modelcontextprotocol.io.
+
+[14] OpenZeppelin. _Stellar contracts: smart accounts, context rules and policies_ (`stellar-accounts` 0.8.0). github.com/OpenZeppelin/stellar-contracts.
+
+[15] Circle. _Cross-Chain Transfer Protocol: Stellar_. developers.circle.com/cctp/references/stellar.

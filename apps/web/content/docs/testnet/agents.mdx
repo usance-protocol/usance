@@ -1,0 +1,118 @@
+---
+title: Usance for AI agents
+description: Let an AI agent read Usance's markets and lend USDC at a fixed rate, with limits the owner sets and the network enforces.
+---
+
+An AI agent can lend on Usance in two ways. With the **Usance agent tools**, it reads the markets and prepares sealed orders for a person to sign. With an **agent lender account**, it lends a treasury's USDC on its own, but only through Usance, only up to a limit, and only until a date the owner chooses. Those limits are checked by the Stellar network, not by the agent.
+
+Sealed orders suit agents. An order's rate is time-locked to the reveal window and revealed by Usance's keeper, so the agent commits once, its rate stays hidden from everyone, and it never has to come back to reveal or risk its bond.
+
+## The agent tools
+
+`usance-agent-tools` is a [Model Context Protocol](https://modelcontextprotocol.io) server that the agent runs on its own machine over standard input and output. It serves clients on the 2026-07-28 protocol and older 2025 clients.
+
+| Tool                           | What it does                                                                                         |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `usance_markets`               | Lists the markets: collateral, loan length, whether paused, smallest order, bond and rate cap        |
+| `usance_term_rates`            | Recent clearing rates for one loan length, newest first                                              |
+| `usance_open_auctions`         | Auctions taking sealed orders now, with when orders close and rates are revealed                     |
+| `usance_auction`               | One auction: status, window, terms, clearing rate and orders                                         |
+| `usance_account`               | An address's orders, claims, loans and Lend vault position                                           |
+| `usance_lend_preview`          | What a lend order would lock and pay at the lowest rate accepted, from the contracts' own arithmetic |
+| `usance_prepare_lend_order`    | A sealed lend order, its rate revealed by the keeper                                                 |
+| `usance_prepare_cancel_order`  | Cancels an order before its auction's orders close                                                   |
+| `usance_prepare_redeem`        | Redeems claims of a loan series once the loan has ended                                              |
+| `usance_prepare_vault_deposit` | Deposits USDC in the Lend vault                                                                      |
+| `usance_submit_signed`         | Sends a transaction its owner already signed; it cannot sign anything                                |
+
+The first six only read. There are no borrowing tools. Every result comes back as text and as structured JSON.
+
+### Connect it
+
+Build the tools once from the repository, then add the server to the agent's MCP settings. For Claude Desktop, that is `claude_desktop_config.json`:
+
+```bash
+pnpm --filter @usance/agent-tools build
+```
+
+```json
+{
+  "mcpServers": {
+    "usance": {
+      "command": "node",
+      "args": ["/ABSOLUTE/PATH/TO/usance/packages/agent-tools/dist/main.js"],
+      "env": { "USANCE_MIN_RATE": "4.5", "USANCE_MAX_TERM_DAYS": "28", "USANCE_MAX_ORDER": "500" }
+    }
+  }
+}
+```
+
+With no agent account set, the action tools return an unsigned transaction and a plain summary. A person signs it in their wallet, or passes the signed transaction to `usance_submit_signed`.
+
+### Settings
+
+| Variable                                               | Default                               | What it does                                                                     |
+| ------------------------------------------------------ | ------------------------------------- | -------------------------------------------------------------------------------- |
+| `USANCE_API_URL`                                       | `https://148.113.179.65`              | Usance's API, read for markets, auctions, accounts and contract addresses        |
+| `USANCE_RPC_URL`                                       | `https://soroban-testnet.stellar.org` | Stellar RPC                                                                      |
+| `USANCE_AUCTION`, `USANCE_LOCKER`, `USANCE_LEND_VAULT` | none                                  | Pin a contract address; the tools refuse to run if the API names a different one |
+| `USANCE_MIN_RATE`                                      | none                                  | The lowest yearly rate, in percent, the agent may lend at                        |
+| `USANCE_MAX_TERM_DAYS`                                 | none                                  | The longest loan the agent may lend into                                         |
+| `USANCE_MAX_ORDER`                                     | none                                  | The largest order or vault deposit, in USDC                                      |
+| `USANCE_AGENT_ACCOUNT`, `USANCE_AGENT_SECRET`          | none                                  | An agent lender account and the agent's key; set both or neither                 |
+| `USANCE_AGENT_VERIFIER`                                | Usance's Ed25519 verifier             | The verifier contract that checks the agent's signature                          |
+
+The rate, term and order limits are checked by the tools before anything reaches the chain. The account's limits below are checked by the network.
+
+## The agent lender account
+
+The account is OpenZeppelin's smart account, with OpenZeppelin's spending-limit and recipient-guard policies, deployed exactly as OpenZeppelin publishes them. Usance adds no contract code to it.
+
+When it is set up, the account holds these rules:
+
+| Rule             | Who signs                           | What it allows                                                                                 |
+| ---------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------- |
+| 0, owner         | The owner's key                     | Anything, including changing the rules, withdrawing and upgrading                              |
+| agent-auction    | The agent's key, until its end date | Calls to the auction: commit, cancel, reveal, settle                                           |
+| agent-locker     | The agent's key, until its end date | Calls to the claims locker, such as redeeming                                                  |
+| agent-lend-vault | The agent's key, until its end date | Calls to the Lend vault                                                                        |
+| agent-usdc       | The agent's key, until its end date | USDC transfers, up to the spending limit per period, and only to the auction or the Lend vault |
+
+So the agent cannot borrow (a borrow order moves collateral, and no rule names a collateral token), cannot send USDC anywhere but into Usance, cannot spend more than the limit in a period, cannot touch any other token, and cannot change its own rules. The owner can remove the agent or change its limits at any time.
+
+### Set one up
+
+`usance-agent-account` runs with the owner's key in `USANCE_OWNER_SECRET`, which also pays the fees:
+
+```bash
+node packages/agent-tools/dist/account-cli.js create
+node packages/agent-tools/dist/account-cli.js grant --account C... --agent G... --limit 500 --period-days 1 --days 30
+node packages/agent-tools/dist/account-cli.js revoke --account C... --rule 4
+```
+
+1. `create` makes the account, with the owner's key as its only owner.
+2. Send the account USDC from the owner's wallet.
+3. `grant` gives the agent's key the four rules: a limit of 500 USDC per day here, ending in 30 days.
+4. Give the agent tools `USANCE_AGENT_ACCOUNT` and `USANCE_AGENT_SECRET`. The agent's key also pays its transaction fees, so it needs a little XLM. When an order's owner is the account, the action tools sign as the agent through the account and send the transaction themselves.
+
+`revoke` removes a rule. It refuses rule 0, because an account without its owner rule can never be changed again.
+
+### What it costs and what can go wrong
+
+- The agent's key is still a key: anyone holding it can do what its rules allow until the owner removes them or they end. Keep the limit small and the end date short.
+- OpenZeppelin's account and policies are OpenZeppelin's code. The tools that sign as the agent are Usance's and have not been audited. Keep agent accounts on Testnet and at small amounts.
+- Rules count in ledgers: a day is about 17,280 ledgers, so an end date or a period is close to, not exactly, the days asked for.
+
+## Proven on Testnet
+
+- The agent tools found auction 39, committed a sealed order ([`7799a5320bf8…`](https://stellar.expert/explorer/testnet/tx/7799a5320bf8521429e2412630c11e4a8871ea83f2b9230251081e0ac864ec73)), cancelled it ([`041ad70ab85b…`](https://stellar.expert/explorer/testnet/tx/041ad70ab85bce9fa4a61ab4776cd8f5f4c91ca33a2431311052d7a9920029ef)) and committed another for the keeper to reveal ([`13caaebc5711…`](https://stellar.expert/explorer/testnet/tx/13caaebc5711ceecfbf31cd521431899ad06560ed3208467493bd3cf6620df9b)).
+- An agent lender account ([`CACXN36Z…ELLA`](https://stellar.expert/explorer/testnet/contract/CACXN36ZTLDYZ74XGEYAWS2MFZQLOMYAGYZDESQD4ZYTB4OZ3Q4OELLA)) with a 30 USDC daily limit: the agent lent 10 USDC through the tools, signed as the account ([`958535f98910…`](https://stellar.expert/explorer/testnet/tx/958535f989108b7948827e48d9439852ea1575ff49303f6b570ff291cf1ca40b)). The account refused, each with OpenZeppelin's error code: USDC to anyone but the auction or vault (#3245), going past the limit (#3221), changing its rules (#3002), and moving a token with no rule (#3002).
+
+| Contract or code (Testnet)                | ID                                                                 |
+| ----------------------------------------- | ------------------------------------------------------------------ |
+| Agent account code                        | `d22b66a35c616a3420455e0e3fd503a53dd5c3e4131684f4c0adc69ad203bec2` |
+| Spending limit policy                     | `CAFWDREHTSURLZYMMBTDNWWOQPDKZ24Y7ZA3A2M4SMRSLF25EISGJH3U`         |
+| Recipient guard policy                    | `CBUMABMC4GUT66CJUSEVNLCFSSP23ZFQVEOBBZ72JXG5HUGTN5AISAAT`         |
+| Ed25519 verifier (shared with governance) | `CB6DU3IVIJZAT7XX6MHVEBFN3NKJV7MPVQ6VWF6CPYJUUX7LKFOH3XRB`         |
+
+Sources: [OpenZeppelin smart accounts](https://docs.openzeppelin.com/stellar-contracts/accounts/smart-account), [Model Context Protocol](https://modelcontextprotocol.io).

@@ -55,4 +55,15 @@ Times are Circle's published averages for a standard transfer ([finality and blo
 | Circle `CctpForwarder` (Stellar)              | `CA66Q2WFBND6V4UEB7RD4SAXSVIWMD6RA4X3U32ELVFGXV5PJK4T4VSZ` |
 | Circle USDC (Stellar)                         | `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
 
+## Proven on Testnet
+
+The transfer works end to end. A script that uses the Desk's own code moved USDC from two chains to a Stellar address, each step checked against Circle and the chain:
+
+| Route                   | Approve                                                                                                                | Burn                                                                                                                   | Delivered on Stellar                                                                                                       | Amount    |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | --------- |
+| Arc Testnet to Stellar  | [`0x51b6aa5d…`](https://explorer.testnet.arc.io/tx/0x51b6aa5dba075ef97e890cac10363fa7a725551c901fcd6953e9ce5aa665dbb5) | [`0xc2dea7d8…`](https://explorer.testnet.arc.io/tx/0xc2dea7d85f043efd21f92b3f8edd21b36a67909280bb26863a677747e526faac) | [`0acede99…`](https://stellar.expert/explorer/testnet/tx/0acede997130c180852f2aea5199d7e815e0b3d6da3dacb964135a687bfe5eaa) | 19.9 USDC |
+| Base Sepolia to Stellar | [`0x2c81a44a…`](https://sepolia.basescan.org/tx/0x2c81a44a4e1c5572ef329e3ea95e95b2d0531e39f354c554ec4a08acb694c0d1)    | [`0x7e18b39d…`](https://sepolia.basescan.org/tx/0x7e18b39d6f2d73c35c76a8c90cbddd285778ef879f51450a6cff1da6830fed3d)    | [`0abd4808…`](https://stellar.expert/explorer/testnet/tx/0abd4808f3a37c843bf1851fea923b3601438df96078c08e0ea79c012b1b48e6) | 20 USDC   |
+
+What stays closed is the step after: lending that USDC on Usance, until the markets lend Circle's USDC.
+
 Sources: [CCTP on Stellar](https://developers.circle.com/cctp/references/stellar), [Stellar's CCTP guide](https://developers.stellar.org/docs/tokens/cross-chain-transfers).
