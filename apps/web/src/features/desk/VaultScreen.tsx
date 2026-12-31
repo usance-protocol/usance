@@ -19,7 +19,15 @@ import { AssetMark } from "@/features/market";
 import { fixedPoint, utcTime } from "@/lib/format";
 import { ActionSheet } from "./ActionSheet";
 import { build, refusalOf } from "./actions";
-import { deskKeys, held, readBalances, readCalendars, readHistory, readVaultValue } from "./data";
+import {
+  deskKeys,
+  held,
+  readBalances,
+  readCalendars,
+  readHistory,
+  readVaultEmissions,
+  readVaultValue,
+} from "./data";
 import { saveSecret, toHex } from "./secrets";
 import { TxPanel } from "./tx/TxPanel";
 import { useTransaction } from "./tx/useTransaction";
@@ -371,6 +379,11 @@ function Connected({ address }: { address: string }) {
     queryFn: () => readVaultValue(address),
     refetchInterval: 30_000,
   });
+  const emissions = useQuery({
+    queryKey: [...deskKeys.vault(address), "emissions"],
+    queryFn: readVaultEmissions,
+    refetchInterval: 60_000,
+  });
   const history = useQuery({
     queryKey: deskKeys.history(address),
     queryFn: () => readHistory(address),
@@ -428,13 +441,17 @@ function Connected({ address }: { address: string }) {
           value={fixedPoint(vault === null ? BigInt(0) : BigInt(vault.blndPaid), 7, 2)}
           emphasis
           detail={
-            <button
-              type="button"
-              onClick={() => setSheet({ kind: "blnd" })}
-              className="font-semibold text-ground underline underline-offset-4"
-            >
-              Claim BLND
-            </button>
+            emissions.data?.claimed === BigInt(0) ? (
+              "Blend has paid the vault no BLND so far"
+            ) : (
+              <button
+                type="button"
+                onClick={() => setSheet({ kind: "blnd" })}
+                className="font-semibold text-ground underline underline-offset-4"
+              >
+                Claim BLND
+              </button>
+            )
           }
         />
       </Stats>
