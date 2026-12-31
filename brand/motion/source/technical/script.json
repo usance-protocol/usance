@@ -72,6 +72,14 @@
     "People use all of this through the Desk. It connects seven Stellar wallets through the Stellar Wallets Kit, from LOBSTR and x Bull to Ledger. Every order is previewed with the contracts' own arithmetic, rounding included, and every transaction is tracked step by step, from simulation and signature to its record in the indexer. Lending and borrowing each have their own flow, and the whole market is visible: activity, auction history, term rates, and liquidations."
   ],
   [
+    "t_agents",
+    "A I agents can use Usance too. The agent tools are a Model Context Protocol server that serves the latest protocol revision and older clients. They read markets, rates and accounts from the A P I, preview an order with the contracts' own arithmetic, and build sealed lend orders that the keeper reveals. They cannot borrow. An agent that signs for itself uses OpenZeppelin's smart account, deployed unchanged. Its context rules let the agent's key call only the auction, the locker and the lend vault, and move U S D C only up to a limit per period, only to Usance, until an expiry. On testnet, the account refused every transfer outside those rules."
+  ],
+  [
+    "t_cctp",
+    "U S D C on other chains reaches Stellar through Circle's C C T P. The Desk burns it on one of thirteen chains, and Circle's forwarder mints it on Stellar, straight to the holder's address. A testnet run moved U S D C from Arc and Base this way. Lending it stays closed for now, because testnet markets lend Blend's test U S D C, a different token from the one C C T P mints."
+  ],
+  [
     "t_close",
     "Usance is open source, and now live, on testnet. Get test funds from the faucet, read the contracts, query the A P I, and build on the rate."
   ]

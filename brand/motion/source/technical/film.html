@@ -154,7 +154,7 @@
         }
         if (title) {
           chapter++;
-          n = $("div", "abs mono", el, String(chapter).padStart(2, "0") + " / 17");
+          n = $("div", "abs mono", el, String(chapter).padStart(2, "0") + " / 19");
           place(n, 1680, 132, 140);
           n.style.cssText += "text-align:right;font-size:18px;color:#6B6E7A";
         }
@@ -763,6 +763,72 @@ ${box(1360, 640, 440, 130, "Pause", "the market, at once", 9.4, { tag: C.warn })
         `<rect data-t=".3" x="324" y="244" width="1272" height="720" fill="${C.p}" stroke="${C.p2}" stroke-width="2"/>
 ${label(960, 610, "THE LIVE DESK ON TESTNET", 0.3, C.g3, 18, "middle", 600)}`,
         { len: 40 }
+      );
+
+      scene(
+        "t_agents",
+        "Agents: tools and a bounded account",
+        "Model Context Protocol, revision 2026-07-28 · OpenZeppelin stellar-accounts 0.8.0, spending limit and recipient guard policies · usance/packages/agent-tools · Testnet run, Usance PR #66",
+        `
+${box(120, 300, 420, 110, "AI agent", "Claude, or any MCP client", 2.4, { tag: C.g })}
+${arrow(
+  [
+    [330, 410],
+    [330, 470],
+  ],
+  3.4,
+  0.4
+)}
+${box(120, 470, 420, 130, "usance-agent-tools", "2026-07-28 and 2025 clients", 4.4, { tag: C.c2 })}
+${label(600, 340, "READ · markets · term rates · auctions · accounts", 10.4, C.g, 18)}
+${label(600, 390, "PREVIEW · the contracts' own arithmetic", 14.0, C.g, 18)}
+${label(600, 440, "PREPARE · sealed lend order, revealed by the keeper", 16.6, C.g, 18)}
+${label(600, 500, "NO BORROWING TOOLS", 21.0, C.warn, 18, "start", 600)}
+<g data-t="22.4"><rect x="1240" y="300" width="560" height="340" fill="${C.p}" stroke="${C.p2}" stroke-width="2"/><rect x="1240" y="300" width="560" height="6" fill="${C.gain}"/>
+<text x="1270" y="350" font-size="17" fill="${C.g2}" font-weight="600">AGENT LENDER ACCOUNT</text><text x="1270" y="392" font-size="30" fill="${C.g}" style="font-family:'Mona Sans';font-weight:600;font-stretch:112%">OpenZeppelin, unchanged</text></g>
+${label(1270, 450, "CALL · auction · locker · lend vault", 28.2, C.g, 17)}
+${label(1270, 495, "USDC · spending limit per period", 32.0, C.g, 17)}
+${label(1270, 540, "USDC · only to the auction and vault", 34.6, C.g, 17)}
+${label(1270, 585, "EVERY AGENT RULE EXPIRES", 37.0, C.gain, 17, "start", 600)}
+<g data-t="39.8"><rect x="120" y="700" width="1680" height="200" fill="${C.bg}" stroke="${C.loss}" stroke-width="2"/>
+<text x="150" y="752" font-size="18" fill="${C.loss}" font-weight="600">REFUSED BY THE ACCOUNT ON TESTNET</text>
+<text x="150" y="820" font-size="22" fill="${C.g}">#3245 recipient not allowed</text><text x="580" y="820" font-size="22" fill="${C.g}">#3221 over the limit</text>
+<text x="950" y="820" font-size="22" fill="${C.g}">#3002 changing its rules</text><text x="1370" y="820" font-size="22" fill="${C.g}">#3002 another token</text>
+<text x="150" y="872" font-size="16" fill="${C.g3}">OPENZEPPELIN ERROR CODES · EACH TRANSACTION LINKED IN THE README</text></g>`,
+        { len: 10 }
+      );
+
+      scene(
+        "t_cctp",
+        "USDC from other chains: CCTP",
+        "Circle CCTP on Stellar (developers.circle.com) · Stellar cross-chain transfers guide · usance/apps/web desk/bridge · Testnet run, Usance PR #65",
+        `
+${box(120, 320, 440, 150, "Source chain", "13 Testnet chains · TokenMessengerV2", 4.8, { tag: C.g })}
+${arrow(
+  [
+    [560, 395],
+    [740, 395],
+  ],
+  6.4,
+  0.6
+)}
+${box(740, 320, 440, 150, "Circle attestation", "signs the burn message", 7.4, { tag: C.c2 })}
+${arrow(
+  [
+    [1180, 395],
+    [1360, 395],
+  ],
+  9.0,
+  0.6
+)}
+${box(1360, 320, 440, 150, "CctpForwarder", "mints to the holder's address", 9.8, { tag: C.c })}
+${label(120, 520, "depositForBurnWithHook · hook data = the Stellar address", 5.6, C.g2, 17)}
+${label(1360, 520, "mint_and_forward", 10.6, C.g2, 17)}
+<g data-t="12.8"><rect x="120" y="600" width="1680" height="130" fill="${C.p}" stroke="${C.gain}" stroke-width="2"/>
+<text x="150" y="650" font-size="18" fill="${C.gain}" font-weight="600">PROVEN ON TESTNET</text><text x="150" y="700" font-size="24" fill="${C.g}">Arc → Stellar · 19.9 USDC</text><text x="900" y="700" font-size="24" fill="${C.g}">Base Sepolia → Stellar · 20 USDC</text></g>
+<g data-t="16.4"><rect x="120" y="770" width="1680" height="130" fill="${C.bg}" stroke="${C.warn}" stroke-width="2"/>
+<text x="150" y="820" font-size="18" fill="${C.warn}" font-weight="600">LENDING IT · CLOSED ON TESTNET FOR NOW</text><text x="150" y="868" font-size="22" fill="${C.g}">Markets lend Blend's test USDC. CCTP mints Circle's test USDC, a different token.</text></g>`,
+        { len: 10 }
       );
 
       {

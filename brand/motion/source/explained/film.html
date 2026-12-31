@@ -1124,6 +1124,127 @@ ${[0, 1, 2].map(slot).join("")}
       );
 
       scene(
+        "agents",
+        10,
+        (el) => {
+          const line = (y, t, k) =>
+            `<g data-k="${k}" transform="translate(40 ${y})"><text font-size="22" fill="${C.c2}" font-weight="500">${t}</text></g>`;
+          const rule = (y, t, k) =>
+            `<g data-k="${k}" transform="translate(0 ${y})"><rect width="46" height="46" fill="${C.gain}"/><path d="M10 24L20 34L36 14" fill="none" stroke="${C.paper}" stroke-width="6"/><text x="68" y="33" font-size="24" fill="${C.i}" font-weight="600">${t}</text></g>`;
+          const sv = stage(
+            el,
+            `${floor(900)}
+<g data-k="pb">${person("pb", "B")}</g>
+<g data-k="term" transform="translate(560 330)"><rect width="520" height="300" fill="${C.i}"/><rect width="520" height="52" fill="${C.gr}"/><text x="30" y="35" font-size="22" fill="${C.g}" font-weight="600">AI AGENT</text><rect data-k="cur" x="40" y="250" width="16" height="26" fill="${C.c}"/>
+${line(110, "read the markets", "l0")}${line(160, "preview the order", "l1")}${line(210, "seal a lend offer", "l2")}</g>
+<g data-k="auc" transform="translate(1420 330)"><rect width="380" height="300" fill="${C.paper}" stroke="${C.i}" stroke-width="4"/><rect width="380" height="52" fill="${C.i}"/><text x="30" y="35" font-size="22" fill="${C.g}" font-weight="600">AUCTION</text><text x="30" y="270" font-size="18" fill="${C.i2}" font-weight="500">SEALED OFFERS</text></g>
+<g data-k="e0">${ENV(120, C.c, "")}</g><g data-k="e1">${ENV(120, C.c, "")}</g>
+<g data-k="rules" transform="translate(560 680)"><text y="-14" font-size="20" fill="${C.i2}" font-weight="600">AGENT LENDER ACCOUNT · SET BY MR B</text>${rule(10, "ONLY INTO USANCE", "r0")}${rule(70, "UP TO A DAILY LIMIT", "r1")}${rule(130, "UNTIL A DATE HE SETS", "r2")}</g>
+<g data-k="out" transform="translate(1420 700)"><rect width="380" height="150" fill="${C.paper}" stroke="${C.i3}" stroke-width="4" stroke-dasharray="14 10"/><text x="30" y="44" font-size="20" fill="${C.i2}" font-weight="600">ANY OTHER ADDRESS</text></g>
+<g data-k="coin">${COIN(70, "USDC")}</g>
+<g data-k="stamp" transform="translate(1500 826) rotate(-8)"><rect x="-10" y="-46" width="250" height="64" fill="none" stroke="${C.loss}" stroke-width="6"/><text x="115" y="0" text-anchor="middle" font-size="34" fill="${C.loss}" font-weight="700">REFUSED</text></g>
+<g data-k="net" transform="translate(120 960)"><text font-size="22" fill="${C.i}" font-weight="600">THE NETWORK ENFORCES THE LIMITS</text></g>`
+          );
+          const h = head(
+            el,
+            `An AI agent can lend for him,<br><span class="grey">within limits he sets.</span>`,
+            120,
+            110,
+            1700
+          );
+          return { sv, h };
+        },
+        (s, lt) => {
+          show(s.h, rise(lt, 0.1), 30, 8);
+          pose(s.sv, "pb", 300, 900, 0.9, {
+            ar: lerp(0, 70, oC(seg(lt, 0.8, 1.3))) * (1 - seg(lt, 2.6, 3.0)),
+            blink: blinkAt(lt, 1),
+          });
+          O(K(s.sv, "term"), rise(lt, 1.4));
+          O(K(s.sv, "auc"), rise(lt, 3.6));
+          ["l0", "l1", "l2"].forEach((k, i) => O(K(s.sv, k), rise(lt, 4.0 + i * 0.9)));
+          O(K(s.sv, "cur"), Math.floor(lt * 2) % 2 === 0 ? 1 : 0.2);
+          for (let i = 0; i < 2; i++) {
+            const e = ioC(seg(lt, 6.4 + i * 0.8, 7.6 + i * 0.8));
+            K(s.sv, "e" + i).setAttribute(
+              "transform",
+              `translate(${lerp(1000, 1480 + i * 130, e)} ${lerp(420, 450, e) - Math.sin(e * Math.PI) * 150}) scale(${lerp(0.6, 1, e)})`
+            );
+            O(K(s.sv, "e" + i), seg(lt, 6.3 + i * 0.8, 6.4 + i * 0.8));
+          }
+          O(K(s.sv, "rules"), rise(lt, 8.6));
+          ["r0", "r1", "r2"].forEach((k, i) => O(K(s.sv, k), rise(lt, 9.2 + i * 1.6)));
+          O(K(s.sv, "out"), rise(lt, 13.6));
+          const c = ioC(seg(lt, 14.0, 15.2));
+          K(s.sv, "coin").setAttribute(
+            "transform",
+            `translate(${lerp(1080, 1560, c)} ${lerp(560, 740, c) - Math.sin(c * Math.PI) * 120})`
+          );
+          O(K(s.sv, "coin"), seg(lt, 13.9, 14.0) * (1 - seg(lt, 15.2, 15.5)));
+          const st = oE(seg(lt, 15.2, 15.6));
+          O(K(s.sv, "stamp"), st);
+          K(s.sv, "stamp").setAttribute(
+            "transform",
+            `translate(1500 826) rotate(-6) scale(${lerp(1.6, 1, st)})`
+          );
+          O(K(s.sv, "net"), rise(lt, 16.4));
+        }
+      );
+
+      scene(
+        "bridge",
+        8,
+        (el) => {
+          const chain = (y, t, k) =>
+            `<g data-k="${k}" transform="translate(120 ${y})"><rect width="360" height="96" fill="${C.paper}" stroke="${C.i}" stroke-width="4"/><text x="30" y="58" font-size="26" fill="${C.i}" font-weight="600">${t}</text></g>`;
+          const sv = stage(
+            el,
+            `${floor(940)}
+${chain(330, "ETHEREUM", "c0")}${chain(450, "BASE", "c1")}${chain(570, "ARBITRUM", "c2")}
+<g data-k="c3" transform="translate(120 690)"><text x="0" y="40" font-size="22" fill="${C.i2}" font-weight="600">+ TEN MORE CHAINS</text></g>
+<g data-k="burn" transform="translate(800 398)"><rect width="320" height="200" fill="${C.i}"/><text x="160" y="80" text-anchor="middle" font-size="22" fill="${C.g}" font-weight="600">CIRCLE · CCTP</text><text data-k="bt" x="160" y="140" text-anchor="middle" font-size="22" fill="${C.c2}" font-weight="500">BURN, THEN MINT</text></g>
+<g data-k="xlm" transform="translate(1360 330)"><rect width="440" height="336" fill="${C.paper}" stroke="${C.i}" stroke-width="4"/><rect width="440" height="56" fill="${C.c}"/><text x="30" y="38" font-size="22" fill="${C.paper}" font-weight="600">STELLAR · MR B'S ADDRESS</text></g>
+<g data-k="pb">${person("pb", "B")}</g>
+<g data-k="ci">${COIN(80, "USDC")}</g><g data-k="co">${COIN(80, "USDC")}</g>
+<g data-k="soon" transform="translate(1360 690)"><rect width="440" height="70" fill="${C.i}"/><rect x="24" y="28" width="14" height="14" fill="${C.c2}"/><text x="56" y="44" font-size="20" fill="${C.g}" font-weight="600">LENDING IT: SOON ON TESTNET</text></g>`
+          );
+          const h = head(
+            el,
+            `USDC on another chain?<br><span class="grey">Circle brings it to Stellar.</span>`,
+            120,
+            110,
+            1700
+          );
+          return { sv, h };
+        },
+        (s, lt) => {
+          show(s.h, rise(lt, 0.1), 30, 8);
+          ["c0", "c1", "c2", "c3"].forEach((k, i) => O(K(s.sv, k), rise(lt, 0.8 + i * 0.3)));
+          O(K(s.sv, "burn"), rise(lt, 3.0));
+          O(K(s.sv, "xlm"), rise(lt, 3.6));
+          const a = ioC(seg(lt, 4.2, 5.6));
+          K(s.sv, "ci").setAttribute(
+            "transform",
+            `translate(${lerp(400, 920, a)} ${lerp(458, 458, a) - Math.sin(a * Math.PI) * 120}) scale(${lerp(1, 0.4, seg(lt, 5.2, 5.6))})`
+          );
+          O(K(s.sv, "ci"), seg(lt, 4.1, 4.2) * (1 - seg(lt, 5.3, 5.6)));
+          const b = ioC(seg(lt, 6.0, 7.6));
+          K(s.sv, "co").setAttribute(
+            "transform",
+            `translate(${lerp(920, 1420, b)} ${lerp(458, 446, b) - Math.sin(b * Math.PI) * 120}) scale(${lerp(0.4, 1.3, seg(lt, 6.0, 6.6))})`
+          );
+          O(K(s.sv, "co"), seg(lt, 5.9, 6.0));
+          pose(s.sv, "pb", 1660, 646, 0.62, {
+            flip: true,
+            ar: lerp(0, 120, oE(seg(lt, 7.6, 8.2))),
+            blink: blinkAt(lt, 2),
+          });
+          O(K(s.sv, "pb"), rise(lt, 3.8));
+          O(K(s.sv, "soon"), rise(lt, 9.4));
+        }
+      );
+
+      scene(
         "safety",
         18,
         (el) => {
