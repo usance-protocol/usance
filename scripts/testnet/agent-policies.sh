@@ -19,6 +19,13 @@ done
 ACCOUNT_HASH=$(stellar contract upload "${NET[@]}" --source "$PAYER" --wasm "$WASM/multisig_account_example.wasm" 2>/dev/null)
 SPENDING=$(deploy multisig_spending_limit_policy_example)
 RECIPIENTS=$(deploy multisig_recipient_guard_policy_example)
+if [ "$KEEP" -gt 0 ]; then
+  for id in "$SPENDING" "$RECIPIENTS"; do
+    extended --contract-id "$id" >/dev/null
+    extended --wasm-hash "$(stellar contract info hash "${NET[@]}" --contract-id "$id")" >/dev/null
+  done
+  extended --wasm-hash "$ACCOUNT_HASH" >/dev/null
+fi
 log "account code $ACCOUNT_HASH; spending limit policy $SPENDING; recipient guard policy $RECIPIENTS"
 printf '{"accountWasmHash":"%s","spendingLimitPolicy":"%s","recipientGuardPolicy":"%s"}\n' \
   "$ACCOUNT_HASH" "$SPENDING" "$RECIPIENTS"
