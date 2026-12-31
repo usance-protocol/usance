@@ -1,0 +1,111 @@
+1
+00:00:00,450 --> 00:00:03,900
+In April, the biggest lending market in crypto ran out of dollars.
+
+2
+00:00:03,950 --> 00:00:06,440
+For five days, lenders couldn't withdraw.
+
+3
+00:00:06,490 --> 00:00:08,360
+Borrowers paid 14%.
+
+4
+00:00:08,410 --> 00:00:09,779
+Nobody chose that rate.
+
+5
+00:00:10,779 --> 00:00:12,869
+Pool lending on Stellar floats, too.
+
+6
+00:00:12,919 --> 00:00:14,087
+Usance fixes the rate.
+
+7
+00:00:17,179 --> 00:00:19,029
+One rate. One term.
+
+8
+00:00:19,079 --> 00:00:20,426
+Set by a sealed auction.
+
+9
+00:00:22,379 --> 00:00:24,949
+Take auction 19, on Stellar Testnet.
+
+10
+00:00:24,999 --> 00:00:26,849
+A borrower bid up to 6.00%.
+
+11
+00:00:26,899 --> 00:00:29,089
+A lender asked for at least 4.00%.
+
+12
+00:00:29,139 --> 00:00:30,739
+Both bids stayed sealed.
+
+13
+00:00:31,739 --> 00:00:34,549
+When bidding closed, the keeper opened them on time.
+
+14
+00:00:34,599 --> 00:00:36,229
+The auction cleared at 5.00%.
+
+15
+00:00:36,279 --> 00:00:37,716
+The same rate, for both.
+
+16
+00:00:38,866 --> 00:00:40,316
+Lend from your Stellar wallet.
+
+17
+00:00:40,366 --> 00:00:41,976
+Set an amount and your lowest rate,
+
+18
+00:00:42,026 --> 00:00:44,441
+and see exactly what comes back, before you sign.
+
+19
+00:00:46,291 --> 00:00:48,281
+AI agents can lend too.
+
+20
+00:00:48,331 --> 00:00:50,901
+Send funds anywhere else? Refused.
+
+21
+00:00:50,951 --> 00:00:53,181
+Spend past the limit? Refused.
+
+22
+00:00:53,231 --> 00:00:55,163
+Stellar enforces the limits, not the agent.
+
+23
+00:00:56,163 --> 00:01:01,053
+USDC from 13 chains reaches Stellar through Circle's CCTP.
+
+24
+00:01:01,103 --> 00:01:02,716
+We moved it from Arc and Base.
+
+25
+00:01:03,966 --> 00:01:06,921
+And every auction publishes a term rate that anyone can read.
+
+26
+00:01:10,366 --> 00:01:11,176
+Usance.
+
+27
+00:01:11,226 --> 00:01:13,176
+A fixed rate, for a fixed term.
+
+28
+00:01:13,226 --> 00:01:14,804
+Live now on Stellar Testnet.

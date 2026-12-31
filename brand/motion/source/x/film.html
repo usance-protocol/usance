@@ -1,0 +1,773 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Usance for X</title>
+    <style>
+      @font-face {
+        font-family: "Mona Sans";
+        src: url(../../../fonts/MonaSans[wdth,wght].ttf);
+        font-weight: 200 900;
+        font-stretch: 75% 125%;
+      }
+      @font-face {
+        font-family: "Martian Mono";
+        src: url(../../../fonts/MartianMono[wdth,wght].ttf);
+        font-weight: 100 800;
+        font-stretch: 75% 112.5%;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      html,
+      body {
+        overflow: hidden;
+        background: #ecebe6;
+        color: #2a2d3a;
+        font-family: "Mona Sans";
+      }
+      .scene,
+      .abs {
+        position: absolute;
+      }
+      .scene {
+        inset: 0;
+        opacity: 0;
+      }
+      .cap {
+        font-weight: 600;
+        font-stretch: 112%;
+        letter-spacing: -0.03em;
+        line-height: 1.08;
+      }
+      .acc {
+        color: #2f5bff;
+      }
+      .bad {
+        color: #b42f18;
+      }
+      .mono {
+        font-family: "Martian Mono";
+        font-stretch: 87.5%;
+        font-weight: 500;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+      .num {
+        font-family: "Mona Sans";
+        font-stretch: 108%;
+        font-weight: 560;
+        letter-spacing: -0.03em;
+      }
+      .panel {
+        position: absolute;
+        background: #f6f5f1;
+        border: 2px solid #d4d3cc;
+      }
+      svg {
+        overflow: visible;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      const LINES = __LINES__;
+      const q = new URLSearchParams(location.search);
+      const W = +(q.get("w") || 1920),
+        H = +(q.get("h") || 1080);
+      document.body.style.width = W + "px";
+      document.body.style.height = H + "px";
+      const SQ = W === H;
+      const M = SQ ? 96 : 120;
+      const CW = W - 2 * M;
+      const TOP = SQ ? 160 : 176;
+      const FOOT = H - 64 - 28;
+      const BOT = FOOT - 28;
+      const COLW = 720;
+      const VX = SQ ? M : M + COLW + 120;
+      const VW = SQ ? CW : W - M - VX;
+      const C = {
+        g: "#ECEBE6",
+        r: "#F6F5F1",
+        s: "#E2E1DA",
+        s2: "#D4D3CC",
+        i: "#2A2D3A",
+        i2: "#565A68",
+        i3: "#8A8D98",
+        c: "#2F5BFF",
+        dk: "#1F212B",
+        gain: "#15693F",
+        loss: "#B42F18",
+      };
+      const clamp = (v) => Math.min(1, Math.max(0, v));
+      const seg = (t, a, b) => clamp((t - a) / (b - a));
+      const oE = (x) => (x === 1 ? 1 : 1 - Math.pow(2, -10 * x));
+      const oC = (x) => 1 - Math.pow(1 - x, 3);
+      const ioC = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+      const lerp = (a, b, k) => a + (b - a) * k;
+      const rise = (lt, a, d = 0.55) => oE(seg(lt, a, a + d));
+      const root = document.getElementById("root");
+      const el = (tag, cls, parent, html) => {
+        const e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (html !== undefined) e.innerHTML = html;
+        parent.appendChild(e);
+        return e;
+      };
+      const at = (e, x, y, w, h) => {
+        e.style.left = x + "px";
+        e.style.top = y + "px";
+        if (w !== undefined) e.style.width = w + "px";
+        if (h !== undefined) e.style.height = h + "px";
+        return e;
+      };
+      const show = (e, k, dy = 18) => {
+        e.style.opacity = k;
+        e.style.transform = k < 1 ? `translateY(${(1 - k) * dy}px)` : "";
+      };
+      const mono = (parent, text, x, y, size, color = C.i2, w) => {
+        const e = el("div", "abs mono", parent, text);
+        at(e, x, y, w);
+        e.style.fontSize = size + "px";
+        e.style.lineHeight = "28px";
+        e.style.color = color;
+        return e;
+      };
+      const dot = (c) =>
+        `<span style="display:inline-block;width:10px;height:10px;background:${c};margin-right:12px;vertical-align:1px"></span>`;
+
+      function captions(parent, lines, x, y, w, size, align = "left") {
+        const box = el("div", "abs cap", parent);
+        at(box, x, y, w);
+        box.style.fontSize = size + "px";
+        box.style.textAlign = align;
+        const rows = lines.map((html) => {
+          const r = el("div", "", box, html);
+          r.style.marginBottom = Math.round(size * 0.24) + "px";
+          return r;
+        });
+        return { box, rows };
+      }
+      function speak(cap, L, lt) {
+        cap.rows.forEach((r, i) => {
+          const k = rise(lt, L[i] - 0.06, 0.5);
+          const later = i < L.length - 1 && lt > L[i + 1] - 0.1;
+          r.style.opacity = k * (later ? 0.38 : 1);
+          r.style.transform = k < 1 ? `translateY(${(1 - k) * 0.45}em)` : "";
+          r.style.filter = k < 1 ? `blur(${(1 - k) * 12}px)` : "";
+        });
+      }
+
+      const scenes = [];
+      let cursor = 0;
+      function scene(id, opt) {
+        const e = el("div", "scene", root);
+        const lead = opt.lead ?? 0.45;
+        const L = LINES[id].starts.map((x) => x + lead);
+        const dur = Math.max(opt.len || 0, lead + LINES[id].dur + (opt.tail ?? 0.75));
+        if (opt.bg) e.style.background = opt.bg;
+        const st = opt.build(e, L, dur);
+        scenes.push({
+          id,
+          e,
+          st,
+          L,
+          lead,
+          draw: opt.draw,
+          layout: opt.layout,
+          start: cursor,
+          dur,
+          bg: opt.bg,
+        });
+        cursor += dur;
+      }
+
+      const brand = el("div", "abs", document.body);
+      at(brand, M, 64);
+      brand.innerHTML = `<svg width="28" height="28" viewBox="0 0 48 48" style="vertical-align:top"><path d="M0 0H48V48H0V21H33V15H0Z" fill="${C.i}"/><rect x="33" y="15" width="6" height="6" fill="${C.c}"/></svg><span class="mono" style="font-size:16px;color:${C.i2};margin-left:16px;line-height:28px;vertical-align:top">Usance</span>`;
+      const net = mono(document.body, `${dot(C.gain)}Live on Stellar Testnet`, 0, 64, 16, C.i2);
+      net.style.left = "auto";
+      net.style.right = M + "px";
+
+      const CAP = SQ ? 44 : 60;
+      const below = (n, size = CAP) => Math.round(TOP + n * size * 1.32 + 48);
+
+      scene("hook", {
+        build(e) {
+          const size = SQ ? 40 : 56;
+          const cap = captions(
+            e,
+            [
+              `In April, the biggest lending market in crypto <span class="acc">ran out of dollars.</span>`,
+              `For <span class="acc">five days</span>, lenders couldn't withdraw.`,
+              `Borrowers paid <span class="acc">14%</span>.`,
+              `Nobody chose that rate.`,
+            ],
+            M,
+            TOP,
+            SQ ? CW : COLW,
+            size
+          );
+          const y0 = SQ ? below(5, size) : TOP + 8;
+          const ch = BOT - y0 - 56;
+          const X = (u) => VX + (u / 100) * VW,
+            Y = (r) => y0 + ch - (r / 16) * ch;
+          let d = `M${X(0)} ${Y(0)}`;
+          for (let u = 1; u <= 100; u += 1) {
+            const r = u <= 92 ? (u / 92) * 4 : 4 + ((u - 92) / 8) * 10;
+            d += `L${X(u).toFixed(1)} ${Y(r).toFixed(1)}`;
+          }
+          const svg = el("div", "abs", e);
+          at(svg, 0, 0, W, H);
+          svg.innerHTML = `<svg width="${W}" height="${H}">
+<line x1="${VX}" y1="${Y(0)}" x2="${VX + VW}" y2="${Y(0)}" stroke="${C.s2}" stroke-width="2"/>
+<line x1="${X(92)}" y1="${Y(0)}" x2="${X(92)}" y2="${y0 + 40}" stroke="${C.s2}" stroke-width="2" stroke-dasharray="6 8"/>
+<text x="${X(92) - 14}" y="${Y(0) - 16}" text-anchor="end" font-family="Martian Mono" font-size="15" fill="${C.i3}">92% LENT</text>
+<text x="${X(100)}" y="${Y(0) + 38}" text-anchor="end" font-family="Martian Mono" font-size="15" fill="${C.i3}">100% LENT</text>
+<text x="${VX}" y="${Y(0) + 38}" font-family="Martian Mono" font-size="15" fill="${C.i3}">AAVE USDC · BORROW RATE</text>
+<g data-k="ceil"><line x1="${VX}" y1="${Y(14)}" x2="${VX + VW}" y2="${Y(14)}" stroke="${C.loss}" stroke-width="2" stroke-dasharray="6 8"/><text x="${VX}" y="${Y(14) - 16}" font-family="Martian Mono" font-size="15" fill="${C.loss}">AT THE CEILING FOR 5 DAYS</text></g>
+<path data-k="curve" d="${d}" fill="none" stroke="${C.i}" stroke-width="5"/>
+<rect data-k="dot" width="22" height="22" fill="${C.c}"/>
+</svg>`;
+          const curve = svg.querySelector('[data-k="curve"]');
+          const len = curve.getTotalLength();
+          curve.style.strokeDasharray = len;
+          const big = el("div", "abs num", e, "0%");
+          big.style.fontSize = (SQ ? 96 : 128) + "px";
+          big.style.lineHeight = "1";
+          at(big, VX, Y(14) + 40, VW);
+          const src = mono(
+            e,
+            "Source · CoinDesk, 20 Apr 2026 · Aave USDC rate curve",
+            M,
+            FOOT,
+            15,
+            C.i3,
+            CW
+          );
+          return {
+            cap,
+            curve,
+            len,
+            dot: svg.querySelector('[data-k="dot"]'),
+            ceil: svg.querySelector('[data-k="ceil"]'),
+            big,
+            src,
+          };
+        },
+        draw(s, lt, L) {
+          speak(s.cap, L, lt);
+          const k = ioC(seg(lt, 0.4, L[2] + 0.9));
+          s.curve.style.strokeDashoffset = s.len * (1 - k);
+          const p = s.curve.getPointAtLength(s.len * k);
+          s.dot.setAttribute("x", p.x - 11);
+          s.dot.setAttribute("y", p.y - 11);
+          s.dot.setAttribute("opacity", seg(lt, 0.4, 0.6));
+          s.ceil.setAttribute("opacity", rise(lt, L[1]));
+          const u = k * 100;
+          const r = u <= 92 ? (u / 92) * 4 : 4 + ((u - 92) / 8) * 10;
+          s.big.textContent = Math.round(r) + "%";
+          s.big.style.color = r > 9 ? C.loss : C.i;
+          show(s.big, rise(lt, 0.8), 14);
+          show(s.src, rise(lt, 1.2), 8);
+        },
+      });
+
+      scene("float", {
+        len: 6.4,
+        build(e) {
+          const size = SQ ? 52 : 68;
+          const cap = captions(
+            e,
+            [
+              `Pool lending on Stellar <span class="acc">floats</span>, too.`,
+              `Usance <span class="acc">fixes</span> the rate.`,
+            ],
+            M,
+            TOP,
+            SQ ? CW : COLW,
+            size
+          );
+          const cols = 24,
+            rowsN = 12;
+          const y0 = SQ ? below(2, size) : TOP + 8,
+            gh = BOT - y0 - 56;
+          const gx = VW / cols,
+            gy = gh / rowsN,
+            sz = Math.floor(Math.min(gx, gy) * 0.56);
+          let dots = "";
+          for (let c = 0; c < cols; c++)
+            for (let r = 0; r < rowsN; r++)
+              dots += `<rect data-c="${c}" data-r="${r}" x="${(VX + c * gx + (gx - sz) / 2).toFixed(1)}" y="${(y0 + gh - (r + 1) * gy + (gy - sz) / 2).toFixed(1)}" width="${sz}" height="${sz}"/>`;
+          const svg = el("div", "abs", e);
+          at(svg, 0, 0, W, H);
+          svg.innerHTML = `<svg width="${W}" height="${H}">${dots}<line x1="${VX}" y1="${y0 + gh + 4}" x2="${VX + VW}" y2="${y0 + gh + 4}" stroke="${C.s2}" stroke-width="2"/></svg>`;
+          const cells = [...svg.querySelectorAll("rect")];
+          const wob = [...Array(cols)].map(
+            (_, c) => 6 + Math.sin(c * 1.7) * 3 + Math.cos(c * 0.8) * 2.2
+          );
+          const tagA = mono(e, "A pool rate · sample", VX, y0 + gh + 18, 15, C.i3, VW);
+          const tagB = mono(
+            e,
+            "Usance · one rate for the whole term",
+            VX,
+            y0 + gh + 18,
+            15,
+            C.c,
+            VW
+          );
+          return { cap, cells, wob, tagA, tagB };
+        },
+        draw(s, lt, L) {
+          speak(s.cap, L, lt);
+          const fix = ioC(seg(lt, L[1], L[1] + 1.0));
+          for (const cell of s.cells) {
+            const c = +cell.dataset.c,
+              r = +cell.dataset.r;
+            const live = s.wob[c] + Math.sin(lt * 2.4 + c * 0.9) * 2.4;
+            const h = Math.round(lerp(live, 6, fix));
+            cell.setAttribute("fill", r < h ? (fix > 0.5 ? C.c : C.i3) : C.s);
+            cell.setAttribute("opacity", rise(lt, 0.15 + c * 0.025));
+          }
+          show(s.tagA, rise(lt, 0.6) * (1 - seg(lt, L[1], L[1] + 0.35)), 8);
+          show(s.tagB, rise(lt, L[1] + 0.6), 8);
+        },
+      });
+
+      scene("promise", {
+        len: 5.2,
+        build(e) {
+          const size = SQ ? 66 : 112;
+          const es = SQ ? 240 : 280,
+            eh = es * 0.62;
+          const block = size * 1.08 * 2 + size * 0.24 + 56 + eh;
+          const y = Math.round((H - block) / 2) + 10;
+          const cap = captions(
+            e,
+            [`One rate. One term.`, `Set by a <span class="acc">sealed auction.</span>`],
+            M,
+            y,
+            CW,
+            size,
+            "center"
+          );
+          const env = el("div", "abs", e);
+          at(env, (W - es) / 2, y + size * 1.08 * 2 + size * 0.24 + 56, es, eh);
+          env.innerHTML = `<svg width="${es}" height="${eh}" viewBox="0 0 300 186"><rect x="2" y="2" width="296" height="182" fill="${C.r}" stroke="${C.i}" stroke-width="4"/><path d="M2 2L150 104L298 2" fill="none" stroke="${C.i}" stroke-width="4"/><g data-k="seal"><rect x="126" y="80" width="48" height="48" fill="${C.c}"/><rect x="138" y="92" width="24" height="24" fill="none" stroke="${C.g}" stroke-width="3"/></g></svg>`;
+          return { cap, env, seal: env.querySelector('[data-k="seal"]') };
+        },
+        draw(s, lt, L) {
+          speak(s.cap, L, lt);
+          show(s.env, rise(lt, L[1] - 0.2), 24);
+          const k = oE(seg(lt, L[1] + 0.7, L[1] + 1.05));
+          s.seal.setAttribute(
+            "transform",
+            `translate(150 104) scale(${2.4 - 1.4 * k}) translate(-150 -104)`
+          );
+          s.seal.setAttribute("opacity", k);
+        },
+      });
+
+      function rateAxis(e, y0, h, marks) {
+        const svg = el("div", "abs", e);
+        at(svg, 0, 0, W, H);
+        const Y = (r) => y0 + h - (r / 8) * h;
+        let ticks = "";
+        for (let r = 0; r <= 8; r += 2)
+          ticks += `<line x1="${VX}" y1="${Y(r)}" x2="${VX + VW}" y2="${Y(r)}" stroke="${r ? C.s : C.s2}" stroke-width="2"/><text x="${VX}" y="${Y(r) - 10}" font-family="Martian Mono" font-size="14" fill="${C.i3}">${r}%</text>`;
+        svg.innerHTML = `<svg width="${W}" height="${H}">${ticks}${marks(Y)}</svg>`;
+        return { svg, Y };
+      }
+      const stem = (k, x, y, base, label, tone) =>
+        `<g data-k="${k}"><line x1="${x}" y1="${base}" x2="${x}" y2="${y}" stroke="${tone}" stroke-width="3"/><g data-k="${k}h"><rect x="${x - 24}" y="${y - 24}" width="48" height="48" fill="${tone}"/><text x="${x}" y="${y + 7}" text-anchor="middle" font-family="Martian Mono" font-size="18" font-weight="600" fill="${C.g}">${label}</text></g></g>`;
+      const tip = (k, x, y, title, sub) =>
+        `<g data-k="${k}" transform="translate(${x} ${y})"><rect width="250" height="80" fill="${C.r}" stroke="${C.s2}" stroke-width="2"/><text x="20" y="34" font-family="Mona Sans" font-size="21" font-weight="600" fill="${C.i}">${title}</text><text x="20" y="60" font-family="Martian Mono" font-size="14" fill="${C.i2}">${sub}</text></g>`;
+
+      const chartY = (n) => (SQ ? below(n) : TOP + 40);
+      scene("story", {
+        build(e) {
+          const cap = captions(
+            e,
+            [
+              `Take auction <span class="acc">19</span>, on Stellar Testnet.`,
+              `A borrower bid up to <span class="acc">6.00%</span>.`,
+              `A lender asked for at least <span class="acc">4.00%</span>.`,
+              `Both bids stayed <span class="acc">sealed.</span>`,
+            ],
+            M,
+            TOP,
+            SQ ? CW : COLW,
+            CAP
+          );
+          const y0 = chartY(4),
+            h = BOT - y0 - 48;
+          const xb = VX + Math.round(VW * 0.28),
+            xl = VX + Math.round(VW * 0.72);
+          const ax = rateAxis(
+            e,
+            y0,
+            h,
+            (Y) =>
+              stem("sb", xb, Y(6), Y(0), "B", C.i) +
+              stem("sl", xl, Y(4), Y(0), "L", C.c) +
+              tip("tb", xb + 40, Y(6) - 40, "Borrower", "BIDS AT MOST 6.00%") +
+              tip("tl", xl - 290, Y(4) - 40, "Lender", "ASKS AT LEAST 4.00%") +
+              `<g data-k="seal"><text x="${VX + VW}" y="${Y(0) + 38}" text-anchor="end" font-family="Martian Mono" font-size="15" fill="${C.c}">SEALED · TX 8402C205D203…</text></g>`
+          );
+          return { cap, svg: ax.svg };
+        },
+        draw(s, lt, L) {
+          speak(s.cap, L, lt);
+          const K = (k) => s.svg.querySelector(`[data-k="${k}"]`);
+          s.svg.style.opacity = rise(lt, L[0] + 0.3);
+          K("sb").setAttribute("opacity", rise(lt, L[1] + 0.2));
+          K("tb").setAttribute("opacity", rise(lt, L[1] + 0.5));
+          K("sl").setAttribute("opacity", rise(lt, L[2] + 0.2));
+          K("tl").setAttribute("opacity", rise(lt, L[2] + 0.5));
+          const sealed = rise(lt, L[3] + 0.2);
+          K("tb").setAttribute("opacity", rise(lt, L[1] + 0.5) * (1 - sealed * 0.75));
+          K("tl").setAttribute("opacity", rise(lt, L[2] + 0.5) * (1 - sealed * 0.75));
+          K("seal").setAttribute("opacity", sealed);
+        },
+      });
+
+      scene("clear", {
+        build(e) {
+          const cap = captions(
+            e,
+            [
+              `When bidding closed, the keeper opened them on time.`,
+              `The auction cleared at <span class="acc">5.00%</span>.`,
+              `The same rate, <span class="acc">for both.</span>`,
+            ],
+            M,
+            TOP,
+            SQ ? CW : COLW,
+            CAP
+          );
+          const y0 = chartY(4),
+            h = BOT - y0 - 48;
+          const xb = VX + Math.round(VW * 0.28),
+            xl = VX + Math.round(VW * 0.72);
+          const ax = rateAxis(
+            e,
+            y0,
+            h,
+            (Y) =>
+              `<g data-k="mid"><line x1="${VX}" y1="${Y(5)}" x2="${VX + VW}" y2="${Y(5)}" stroke="${C.c}" stroke-width="4"/><text x="${VX + VW}" y="${Y(8) - 16}" text-anchor="end" font-family="Martian Mono" font-size="15" fill="${C.c}">CLEARED 5.00% · TX 8D029DD30060…</text></g>` +
+              stem("sb", xb, Y(6), Y(0), "B", C.i) +
+              stem("sl", xl, Y(4), Y(0), "L", C.c) +
+              `<g data-k="rev"><text x="${VX + VW}" y="${Y(0) + 38}" text-anchor="end" font-family="Martian Mono" font-size="15" fill="${C.i2}">REVEALED BY THE KEEPER · TX 071FE6081C36…</text></g>`
+          );
+          return { cap, svg: ax.svg, Y: ax.Y };
+        },
+        draw(s, lt, L) {
+          speak(s.cap, L, lt);
+          const K = (k) => s.svg.querySelector(`[data-k="${k}"]`);
+          K("rev").setAttribute("opacity", rise(lt, L[0] + 0.8));
+          const m = ioC(seg(lt, L[1] + 0.1, L[1] + 1.2));
+          for (const [k, r0] of [
+            ["sb", 6],
+            ["sl", 4],
+          ]) {
+            const y = s.Y(lerp(r0, 5, m));
+            K(k + "h").setAttribute("transform", `translate(0 ${y - s.Y(r0)})`);
+            K(k).querySelector("line").setAttribute("y2", y);
+          }
+          K("mid").setAttribute("opacity", rise(lt, L[1] + 0.9));
+        },
+      });
+
+      const DESK = { start: 0, x: 0, y: 0, w: 0, h: 0, from: 0.35, dur: 0 };
+      scene("desk", {
+        lead: 0.6,
+        tail: 1.6,
+        build(e, L, dur) {
+          const cw = SQ ? CW : 600;
+          const cap = captions(
+            e,
+            [
+              `Lend from your Stellar wallet.`,
+              `Set an amount and your lowest rate,`,
+              `and see exactly what comes back, <span class="acc">before you sign.</span>`,
+            ],
+            M,
+            TOP,
+            cw,
+            SQ ? 40 : CAP
+          );
+          const bar = 40;
+          const fx = SQ ? M : M + cw + 80;
+          const fw = W - M - fx;
+          const fh = Math.round((fw * 9) / 16);
+          const fy = SQ ? below(3) : TOP + 8;
+          const frame = el("div", "abs", e);
+          at(frame, fx - 2, fy - 2, fw + 4, bar + fh + 4);
+          frame.style.background = C.dk;
+          frame.style.border = `2px solid ${C.i}`;
+          frame.innerHTML = `<div style="height:${bar}px;display:flex;align-items:center;gap:8px;padding:0 16px;border-bottom:2px solid #353949"><i style="width:10px;height:10px;background:#353949"></i><i style="width:10px;height:10px;background:#353949"></i><i style="width:10px;height:10px;background:#353949"></i><span class="mono" style="font-size:14px;color:#A7A9B3;margin-left:16px;text-transform:none">usance-p.vercel.app/desk/lend</span></div>`;
+          Object.assign(DESK, { x: fx, y: fy + bar, w: fw, h: fh, dur: dur - 0.35 - 0.3 });
+          const tag = mono(e, "The live Desk · recorded on Stellar Testnet", M, FOOT, 15, C.i3, CW);
+          return { cap, frame, tag, bar, fh };
+        },
+        layout(s) {
+          if (!SQ) return;
+          const fy = Math.round(s.cap.box.offsetTop + s.cap.box.offsetHeight + 16);
+          s.frame.style.top = fy - 2 + "px";
+          DESK.y = fy + s.bar;
+        },
+        draw(s, lt, L) {
+          speak(s.cap, L, lt);
+          show(s.frame, rise(lt, 0.1, 0.5), 24);
+          show(s.tag, rise(lt, 0.8), 8);
+        },
+      });
+
+      scene("agents", {
+        build(e) {
+          const cap = captions(
+            e,
+            [
+              `AI agents can lend too.`,
+              `Send funds anywhere else? <span class="bad">Refused.</span>`,
+              `Spend past the limit? <span class="bad">Refused.</span>`,
+              `Stellar enforces the limits, <span class="acc">not the agent.</span>`,
+            ],
+            M,
+            TOP,
+            SQ ? CW : COLW,
+            CAP
+          );
+          const rows = [
+            ["Lend 10 USDC through Usance", "✓ Sent", C.gain, "TX 958535F98910…"],
+            ["Send USDC to another address", "✕ #3245", C.loss, "Recipient not allowed"],
+            ["Spend past the daily limit", "✕ #3221", C.loss, "Over the spending limit"],
+            ["Change its own rules", "✕ #3002", C.loss, "No rule allows it"],
+          ];
+          const rh = SQ ? 92 : 118;
+          const y0 = BOT - 4 * rh;
+          const els = rows.map(([a, r, tone, sub], i) => {
+            const row = el("div", "abs", e);
+            at(row, VX, y0 + i * rh, VW, rh);
+            row.style.borderTop = `2px solid ${C.s2}`;
+            row.innerHTML = `<div style="position:absolute;left:0;top:${SQ ? 18 : 28}px;font-size:${SQ ? 26 : 30}px;font-weight:600;font-stretch:108%;line-height:36px">${a}</div><div class="mono" style="position:absolute;left:0;top:${SQ ? 54 : 68}px;font-size:14px;line-height:28px;color:${C.i3}">${sub}</div><div class="mono" style="position:absolute;right:0;top:${SQ ? 22 : 32}px;font-size:18px;line-height:28px;color:${tone};font-weight:600">${r}</div>`;
+            return row;
+          });
+          const foot = mono(
+            e,
+            "OpenZeppelin smart account · real transactions on Stellar Testnet",
+            M,
+            FOOT,
+            15,
+            C.i3,
+            CW
+          );
+          return { cap, els, foot };
+        },
+        draw(s, lt, L) {
+          speak(s.cap, L, lt);
+          show(s.els[0], rise(lt, L[0] + 0.5), 16);
+          show(s.els[1], rise(lt, L[1] + 1.3), 16);
+          show(s.els[2], rise(lt, L[2] + 1.1), 16);
+          show(s.els[3], rise(lt, L[3] + 0.4), 16);
+          show(s.foot, rise(lt, L[1]), 8);
+        },
+      });
+
+      scene("cctp", {
+        tail: 1.0,
+        build(e) {
+          const cap = captions(
+            e,
+            [
+              `USDC from <span class="acc">13 chains</span> reaches Stellar through Circle's CCTP.`,
+              `We moved it from <span class="acc">Arc</span> and <span class="acc">Base</span>.`,
+            ],
+            M,
+            TOP,
+            SQ ? CW : COLW,
+            CAP
+          );
+          const chains = [
+            "Ethereum",
+            "Base",
+            "Arbitrum",
+            "OP",
+            "Arc",
+            "Avalanche",
+            "Polygon",
+            "Unichain",
+            "World Chain",
+            "Ink",
+            "Monad",
+            "Sei",
+            "Linea",
+          ];
+          const colsN = 3,
+            chipH = SQ ? 44 : 52,
+            gap = 12,
+            rowsN = Math.ceil(chains.length / colsN);
+          const proofH = 2 + 18 + 28 + 12 + 40 * 2;
+          const gy = BOT - proofH - 32 - rowsN * chipH - (rowsN - 1) * gap;
+          const grid = el("div", "abs", e);
+          at(grid, VX, gy, VW);
+          grid.style.cssText += `display:grid;grid-template-columns:repeat(${colsN},1fr);gap:${gap}px`;
+          const chips = chains.map((n) => {
+            const c = el("div", "mono", grid, n);
+            c.style.cssText += `font-size:15px;height:${chipH}px;display:flex;align-items:center;padding:0 18px;border:2px solid ${C.s2}`;
+            c.dataset.hot = n === "Arc" || n === "Base" ? "1" : "";
+            return c;
+          });
+          const proof = el("div", "abs", e);
+          at(proof, VX, BOT - proofH, VW);
+          proof.style.cssText += `border-top:2px solid ${C.gain};padding-top:18px`;
+          proof.innerHTML = `<div class="mono" style="font-size:15px;line-height:28px;color:${C.gain};margin-bottom:12px">Proven on Stellar Testnet</div><div style="font-size:${SQ ? 26 : 28}px;line-height:40px;font-weight:600;font-stretch:108%"><div style="display:flex;justify-content:space-between;align-items:baseline"><span>Arc → Stellar · 19.9 USDC</span><span class="mono" style="font-size:14px;color:${C.i3};text-transform:none">tx 0acede99…</span></div><div style="display:flex;justify-content:space-between;align-items:baseline"><span>Base → Stellar · 20 USDC</span><span class="mono" style="font-size:14px;color:${C.i3};text-transform:none">tx 0abd4808…</span></div></div>`;
+          const foot = mono(
+            e,
+            "Lending bridged USDC on the Desk: coming soon on Testnet",
+            M,
+            FOOT,
+            15,
+            C.i3,
+            CW
+          );
+          return { cap, chips, proof, foot };
+        },
+        draw(s, lt, L) {
+          speak(s.cap, L, lt);
+          s.chips.forEach((c, i) => {
+            show(c, rise(lt, L[0] + 0.6 + i * 0.07), 10);
+            const hot = c.dataset.hot && lt > L[1] + 0.3;
+            c.style.background = hot ? C.c : C.r;
+            c.style.color = hot ? C.g : C.i;
+            c.style.borderColor = hot ? C.c : C.s2;
+          });
+          show(s.proof, rise(lt, L[1] + 0.6), 16);
+          show(s.foot, rise(lt, L[0] + 2), 8);
+        },
+      });
+
+      scene("rate", {
+        len: 6.4,
+        build(e) {
+          const cap = captions(
+            e,
+            [
+              `And every auction publishes a <span class="acc">term rate</span> that anyone can read.`,
+            ],
+            M,
+            TOP,
+            SQ ? CW : COLW,
+            SQ ? 48 : 64
+          );
+          const ch = SQ ? 230 : 280;
+          const bigS = SQ ? 104 : 140;
+          const bigH = 28 + 12 + bigS;
+          const code = el("div", "panel", e);
+          at(code, VX, BOT - bigH - 40 - ch, VW, ch);
+          code.innerHTML = `<div class="mono" style="position:absolute;left:32px;top:28px;font-size:15px;line-height:28px;color:${C.i2}">Rate feed · on chain</div><pre style="position:absolute;left:32px;top:76px;font-family:'Martian Mono';font-stretch:87.5%;font-size:${SQ ? 21 : 24}px;line-height:1.6;color:${C.i}"><span style="color:${C.c}">term_rate</span>(7)
+<span data-k="out" style="color:${C.i2}">→ { rate_tick: 500,
+    auctions: 3, volume: 300 USDC }</span></pre>`;
+          const big = el("div", "abs", e);
+          at(big, VX, BOT - bigH, VW);
+          big.innerHTML = `<div class="mono" style="font-size:15px;line-height:28px;color:${C.i3};margin-bottom:12px">7-day term rate · Stellar Testnet</div><div class="num" style="font-size:${bigS}px;line-height:1;color:${C.c}">5.00%</div>`;
+          return { cap, code, out: code.querySelector('[data-k="out"]'), big };
+        },
+        draw(s, lt, L) {
+          speak(s.cap, L, lt);
+          show(s.code, rise(lt, L[0] + 0.8), 20);
+          s.out.style.opacity = rise(lt, L[0] + 2.0);
+          show(s.big, rise(lt, L[0] + 2.8), 20);
+        },
+      });
+
+      scene("end", {
+        tail: 2.6,
+        bg: C.dk,
+        build(e) {
+          const lw = SQ ? 600 : 760,
+            lh = (lw * 796.5) / 4691.7;
+          const ts = SQ ? 44 : 52;
+          const block = lh + 56 + ts * 1.08 + 48 + 76 + 36 + 28;
+          const ly = Math.round((H - block) / 2);
+          const lock = el("img", "abs", e);
+          lock.src = "../../../logo/usance-lockup-reversed.svg";
+          at(lock, (W - lw) / 2, ly, lw, lh);
+          const cap = captions(
+            e,
+            [`A fixed rate, <span style="color:#A7A9B3">for a fixed term.</span>`],
+            0,
+            ly + lh + 56,
+            W,
+            ts,
+            "center"
+          );
+          cap.box.style.color = C.g;
+          const uw = SQ ? 520 : 560;
+          const url = el("div", "abs mono", e, "usance-p.vercel.app/desk");
+          url.style.cssText += `font-size:${SQ ? 24 : 26}px;color:${C.g};background:${C.c};text-transform:none;letter-spacing:.02em;height:76px;line-height:76px;text-align:center`;
+          at(url, (W - uw) / 2, ly + lh + 56 + ts * 1.08 + 48, uw);
+          const live = mono(
+            e,
+            `${dot("#4FBF85")}Live now on Stellar Testnet`,
+            0,
+            ly + lh + 56 + ts * 1.08 + 48 + 76 + 36,
+            16,
+            "#A7A9B3",
+            W
+          );
+          live.style.textAlign = "center";
+          return { lock, cap, url, live };
+        },
+        draw(s, lt, L) {
+          show(s.lock, rise(lt, L[0] - 0.3, 0.8), 18);
+          speak(s.cap, [L[1]], lt);
+          show(s.url, rise(lt, L[1] + 1.2), 14);
+          show(s.live, rise(lt, L[2] - 0.1), 10);
+        },
+      });
+
+      const desk = scenes.find((s) => s.id === "desk");
+      DESK.start = desk.start + DESK.from;
+      window.TOTAL = cursor;
+      window.DESK = DESK;
+      window.STARTS = scenes.map((s) => [s.id, s.start]);
+      window.CUES = scenes.map((s) => [s.id, s.start + s.lead]);
+      window.LINESAT = scenes.map((s) => [s.id, s.L.map((x) => s.start + x)]);
+      const XF = 0.42;
+      window.render = (t) => {
+        let dark = 0;
+        for (const s of scenes) {
+          const lt = t - s.start;
+          if (lt < -0.01 || lt > s.dur) {
+            s.e.style.opacity = 0;
+            continue;
+          }
+          const inK = s.id === "hook" ? 1 : oC(seg(lt, 0, XF));
+          const outK = s.id === "end" ? 1 : 1 - ioC(seg(lt, s.dur - XF, s.dur));
+          s.e.style.opacity = Math.min(inK, outK);
+          s.e.style.transform =
+            inK < 1
+              ? `translateY(${(1 - inK) * 36}px)`
+              : outK < 1
+                ? `translateY(${-(1 - outK) * 36}px)`
+                : "";
+          if (s.bg) dark = Math.max(dark, inK);
+          s.draw(s.st, lt, s.L);
+        }
+        brand.style.opacity = 1 - dark;
+        net.style.opacity = 1 - dark;
+      };
+      Promise.all([document.fonts.ready, ...[...document.images].map((i) => i.decode())]).then(
+        () => {
+          for (const s of scenes) if (s.layout) s.layout(s.st);
+          window.DESK = DESK;
+          window.READY = true;
+          window.render(0);
+        }
+      );
+    </script>
+  </body>
+</html>
