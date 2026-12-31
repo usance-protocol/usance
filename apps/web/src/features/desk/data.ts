@@ -60,7 +60,7 @@ export interface Balances {
 const SAC_ACCOUNT_MISSING = /Error\(Contract, #6\)/;
 const SAC_TRUSTLINE_MISSING = /Error\(Contract, #13\)/;
 
-async function balanceOf(token: string, address: string): Promise<Holding> {
+export async function readHolding(token: string, address: string): Promise<Holding> {
   const client = new claimToken.Client({ ...options, contractId: token });
   try {
     return (await patiently(() => client.balance({ account: address }))).result;
@@ -78,9 +78,9 @@ export function held(holding: Holding | undefined): bigint {
 
 export async function readBalances(address: string): Promise<Balances> {
   const [xlm, usdc, ...collateral] = await Promise.all([
-    balanceOf(XLM_CONTRACT, address),
-    balanceOf(TESTNET.usdc, address),
-    ...TESTNET.collaterals.map((item) => balanceOf(item.id, address)),
+    readHolding(XLM_CONTRACT, address),
+    readHolding(TESTNET.usdc, address),
+    ...TESTNET.collaterals.map((item) => readHolding(item.id, address)),
   ]);
   return {
     xlm,

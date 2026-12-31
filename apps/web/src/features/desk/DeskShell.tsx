@@ -2,6 +2,7 @@
 
 import {
   Activity,
+  ArrowLeftRight,
   ArrowLeft,
   ArrowUpRight,
   BookOpen,
@@ -37,6 +38,7 @@ interface NavLinkItem {
   label: string;
   Icon: typeof Activity;
   tour?: string;
+  soon?: boolean;
 }
 
 const SECTIONS: { label: string; links: NavLinkItem[] }[] = [
@@ -52,6 +54,7 @@ const SECTIONS: { label: string; links: NavLinkItem[] }[] = [
     links: [
       { href: "/desk/lend", label: "Lend USDC", Icon: HandCoins, tour: "nav-lend" },
       { href: "/desk/vault", label: "Lend vault", Icon: Vault, tour: "nav-vault" },
+      { href: "/desk/bridge", label: "Bring USDC", Icon: ArrowLeftRight, soon: true },
     ],
   },
   {
@@ -80,6 +83,7 @@ const TITLES: [string, string][] = [
   ["/desk/rates", "Term rates"],
   ["/desk/liquidations", "Liquidations"],
   ["/desk/vault", "Lend vault"],
+  ["/desk/bridge", "Bring USDC"],
   ["/desk/activity", "Activity"],
   ["/desk/loans/", "Manage a loan"],
   ["/desk/sales/", "Buy collateral"],
@@ -106,7 +110,7 @@ function NavItems({ pathname, onNavigate }: { pathname: string; onNavigate: () =
       <p className="mono-87 px-3 pb-1 font-mono text-[10px] tracking-[0.16em] text-ink-2 uppercase">
         {section.label}
       </p>
-      {section.links.map(({ href, label, Icon, tour }) => {
+      {section.links.map(({ href, label, Icon, tour, soon }) => {
         const on = isActive(pathname, href);
         return (
           <Link
@@ -129,6 +133,11 @@ function NavItems({ pathname, onNavigate }: { pathname: string; onNavigate: () =
             ) : null}
             <Icon className={`size-4 ${on ? "text-link" : ""}`} {...ICON} />
             {label}
+            {soon ? (
+              <span className="mono-87 ml-auto border border-rule-strong px-1.5 py-px font-mono text-[10px] tracking-[0.08em] text-ink-2 uppercase">
+                Soon
+              </span>
+            ) : null}
           </Link>
         );
       })}
