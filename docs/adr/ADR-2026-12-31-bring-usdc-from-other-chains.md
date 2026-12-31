@@ -1,0 +1,59 @@
+# ADR: Bring USDC from other chains to the Desk with Circle CCTP
+
+- Status: Accepted
+- Date: 2026-12-31
+- Decided by: Signor1, 2026-12-31
+
+## In plain words
+
+A lender whose USDC sits on Ethereum, Base or Arbitrum cannot lend it on Usance today, because Usance runs on Stellar. This adds a Desk page, **Bring USDC**, where the lender connects an Ethereum wallet, picks the chain and the amount, and moves the USDC to their own Stellar address with Circle's Cross-Chain Transfer Protocol (CCTP). Circle burns the USDC on the other chain and mints the same amount on Stellar; nothing is wrapped and Usance never holds it. The lender pays the network fees on both chains themselves. On Testnet the page is built and usable up to the last step, which is marked **Coming soon**, because CCTP delivers Circle's test USDC while Usance's Testnet markets use Blend's test USDC, so the moved USDC could not be lent here yet. The page says so in plain words.
+
+## Context
+
+- Lenders bring USDC; the PRD's lender is a treasury or fund holding USDC, and much of that USDC is on EVM chains.
+- Circle CCTP is live on Stellar (domain 27) on Testnet and on the live network.
+- Usance's Testnet USDC is Blend's test issuer (`CAQCFVLO…RCJU`), chosen in [ADR-2026-12-25-testnet-blend-pool](ADR-2026-12-25-testnet-blend-pool.md) because the Lend vault supplies waiting USDC to Blend's Testnet pool, which only uses that token. CCTP's Testnet USDC is Circle's (`CBIELTK6…DAMA`). On the live network both Blend and CCTP use Circle's USDC.
+- The maintainer asked on 31 Dec 2026 for this page, very easy to use, with the bridging user paying the gas, and for it to be marked Coming soon on Testnet with the reason shown.
+
+## References read
+
+| Source (file and function, or document section)                                                                     | What we adopt                                                                                                                                                                                                                                                                                                                                                                         | What we change and why                                                                                                      |
+| ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Circle, CCTP on Stellar (developers.circle.com/cctp/references/stellar), "Use CctpForwarder for Stellar recipients" | For a transfer into Stellar, `mintRecipient` and `destinationCaller` are both the `CctpForwarder` contract; hook data is 24 zero bytes, `uint32` version 0, `uint32` length, then the recipient's strkey; the mint is `CctpForwarder.mint_and_forward(message, attestation)`, which anyone may call. Circle warns that any other `mintRecipient` leaves the funds "permanently stuck" | Nothing. The encoder is tested against Circle's layout byte for byte, and the page never lets the user type `mintRecipient` |
+| Circle, Stellar contracts (…/cctp/references/stellar-contracts), Testnet                                            | `CctpForwarder` `CA66Q2WF…T4VSZ`, `MessageTransmitter` `CBJ6MTCK…AVVJY`, `TokenMessengerMinter` `CDNG7HXA…RTHP`                                                                                                                                                                                                                                                                       | None                                                                                                                        |
+| Circle, CCTP contract addresses (…/cctp/references/contract-addresses), TokenMessengerV2 Testnet                    | `TokenMessengerV2` `0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA` on Ethereum Sepolia (0), Arbitrum Sepolia (3) and Base Sepolia (6); `depositForBurnWithHook(amount, destinationDomain, mintRecipient, burnToken, destinationCaller, maxFee, minFinalityThreshold, hookData)`                                                                                                          | Three source chains at first, the ones most USDC holders use                                                                |
+| Stellar docs, Cross-chain USDC transfers with CCTP (developers.stellar.org/docs/tokens/cross-chain-transfers)       | Domain 27; attestation from `GET /v2/messages/{sourceDomain}?transactionHash=`; Stellar USDC has 7 decimals and CCTP 6, so the mint multiplies by 10                                                                                                                                                                                                                                  | None                                                                                                                        |
+| Circle, Forwarding Service (…/cctp/concepts/forwarding-service)                                                     | It cannot be used, because it "doesn't support forwarding to wrapper contracts (for example, when `destinationCaller` is set)", and Stellar requires `destinationCaller` set to the forwarder                                                                                                                                                                                         | The user submits the Stellar mint from the Desk and pays its fee, as the maintainer asked                                   |
+| EIP-1193 (provider API), EIP-6963 (multi-wallet discovery), EIP-3326 (`wallet_switchEthereumChain`)                 | Find every installed Ethereum wallet without a wallet library; ask the wallet to switch chains                                                                                                                                                                                                                                                                                        | None                                                                                                                        |
+| `features/desk/wallet/trustline.ts` `addTrustlines`, `wallet/session.ts` `signTransaction`, `tx/useTransaction.ts`  | The Desk's own trustline step, Stellar signing and transaction toasts                                                                                                                                                                                                                                                                                                                 | None                                                                                                                        |
+
+## Options
+
+1. **A link to Circle's or a third-party bridge.** Nothing to build, but the user leaves Usance, may land the USDC somewhere the Desk cannot see, and gets no help with the Stellar trustline.
+2. **A Desk page that drives CCTP directly from the user's two wallets, with no Usance server in the path.** The user signs on the EVM chain (approve, then burn) and on Stellar (the mint), and pays both fees.
+3. **As option 2, but Usance's API submits the Stellar mint** with its own funded key. One signature fewer, but Usance pays fees for strangers and holds another hot key.
+
+## Decision
+
+Option 2.
+
+1. **Route and place:** `/desk/bridge`, "Bring USDC", in the Lend section of the Desk menu, marked "Coming soon" while it cannot finish.
+2. **Steps on one page,** each a card that ticks when done: connect an Ethereum wallet (EIP-6963 list; one wallet works without choosing) and pick Ethereum Sepolia, Base Sepolia or Arbitrum Sepolia; enter the amount, with the wallet's USDC balance and a **Max** button; see what arrives: the amount, Circle's fee from `GET /v2/burn/USDC/fees/{source}/27` (standard transfer, finality 2000) and the time a standard transfer usually takes; add Circle's USDC to the Stellar account if it is missing (the Desk's trustline step); approve and burn on the EVM chain; wait for Circle's attestation, polling every 5 seconds with a visible timer; sign the Stellar mint, after which the USDC is in the user's Stellar address and the page links to **Lend USDC**.
+3. **Never lost:** after the burn, its transaction hash and source chain are kept in the browser, so a closed tab resumes at the attestation or the mint. A **Finish a transfer** field takes a burn hash for transfers started elsewhere.
+4. **Safety:** `mintRecipient` and `destinationCaller` are fixed to the forwarder and cannot be edited; the recipient is the connected Stellar address and is shown in full before the burn; amounts are `bigint` in base units, converted 6 to 7 decimals by multiplying by 10, and the 7th decimal never leaves the page as a fraction; the EVM chain ID is checked before each signature.
+5. **Coming soon without a switch:** the burn button is enabled only when the Stellar USDC that CCTP mints is the purchase token of Usance's markets. It is worked out from configuration, not set by hand: false on Testnet today, true on the live network or when Testnet markets move to Circle's USDC. While false, the steps before the burn still work (wallet, balance, fee quote, trustline), and the card explains, in plain words, that Usance's Testnet markets use Blend's test USDC because the Lend vault earns in Blend's Testnet pool, and that USDC moved by CCTP is Circle's and could not be lent here yet.
+6. **Code shape:** the EVM part lives in `features/desk/bridge/`. `viem` (exact pin) encodes the two EVM calls and waits for receipts through the user's own wallet provider; no RPC key, no `wagmi`, no WalletConnect.
+
+## Consequences
+
+- One new dependency, `viem`. No contract change, no server change, no new key.
+- The transaction code is proven before it is reachable: unit tests for the hook data, the 32-byte forwarder address, amount conversion and the enable rule; a Playwright test that the page shows Coming soon with the burn disabled on Testnet and that every earlier step renders its loading, empty and error states; and one scripted Testnet run (`scripts/testnet/cctp-inbound.ts`) from Base Sepolia to a Stellar address, whose transaction hashes go in the README. That run needs a Base Sepolia account with test ETH and Circle test USDC, which the maintainer funds.
+- Docs: a "Bring USDC from another chain" page, the README's list of what works, the Desk tour and the design spec change with it.
+- Rules out: lending on Stellar while the USDC stays on another chain; a one-signature deposit straight into an order, which CCTP's Stellar forwarder does not support.
+
+## Open items
+
+- Circle's Testnet USDC addresses on Ethereum Sepolia and Arbitrum Sepolia, and the Stellar Testnet USDC issuer for the trustline: read from Circle's USDC address list before building.
+- That Circle's sandbox attests transfers from all three chains to domain 27, and the fee and typical time it returns: checked by the scripted run.
+- What `mint_and_forward` does when the recipient has no trustline (revert and retry, or stuck): checked on Testnet before the trustline step is relied on; the page adds the trustline first either way.
+- The current `viem` version and its EIP-1193 and receipt APIs: read in its docs when building.
