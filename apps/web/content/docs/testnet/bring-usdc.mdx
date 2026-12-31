@@ -1,0 +1,58 @@
+---
+title: Bring USDC from another chain
+description: Move USDC from Ethereum, Base, Arbitrum and ten other chains to your Stellar address with Circle's CCTP, from the Desk.
+---
+
+Usance runs on Stellar. If your USDC is on Ethereum, Base, Arbitrum or another chain Circle's CCTP reaches, the Desk's **Bring USDC** page moves it to your own Stellar address with Circle's Cross-Chain Transfer Protocol (CCTP). Circle burns the USDC on the other chain and mints the same amount on Stellar. Nothing is wrapped, no third-party bridge is involved, and Usance never holds the USDC.
+
+<Callout type="warn" title="Coming soon on Testnet">
+  Usance's Testnet markets lend Blend's test USDC, because the Lend vault keeps waiting USDC earning
+  in Blend's Testnet pool, and that pool only takes Blend's test token. CCTP delivers Circle's own
+  test USDC, a different token on Testnet, so USDC moved here could not be lent on Usance yet. The
+  page works up to the last step: you can connect your wallet, see your balance and Circle's fee,
+  and prepare your Stellar wallet. On the live network, Blend and CCTP use the same USDC from
+  Circle, and the page opens in full on its own.
+</Callout>
+
+## The steps
+
+1. **Connect your Ethereum wallet.** The Desk lists every Ethereum wallet installed in your browser, such as MetaMask, Rabby or Coinbase Wallet.
+2. **Choose the chain and the amount.** Pick one of thirteen Testnet chains (listed below); the Desk asks your wallet to switch to it. You see your USDC balance there, Circle's fee, what arrives on Stellar and how long Circle usually takes.
+3. **Prepare your Stellar wallet.** The USDC arrives at the Stellar address you connected. Your account needs a trustline to Circle's USDC; the Desk adds it with one signature if it is missing. On Testnet it sits next to Blend's test USDC as a second line.
+4. **Move the USDC.** Your Ethereum wallet asks you to approve the USDC and then to send it to Circle, which burns it. You pay that chain's network fee.
+5. **Receive it on Stellar.** Circle confirms the burn once the chain has finished it, from about a second to many hours depending on the chain (listed below). You then sign once on Stellar, pay a small XLM fee, and the USDC is in your wallet, ready to [lend](/desk/lend).
+
+You can close the page while Circle confirms the burn. The Desk remembers the transfer in this browser and picks up where you left off. A transfer started somewhere else can be finished from **Finish a transfer started elsewhere**, by pasting its burn transaction hash.
+
+## How it works
+
+- Transfers into Stellar go through Circle's `CctpForwarder` contract. The burn names the forwarder as both the mint recipient and the only caller allowed to deliver it, and carries your Stellar address in its hook data. The forwarder mints the USDC and sends it to that address. The Desk fixes these values in code: Circle warns that any other recipient leaves the funds stuck for good.
+- Before showing the delivery step, the Desk reads Circle's signed message and checks that it is going to Stellar, through the forwarder, and to which address. It shows the recipient and the amount before you sign.
+- Circle's fee comes from Circle's API at the time you move. A standard transfer to Stellar currently has no protocol fee. Circle's forwarding service does not deliver into Stellar, so you deliver it yourself on the last step.
+- Stellar USDC has 7 decimals and CCTP uses 6, so the Desk takes amounts with at most 6 decimals, and the mint on Stellar multiplies by 10.
+
+| Chain (Testnet)     | Circle domain | Circle usually confirms in |
+| ------------------- | ------------- | -------------------------- |
+| Ethereum Sepolia    | 0             | about 15 to 19 minutes     |
+| Base Sepolia        | 6             | about 15 to 19 minutes     |
+| Arbitrum Sepolia    | 3             | about 15 to 19 minutes     |
+| OP Sepolia          | 2             | about 15 to 19 minutes     |
+| Arc Testnet         | 26            | about a second             |
+| Avalanche Fuji      | 1             | about 8 seconds            |
+| Polygon Amoy        | 7             | about 8 seconds            |
+| Unichain Sepolia    | 10            | about 15 to 19 minutes     |
+| World Chain Sepolia | 14            | about 15 to 19 minutes     |
+| Ink Sepolia         | 21            | about 30 minutes           |
+| Monad Testnet       | 15            | about 5 seconds            |
+| Sei Testnet         | 16            | about 5 seconds            |
+| Linea Sepolia       | 11            | 6 to 32 hours              |
+
+Times are Circle's published averages for a standard transfer ([finality and block confirmations](https://developers.circle.com/cctp/concepts/finality-and-block-confirmations)). Each chain's USDC address is from [Circle's list](https://developers.circle.com/stablecoins/usdc-contract-addresses). Network logos are from [web3icons](https://github.com/0xa3k5/web3icons) (MIT).
+
+| Contract (Testnet)                            | Address                                                    |
+| --------------------------------------------- | ---------------------------------------------------------- |
+| Circle `TokenMessengerV2` (every chain above) | `0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA`               |
+| Circle `CctpForwarder` (Stellar)              | `CA66Q2WFBND6V4UEB7RD4SAXSVIWMD6RA4X3U32ELVFGXV5PJK4T4VSZ` |
+| Circle USDC (Stellar)                         | `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
+
+Sources: [CCTP on Stellar](https://developers.circle.com/cctp/references/stellar), [Stellar's CCTP guide](https://developers.stellar.org/docs/tokens/cross-chain-transfers).
