@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "auctionId": 30,
+      "rateTick": 500,
+      "matched": "1000000000",
+      "revealEnd": "1798653600",
+      "ledger": 6525995
+    },
+    {
+      "auctionId": 23,
+      "rateTick": 500,
+      "matched": "1000000000",
+      "revealEnd": "1798480800",
+      "ledger": 6491434
+    },
+    {
+      "auctionId": 19,
+      "rateTick": 500,
+      "matched": "1000000000",
+      "revealEnd": "1798394400",
+      "ledger": 6474156
+    }
+  ],
+  "next": null
+}

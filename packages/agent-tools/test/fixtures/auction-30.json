@@ -1,0 +1,131 @@
+{
+  "id": 30,
+  "status": "Cleared",
+  "termDays": 7,
+  "purchaseToken": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+  "collateralToken": "CCJ7LX2BTTWI35YHCAGIBUSTWK36MUHS3KW4KO6Z4OG3M6CDC3ZVUJ4A",
+  "commitStart": "1798567200",
+  "commitEnd": "1798639200",
+  "revealEnd": "1798653600",
+  "rateTick": 500,
+  "matched": "1000000000",
+  "createdLedger": 6507992,
+  "config": {
+    "purchase_token": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+    "collateral_token": "CCJ7LX2BTTWI35YHCAGIBUSTWK36MUHS3KW4KO6Z4OG3M6CDC3ZVUJ4A",
+    "term_days": 7,
+    "rate_cap_ticks": 5000,
+    "min_funding": "1000000000",
+    "min_order": "100000000",
+    "bond_bps": 50,
+    "initial_margin_bps": 10500,
+    "maintenance_margin_bps": 10250,
+    "servicing_fee_bps": 30,
+    "repurchase_window": "86400",
+    "liquidation": {
+      "buf_bps": 12000,
+      "cut_bps": 9900,
+      "step": "60",
+      "tail": "3600",
+      "cusp_bps": 6000,
+      "penalty_bps": 500,
+      "starter_share_bps": 2000,
+      "dust": "100000000",
+      "cap": "1000000000000"
+    },
+    "commit_start": "1798567200",
+    "commit_end": "1798639200",
+    "reveal_end": "1798653600",
+    "oracle": "CD2JKSJNYIVGEIH7RXIXD5OD7U2HMVWD55ZB7UYJUGOWYN3EQUASYZL5"
+  },
+  "orders": [
+    {
+      "auctionId": 30,
+      "owner": "GB2Z4S56QGENTQJFIQM7OVSE466YJY3TW7HY3ARZB2P5NZTRFXL2BDTR",
+      "commitment": "2511a89c0480060d629409a18a846a851c35483c60a958842cba06e142b908f9",
+      "side": "Bid",
+      "amount": "1000000000",
+      "collateral": "1060051356",
+      "bond": "5000000",
+      "status": "Settled",
+      "rateTick": 600,
+      "fill": "1000000000",
+      "obligation": "1000972223",
+      "fee": "58334",
+      "bondForfeited": null,
+      "sealed": "2d2d2d2d2d424547494e2041474520454e435259505445442046494c452d2d2d2d2d0a5957646c4c57567559334a35634852706232347562334a6e4c3359784369302b4948527362324e7249444d314d6a63344e6a4579494455795a474935596d45330a4d47557759324d775a6a5a6c595759334f44417a5a4751774e7a51304e3245785a6a55304e7a63334d7a566d5a444e6d4e6a59784e7a6b79596d45354e4459770a4d474d344e4755354e7a454b61474e464b31706d57454657637a4a564e314a5a61326f7955477045566d78435a545a4354454e53516c4636633051765232784f0a626d78775a5774755232787751544d34545849345632785a536c6c58636b6c75597770435246686c5544673359564a495a465a7665475a5164444a69576e6c6f0a575578685457466156445669523167314e4574474e56564352544e4a544764755a44566f6255524f616b6472576d74615231646c4d474e47436d356c524731610a4e314a734e334e474d6b316b6256527661555a504d7a51324f43737261474a574f574d3461584d76516c457a556d51726556454b4c53307449465230614670590a4b31426162335273647a526b576c46734e32524d656b78685432644d53586b35517a6c36516c4e4a5930777a617a42535644514b6746644938536b346674646e0a5674364736314978484b746163575768556b366773486f47424a43646b7265655a52697a5839746a5172303257585a49463549496e724a7647636f2f4671306f0a5344474233576249306b55766c49303d0a2d2d2d2d2d454e442041474520454e435259505445442046494c452d2d2d2d2d0a"
+    },
+    {
+      "auctionId": 30,
+      "owner": "GDNDOQ5ZNNHKOSGHAFJCQ7NPHB3UYEDOTWCXR4QBH5EUTPLNMSINPAQQ",
+      "commitment": "53ca2218cf7a49287b730367137eb046441b549ad550d4433629e9a30a34b775",
+      "side": "Offer",
+      "amount": "1000000000",
+      "collateral": "0",
+      "bond": "5000000",
+      "status": "Settled",
+      "rateTick": 400,
+      "fill": "1000000000",
+      "obligation": "1000972222",
+      "fee": "0",
+      "bondForfeited": null,
+      "sealed": null
+    }
+  ],
+  "transactions": [
+    {
+      "event": "AuctionCreated",
+      "txHash": "cffb87fecc2570b175f5671ea80355c2ed18040f0b1f27307af44f691c8bfdd7",
+      "ledger": 6507992,
+      "closedAt": "1798563621"
+    },
+    {
+      "event": "ScheduledAuctionOpened",
+      "txHash": "cffb87fecc2570b175f5671ea80355c2ed18040f0b1f27307af44f691c8bfdd7",
+      "ledger": 6507992,
+      "closedAt": "1798563621"
+    },
+    {
+      "event": "Committed",
+      "txHash": "55246886c71a6f21c2c6364f7590fe37c2c33fa996b8ff5d06632856b429fde1",
+      "ledger": 6509284,
+      "closedAt": "1798570081"
+    },
+    {
+      "event": "Committed",
+      "txHash": "fa9fb6699bd5465b30e127418dde3d06be6840b8e90a02b34f6947c7042c23f3",
+      "ledger": 6509331,
+      "closedAt": "1798570316"
+    },
+    {
+      "event": "Revealed",
+      "txHash": "99117bfab47727b6911f2ed9ed7f20b4d152eacad49210725344ac26e168e1e6",
+      "ledger": 6523115,
+      "closedAt": "1798639237"
+    },
+    {
+      "event": "Revealed",
+      "txHash": "9c27d833f63aea1356b070f07c5c59dafe5f303cb654741479f9cad5fc0b1dc6",
+      "ledger": 6523372,
+      "closedAt": "1798640522"
+    },
+    {
+      "event": "AuctionCleared",
+      "txHash": "5b829fb1378b6ae48f9970406ba483e9989f788b4dfd87e3b2d7b5bd18b7c0d7",
+      "ledger": 6525991,
+      "closedAt": "1798653617"
+    },
+    {
+      "event": "Settled",
+      "txHash": "4ffc34e3424287ea81798844641f0f1edcbb0f5dbd6a9c4a8c89f937c4a6badd",
+      "ledger": 6525996,
+      "closedAt": "1798653642"
+    },
+    {
+      "event": "Settled",
+      "txHash": "8e133f129d6bfbf505fd4984a9a449f0c70145497400e2dd49818a235a3431cb",
+      "ledger": 6525997,
+      "closedAt": "1798653647"
+    }
+  ]
+}
