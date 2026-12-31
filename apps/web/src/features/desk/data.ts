@@ -7,6 +7,8 @@ import {
   oracleGuard,
   rateFeed,
   type AuctionKey,
+  collateralValue,
+  type Price,
 } from "@usance/sdk";
 import type {
   Account,
@@ -23,7 +25,6 @@ import { isListed, TESTNET } from "@/config/testnet";
 import { historyApi } from "@/lib/history";
 import { patiently, refusal } from "@/lib/rpc";
 import { CETES, quoteXlmFor, smallestLoanNeed } from "./exchange";
-import { collateralValue, type Price } from "./preview";
 
 export const XLM_CONTRACT = Asset.native().contractId(TESTNET.networkPassphrase);
 

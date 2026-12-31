@@ -25,7 +25,7 @@ import {
   readSeries,
   type LoanView,
 } from "./data";
-import { margin } from "./preview";
+import { margin } from "@usance/sdk";
 import { readSecrets, subscribeSecrets, type OrderSecret } from "./secrets";
 import { Empty, ICON, Panel, Skeleton, Stat, Stats, Tag, TextLink, type Tone } from "./ui";
 import { useClock } from "./useClock";

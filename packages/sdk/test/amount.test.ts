@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseRate, parseUnits, unitsText } from "./amount";
+import { parseRate, parseUnits, unitsText } from "../src/amount.js";
 
 describe("amounts typed into the Desk", () => {
   it("turns text into exact base units without floating point", () => {

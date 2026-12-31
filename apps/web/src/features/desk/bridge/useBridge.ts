@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState, useSyncExternalStore } from "react";
-import { parseUnits } from "../amount";
+import { parseUnits } from "@usance/sdk";
 import { readHolding } from "../data";
 import { CCTP_DECIMALS, CIRCLE, DEFAULT_SOURCE, chainByKey, landsInMarketToken } from "./config";
 import { maxFeeFor } from "./encode";

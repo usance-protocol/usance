@@ -7,6 +7,14 @@ import {
   commitment as commitmentOf,
   newSalt,
   sealRate,
+  borrowPreview,
+  collateralValue,
+  lendPreview,
+  type Price,
+  type Terms,
+  parseRate,
+  parseUnits,
+  unitsText,
 } from "@usance/sdk";
 import { Download, Gavel, LayoutDashboard, Plus, RotateCw, ScrollText, Wallet } from "lucide-react";
 import Link from "next/link";
@@ -17,7 +25,6 @@ import { AssetMark, Countdown } from "@/features/market";
 import { fixedPoint, utcTime } from "@/lib/format";
 import { phaseOf, type Phase } from "@/lib/phase";
 import { build, refusalOf } from "./actions";
-import { parseRate, parseUnits, unitsText } from "./amount";
 import {
   deskKeys,
   held,
@@ -27,7 +34,6 @@ import {
   readPrice,
   type Holding,
 } from "./data";
-import { borrowPreview, collateralValue, lendPreview, type Price, type Terms } from "./preview";
 import { downloadSecret, saveSecret, toHex, type OrderSecret } from "./secrets";
 import { Field, MaxButton } from "./fields";
 import { TxPanel } from "./tx/TxPanel";
