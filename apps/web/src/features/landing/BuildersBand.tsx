@@ -67,6 +67,11 @@ const LINKS = [
     label: "How the term rate is formed",
     note: "Method, window and the rules against manipulation",
   },
+  {
+    href: "/docs/testnet/agents",
+    label: "Usance for AI agents",
+    note: "Tools for agents, and accounts that lend within your limits",
+  },
   { href: "/live", label: "What is live", note: "Every contract, read live from Testnet" },
   { href: "/docs", label: "Documentation", note: "Concepts and security, from the whitepaper" },
 ];
