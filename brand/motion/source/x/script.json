@@ -1,0 +1,59 @@
+[
+  {
+    "id": "hook",
+    "lines": [
+      "In April, the biggest lending market in crypto ran out of dollars.",
+      "For five days, lenders couldn't withdraw.",
+      "Borrowers paid fourteen percent.",
+      "Nobody chose that rate."
+    ]
+  },
+  { "id": "float", "lines": ["Pool lending on Stellar floats, too.", "Usance fixes the rate."] },
+  { "id": "promise", "lines": ["One rate. One term.", "Set by a sealed auction."] },
+  {
+    "id": "story",
+    "lines": [
+      "Take auction nineteen, on Stellar testnet.",
+      "A borrower bid up to six percent.",
+      "A lender asked for at least four percent.",
+      "Both bids stayed sealed."
+    ]
+  },
+  {
+    "id": "clear",
+    "lines": [
+      "When bidding closed, the keeper opened them on time.",
+      "The auction cleared at five percent.",
+      "The same rate, for both."
+    ]
+  },
+  {
+    "id": "desk",
+    "lines": [
+      "Lend from your Stellar wallet.",
+      "Set an amount and your lowest rate,",
+      "and see exactly what comes back, before you sign."
+    ]
+  },
+  {
+    "id": "agents",
+    "lines": [
+      "AI agents can lend too.",
+      "Send funds anywhere else? Refused.",
+      "Spend past the limit? Refused.",
+      "Stellar enforces the limits, not the agent."
+    ]
+  },
+  {
+    "id": "cctp",
+    "lines": [
+      "USDC from thirteen chains reaches Stellar through Circle's cross-chain transfer protocol.",
+      "We moved it from Arc and Base."
+    ]
+  },
+  { "id": "rate", "lines": ["And every auction publishes a term rate that anyone can read."] },
+  {
+    "id": "end",
+    "lines": ["Usance.", "A fixed rate, for a fixed term.", "Live now on Stellar testnet."]
+  }
+]

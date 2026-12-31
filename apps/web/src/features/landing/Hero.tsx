@@ -38,7 +38,7 @@ export function Hero({ next }: { next: NextAuction | null }) {
               How it works
             </ButtonLink>
           </div>
-          <VideoLink videoId="lwnTRb4XL7Q" title="How Usance works">
+          <VideoLink videoId="zIJgMmz6_nE" title="How Usance works">
             See how it works
           </VideoLink>
           <ul className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-rule pt-5 text-small text-ink-3">

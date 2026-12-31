@@ -50,6 +50,14 @@
     "Between auctions, Mr B's dollars need not sit idle. The lend vault keeps them earning in Blend, and enters his sealed offers on the auction calendar."
   ],
   [
+    "agents",
+    "Mr B can also let an A I agent lend for him. Usance's agent tools let it read the markets and place sealed offers. With an agent lender account, it can only pay into Usance, only up to a daily limit, and only until a date Mr B sets. The network itself enforces those limits."
+  ],
+  [
+    "bridge",
+    "And if his U S D C sits on another chain, like Base or Ethereum, Circle's cross chain transfer protocol brings it to his own Stellar address. On testnet, lending that U S D C is coming soon."
+  ],
+  [
     "safety",
     "If the collateral's price falls too far before then, it is sold in a falling price auction, to repay the lenders. Prices come from the median of independent sources. Every change to the protocol waits in a public timelock, where a guardian can stop it. And Usance already works with wallets that use quantum safe signatures."
   ],

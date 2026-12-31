@@ -328,11 +328,11 @@ People use all of this through the Desk.
 
 83
 00:05:02,396 --> 00:05:07,316
-It connects seven Stellar wallets through the Stellar Wallets Kit, from LOBSTR and xBull
+It connects seven Stellar wallets through the Stellar Wallets Kit, from LOBSTR and x
 
 84
 00:05:07,316 --> 00:05:08,194
-to Ledger.
+Bull to Ledger.
 
 85
 00:05:08,194 --> 00:05:13,055
@@ -355,13 +355,85 @@ Lending and borrowing each have their own flow, and the whole market is visible:
 activity, auction history, term rates, and liquidations.
 
 90
-00:05:40,054 --> 00:05:43,542
-Usance is open source, and now live, on Testnet.
+00:05:40,054 --> 00:05:42,103
+AI agents can use Usance too.
 
 91
-00:05:43,542 --> 00:05:49,427
-Get test funds from the faucet, read the contracts, query the API, and build on
+00:05:42,103 --> 00:05:47,772
+The agent tools are a Model Context Protocol server that serves the latest protocol
 
 92
-00:05:49,427 --> 00:05:50,081
+00:05:47,772 --> 00:05:49,616
+revision and older clients.
+
+93
+00:05:49,616 --> 00:05:55,011
+They read markets, rates and accounts from the API, preview an order with the
+
+94
+00:05:55,011 --> 00:06:00,475
+contracts' own arithmetic, and build sealed lend orders that the keeper reveals.
+
+95
+00:06:00,475 --> 00:06:01,773
+They cannot borrow.
+
+96
+00:06:01,773 --> 00:06:06,827
+An agent that signs for itself uses OpenZeppelin's smart account, deployed
+
+97
+00:06:06,827 --> 00:06:07,510
+unchanged.
+
+98
+00:06:07,510 --> 00:06:13,247
+Its context rules let the agent's key call only the auction, the locker and the lend
+
+99
+00:06:13,247 --> 00:06:18,642
+vault, and move USDC only up to a limit per period, only to Usance, until an
+
+100
+00:06:18,642 --> 00:06:19,120
+expiry.
+
+101
+00:06:19,120 --> 00:06:23,696
+On Testnet, the account refused every transfer outside those rules.
+
+102
+00:06:24,796 --> 00:06:29,099
+USDC on other chains reaches Stellar through Circle's CCTP.
+
+103
+00:06:29,099 --> 00:06:34,328
+The Desk burns it on one of thirteen chains, and Circle's forwarder mints it on
+
+104
+00:06:34,328 --> 00:06:37,109
+Stellar, straight to the holder's address.
+
+105
+00:06:37,109 --> 00:06:40,750
+A Testnet run moved USDC from Arc and Base this way.
+
+106
+00:06:40,750 --> 00:06:46,244
+Lending it stays closed for now, because Testnet markets lend Blend's test USDC,
+
+107
+00:06:46,244 --> 00:06:49,223
+a different token from the one CCTP mints.
+
+108
+00:06:50,323 --> 00:06:53,811
+Usance is open source, and now live, on Testnet.
+
+109
+00:06:53,811 --> 00:06:59,696
+Get test funds from the faucet, read the contracts, query the API, and build on
+
+110
+00:06:59,696 --> 00:07:00,350
 the rate.

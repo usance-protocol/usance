@@ -50,7 +50,7 @@ On Testnet, 13 markets run: CETES, tUSDY, tBENJI and tUSDM1 as collateral, each 
 
 **Read:** the **[docs](https://usance-p.vercel.app/docs)** (every [contract](https://usance-p.vercel.app/docs/testnet/contracts) and [token](https://usance-p.vercel.app/docs/testnet/tokens) on Testnet), the **[whitepaper](https://usance-p.vercel.app/whitepaper)** and the history **[API](https://148.113.179.65/openapi.json)**.
 
-**Watch:** [the Usance pitch](https://youtu.be/TJd7nxrwE2A), [how Usance works](https://youtu.be/lwnTRb4XL7Q) and the [technical overview](https://youtu.be/NlsW-DfJMis).
+**Watch:** [the Usance pitch](https://youtu.be/TJd7nxrwE2A), [how Usance works](https://youtu.be/zIJgMmz6_nE) and the [technical overview](https://youtu.be/eR_4JE4F9Wk).
 
 ## Who it's for
 

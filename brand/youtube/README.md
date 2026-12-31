@@ -4,13 +4,13 @@ The films live on YouTube, not in this repository. The video files stay on the m
 
 For each upload: the video file, the thumbnail and the captions file below, then the title, description and settings as written here. Chapters work from the description: YouTube needs the first at 0:00, at least three, and each at least ten seconds long.
 
-These are the third cut of both films, published on 27 Dec 2026, with the 91-day heading and the narration corrected to match the contracts. They replace the second cut (https://youtu.be/YZh8cNmQJ3A and https://youtu.be/0-WVjHsLt0w); the first cut (https://youtu.be/qqXx-rpBMJA and https://youtu.be/YUA5L8NwBkI) was replaced before that.
+These are the fourth cut of both films, published on 31 Dec 2026, adding AI agents and USDC from other chains through Circle's CCTP. They replace the third cut (https://youtu.be/lwnTRb4XL7Q and https://youtu.be/NlsW-DfJMis); the second cut (https://youtu.be/YZh8cNmQJ3A and https://youtu.be/0-WVjHsLt0w) and the first (https://youtu.be/qqXx-rpBMJA and https://youtu.be/YUA5L8NwBkI) were replaced before that.
 
 ## 1. How Usance works
 
-Published: https://youtu.be/lwnTRb4XL7Q
+Published: https://youtu.be/zIJgMmz6_nE
 
-- File: `brand/motion/usance-explained-1080p.mp4` (3:00, 1920 by 1080, 60 fps)
+- File: `brand/motion/usance-explained-1080p.mp4` (3:35, 1920 by 1080, 60 fps)
 - Thumbnail: `usance-explained-thumbnail.png` (1280 by 720)
 - Captions: `usance-explained.en.srt`, English
 - Category: Education. Audience: not made for kids.
@@ -26,7 +26,7 @@ Description:
 ```
 Mr A wants to borrow dollars for 91 days. Mr B wants a steady return for the same 91 days. Usance matches them at one fixed rate, set by a sealed-bid auction on Stellar.
 
-In three minutes: why floating rates leave both of them guessing, how sealed bids work and open themselves when bidding closes, how one clearing rate is found, what happens at settlement and at maturity, how waiting dollars keep earning in the lend vault, and how lenders are protected.
+In three and a half minutes: why floating rates leave both of them guessing, how sealed bids work and open themselves when bidding closes, how one clearing rate is found, what happens at settlement and at maturity, how waiting dollars keep earning in the lend vault, how an AI agent can lend within limits its owner sets, how USDC on other chains reaches Stellar through Circle's CCTP, and how lenders are protected.
 
 Try it on Stellar Testnet: https://usance-p.vercel.app/desk
 Get test funds: https://usance-p.vercel.app/desk/testnet
@@ -42,17 +42,19 @@ Chapters
 1:33 Settlement and the 91-day term
 1:53 Maturity
 2:06 The lend vault
-2:17 Built to protect the lenders
-2:39 A public term rate, and the Desk
+2:17 An AI agent that lends within limits
+2:38 USDC from other chains, through CCTP
+2:53 Built to protect the lenders
+3:14 A public term rate, and the Desk
 
-Technical overview: https://youtu.be/NlsW-DfJMis
+Technical overview: https://youtu.be/eR_4JE4F9Wk
 ```
 
 ## 2. Usance under the hood
 
-Published: https://youtu.be/NlsW-DfJMis
+Published: https://youtu.be/eR_4JE4F9Wk
 
-- File: `brand/motion/usance-technical-1080p.mp4` (5:52, 1920 by 1080, 60 fps)
+- File: `brand/motion/usance-technical-1080p.mp4` (7:03, 1920 by 1080, 60 fps)
 - Thumbnail: `usance-technical-thumbnail.png` (1280 by 720)
 - Captions: `usance-technical.en.srt`, English
 - Category: Science and Technology. Audience: not made for kids.
@@ -66,7 +68,7 @@ Usance technical overview: sealed-bid repo auctions on Stellar
 Description:
 
 ```
-How Usance works under the hood: a suite of Soroban smart contracts, the services around them, the standards each part follows, and the Desk, recorded live on Stellar Testnet.
+How Usance works under the hood: a suite of Soroban smart contracts, the services around them, the standards each part follows, the Desk recorded live on Stellar Testnet, the tools and bounded accounts that let AI agents lend, and USDC from other chains through Circle's CCTP.
 
 Usance is live on Stellar Testnet. It is not audited, and nothing on Testnet uses real funds. Figures in this film are examples.
 
@@ -82,17 +84,20 @@ Chapters
 1:13 Auction lifecycle
 1:27 Commit: a bound, sealed hash
 1:53 Locks that leak nothing
-2:04 Reveal: recompute and verify
+2:05 Reveal: recompute and verify
 2:18 Clearing: uniform price, maximum volume
-2:40 Settlement: pull based, permissionless
+2:41 Settlement: pull based, permissionless
 2:58 Interest and rounding
 3:17 Redemption
 3:29 Oracle guard
-3:50 Liquidation: a falling-price auction
-4:09 The term rate
-4:24 Governance: slow by design
-4:39 Post-quantum ready
+3:51 Liquidation: a falling-price auction
+4:10 The term rate
+4:25 Governance: slow by design
+4:40 Post-quantum ready
 4:59 The Desk, live on Testnet
+5:39 Agents: tools and a bounded account
+6:24 USDC from other chains: CCTP
+6:49 Where to start
 
 Sources
 Soroban smart contracts: developers.stellar.org
@@ -108,8 +113,11 @@ EIP-4626 and OpenZeppelin ERC4626.sol (rounding direction)
 OpenZeppelin Stellar Contracts
 NIST FIPS 204 (ML-DSA)
 Stellar Wallets Kit
+Model Context Protocol, revision 2026-07-28
+OpenZeppelin stellar-accounts 0.8.0 (smart account, spending limit and recipient guard policies)
+Circle CCTP on Stellar: developers.circle.com
 
-The plain-language version: https://youtu.be/lwnTRb4XL7Q
+The plain-language version: https://youtu.be/zIJgMmz6_nE
 ```
 
 ## 3. The Usance pitch
@@ -154,8 +162,8 @@ Chapters
 3:49 Demo on Stellar Testnet
 4:24 Where Usance is today
 
-How Usance works, in three minutes: https://youtu.be/lwnTRb4XL7Q
-Technical overview: https://youtu.be/NlsW-DfJMis
+How Usance works, in three and a half minutes: https://youtu.be/zIJgMmz6_nE
+Technical overview: https://youtu.be/eR_4JE4F9Wk
 ```
 
 Tags:
