@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   ArrowUpRight,
   BookOpen,
+  CalendarDays,
   Compass,
   Droplet,
   Gavel,
@@ -64,6 +65,7 @@ const SECTIONS: { label: string; links: NavLinkItem[] }[] = [
   {
     label: "Market",
     links: [
+      { href: "/desk/schedule", label: "Schedule", Icon: CalendarDays },
       { href: "/desk/market", label: "Market activity", Icon: RadioTower },
       { href: "/desk/history", label: "Auction history", Icon: Gavel },
       { href: "/desk/rates", label: "Term rates", Icon: LineChart },
@@ -77,6 +79,7 @@ const TITLES: [string, string][] = [
   ["/desk/lend", "Lend USDC"],
   ["/desk/borrow/", "Borrow in an auction"],
   ["/desk/borrow", "Borrow USDC"],
+  ["/desk/schedule", "Schedule"],
   ["/desk/market", "Market activity"],
   ["/desk/history/", "Auction"],
   ["/desk/history", "Auction history"],
