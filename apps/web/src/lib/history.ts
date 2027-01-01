@@ -3,6 +3,7 @@ import {
   auctionDetail,
   auctionSummary,
   calendar,
+  market,
   page,
   rate,
   sale,
@@ -13,6 +14,7 @@ import {
   type AuctionDetail,
   type AuctionSummary,
   type Calendar,
+  type Market,
   type Rate,
   type Sale,
   type Series,
@@ -78,6 +80,8 @@ export const historyApi = {
   sales: (): Promise<Sale[]> => every("/v1/sales", sale),
   calendars: async (): Promise<Calendar[]> =>
     (await get("/v1/calendars", z.object({ items: z.array(calendar) }))).items,
+  markets: async (): Promise<Market[]> =>
+    (await get("/v1/markets", z.object({ items: z.array(market) }))).items,
   series: (id: number): Promise<Series | null> => orNull(get(`/v1/series/${id}`, series)),
   account: (address: string): Promise<Account> =>
     get(`/v1/accounts/${encodeURIComponent(address)}`, account),

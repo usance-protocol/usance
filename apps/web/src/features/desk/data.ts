@@ -14,6 +14,8 @@ import type {
   Account,
   AuctionDetail,
   AuctionSummary,
+  Calendar,
+  Market,
   Rate,
   Sale,
   Series,
@@ -43,6 +45,7 @@ export const deskKeys = {
   auctionKey: (id: number) => ["desk", "auction-key", id] as const,
   vault: (address: string) => ["desk", address, "vault"] as const,
   calendars: () => ["desk", "calendars"] as const,
+  schedule: () => ["desk", "schedule"] as const,
   record: () => ["desk", "record"] as const,
   rates: () => ["desk", "rates"] as const,
   sales: () => ["desk", "sales"] as const,
@@ -212,6 +215,27 @@ export async function readCalendars() {
   return calendars.filter(
     (item) => !item.ended && isListed(item.schedule.collateral_token, item.schedule.term_days)
   );
+}
+
+export interface ScheduleData {
+  calendars: Calendar[];
+  markets: Market[];
+  auctions: AuctionSummary[];
+}
+
+export async function readSchedule(): Promise<ScheduleData> {
+  const [calendars, markets, auctions] = await Promise.all([
+    historyApi.calendars(),
+    historyApi.markets(),
+    historyApi.auctions(),
+  ]);
+  return {
+    calendars: calendars.filter((item) =>
+      isListed(item.schedule.collateral_token, item.schedule.term_days)
+    ),
+    markets,
+    auctions,
+  };
 }
 
 export async function readRecord(): Promise<{ auctions: AuctionSummary[]; status: Status }> {
