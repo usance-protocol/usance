@@ -19,3 +19,4 @@ export { LoanScreen } from "./LoanScreen";
 export { SaleScreen } from "./SaleScreen";
 export { VaultScreen } from "./VaultScreen";
 export { BridgeScreen } from "./bridge/BridgeScreen";
+export { ScheduleScreen } from "./ScheduleScreen";

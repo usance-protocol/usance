@@ -9,7 +9,7 @@ import { AssetMark, Countdown } from "@/features/market";
 import { fixedPoint, formatInteger, utcTime } from "@/lib/format";
 import { phaseOf, type Phase } from "@/lib/phase";
 import { deskKeys, readOpenAuctions } from "./data";
-import { days, Empty, Skeleton, Tag, type Tone } from "./ui";
+import { days, Empty, Skeleton, Tag, TextLink, type Tone } from "./ui";
 import { useClock } from "./useClock";
 
 const PHASE: Record<Phase, { label: string; tone: Tone }> = {
@@ -78,8 +78,12 @@ export function AuctionsToEnter({ side }: { side: "lend" | "borrow" }) {
       {list.length === 0 ? (
         <div className="border border-rule bg-raised">
           <Empty title="No auction matches.">
-            Auctions open on each market&apos;s calendar; check back soon or clear the filter.
+            Auctions open on each market&apos;s calendar. See when the next ones open, or clear the
+            filter.
           </Empty>
+          <div className="px-4 pb-6 sm:px-5">
+            <TextLink href="/desk/schedule">See the schedule</TextLink>
+          </div>
         </div>
       ) : (
         <ul className="grid grid-cols-1 border-t border-l border-rule md:grid-cols-2 xl:grid-cols-3">

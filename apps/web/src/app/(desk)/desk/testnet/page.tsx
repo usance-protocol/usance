@@ -184,7 +184,12 @@ export default function TestnetGuide() {
             <Link href="/desk/borrow" className="font-semibold text-link">
               Borrow
             </Link>{" "}
-            page. To see what happens at each step, read{" "}
+            page. 7-day auctions take orders every day from 18:00 UTC, and 28- and 91-day auctions
+            every Friday; the{" "}
+            <Link href="/desk/schedule" className="font-semibold text-link">
+              Schedule
+            </Link>{" "}
+            shows when each opens, in your time zone. To see what happens at each step, read{" "}
             <Link href="/how-it-works" className="font-semibold text-link">
               How it works
             </Link>
