@@ -8,7 +8,7 @@ import { tokenOf } from "@/config/testnet";
 import { AssetMark, Countdown } from "@/features/market";
 import { formatInteger, utcTime } from "@/lib/format";
 import { phaseOf, type Phase } from "@/lib/phase";
-import { calendarFile, type CalendarEvent } from "./ics";
+import { googleCalendarUrl, type CalendarEvent } from "./calendar";
 import { myDates, nextOpening, openingsByTerm, rowsOf, type ScheduleRow } from "./schedule";
 import { cadence, maturityOf, repayUntil, slotsBetween, type ScheduledSlot } from "./slots";
 import { days, Empty, ICON, Panel, Skeleton, Stat, Stats, Tag, TextLink, type Tone } from "./ui";
@@ -81,51 +81,34 @@ function slotLabel(slot: ScheduledSlot, auction: AuctionSummary | undefined, now
   return { label: "Planned", tone: "plain" as Tone };
 }
 
-function eventsFor(row: ScheduleRow, slot: ScheduledSlot): CalendarEvent[] {
-  const name = `${row.code}, ${days(row.term)}`;
-  const uid = `usance-${row.calendar.scheduleId}-${slot.slot}`;
-  return [
-    {
-      uid: `${uid}-orders@usance-p.vercel.app`,
-      start: slot.commitStart,
-      end: slot.commitEnd,
-      summary: `Usance: ${name} auction takes orders`,
-      description: `Sealed lending and borrowing orders for the ${name} market. Rates are revealed until ${utcTime(slot.revealEnd)}, then the auction clears.`,
-      url: `${SITE}/desk/schedule`,
-    },
-  ];
+function termEvent(
+  term: number,
+  openings: { row: ScheduleRow; slot: ScheduledSlot }[]
+): CalendarEvent {
+  const first = openings[0];
+  const codes = openings.map((item) => item.row.code).join(", ");
+  const start = first?.slot.commitStart ?? 0;
+  return {
+    start,
+    end: first?.slot.commitEnd ?? start,
+    summary: `Usance: ${term}-day auctions take orders`,
+    description: `Sealed lending and borrowing orders for ${term}-day loans against ${codes}. Rates are revealed until ${first ? utcTime(first.slot.revealEnd) : ""}, then each auction clears.`,
+    url: `${SITE}/desk/schedule`,
+  };
 }
 
-function download(name: string, events: CalendarEvent[], now: number) {
-  const blob = new Blob([calendarFile(events, now)], { type: "text/calendar;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  URL.revokeObjectURL(url);
-}
-
-function AddToCalendar({
-  name,
-  events,
-  now,
-  label,
-}: {
-  name: string;
-  events: CalendarEvent[];
-  now: number;
-  label: string;
-}) {
+function AddToCalendar({ event, label }: { event: CalendarEvent; label: string }) {
   return (
-    <button
-      type="button"
-      onClick={() => download(name, events, now || Math.floor(Date.now() / 1000))}
-      className="inline-flex h-9 items-center gap-1.5 border border-rule-strong px-3 text-small font-semibold hover:bg-sunken"
+    <a
+      href={googleCalendarUrl(event)}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex h-9 w-fit items-center gap-1.5 border border-rule-strong px-3 text-small font-semibold hover:bg-sunken"
     >
       <CalendarPlus aria-hidden="true" className="size-3.5" {...ICON} />
-      Add to calendar<span className="sr-only">: {label}</span>
-    </button>
+      Add to Google Calendar
+      <span className="sr-only">: {label}, opens in a new tab</span>
+    </a>
   );
 }
 
@@ -226,12 +209,7 @@ function NowAndNext({
                 for {openings.map((item) => item.row.code).join(", ")}
               </span>
               <div>
-                <AddToCalendar
-                  name={`usance-${term}-day-auctions.ics`}
-                  events={openings.flatMap((item) => eventsFor(item.row, item.slot))}
-                  now={now}
-                  label={`${days(term)} auctions`}
-                />
+                <AddToCalendar event={termEvent(term, openings)} label={`${term}-day auctions`} />
               </div>
             </li>
           ))}
@@ -574,18 +552,13 @@ function MyDates({ address, now }: { address: string; now: number }) {
                 <span className="text-small text-ink-2">{item.note}</span>
               </div>
               <AddToCalendar
-                name={`usance-${item.key}.ics`}
-                events={[
-                  {
-                    uid: `usance-${item.key}@usance-p.vercel.app`,
-                    start: item.at - 3600,
-                    end: item.at,
-                    summary: `Usance: ${item.what}`,
-                    description: item.note,
-                    url: `${SITE}/desk`,
-                  },
-                ]}
-                now={now}
+                event={{
+                  start: item.at - 3600,
+                  end: item.at,
+                  summary: `Usance: ${item.what}`,
+                  description: item.note,
+                  url: `${SITE}/desk`,
+                }}
                 label={item.what}
               />
             </li>
